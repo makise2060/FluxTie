@@ -153,16 +153,23 @@ class App : Application(), SketchFactory {
     fun mzNightModeUseOf(): Int = 2
 
     //禁止app字体大小跟随系统字体大小调节
+    private var fontScaleResources: Resources? = null
+
     override fun getResources(): Resources {
-        //INSTANCE = this
         val fontScale = appPreferences.fontScale
         val resources = super.getResources()
-        if (resources.configuration.fontScale != fontScale) {
-            val configuration = resources.configuration
-            configuration.fontScale = fontScale
-            resources.updateConfiguration(configuration, resources.displayMetrics)
+        if (resources.configuration.fontScale == fontScale) {
+            return resources
         }
-        return resources
+        fontScaleResources?.let {
+            if (it.configuration.fontScale == fontScale) return it
+        }
+        val configuration = Configuration(resources.configuration).apply {
+            this.fontScale = fontScale
+        }
+        return createConfigurationContext(configuration).resources.also {
+            fontScaleResources = it
+        }
     }
 
     /**

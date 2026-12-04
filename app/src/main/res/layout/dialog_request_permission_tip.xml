@@ -32,7 +32,7 @@
         app:layout_constraintTop_toTopOf="@+id/request_permission_tip_dialog_icon"
         app:layout_constraintVertical_chainStyle="packed"
         app:tint="@color/default_color_text"
-        tools:text="FluxTie 正在请求“存储空间”权限" />
+        tools:text="Aurora 正在请求“存储空间”权限" />
 
     <com.dawn.aurora.ui.widgets.theme.TintTextView
         android:id="@+id/request_permission_tip_dialog_message"

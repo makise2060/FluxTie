@@ -2,25 +2,25 @@
 
 只记录**通读代码才能得出的事实**：构建口径、分层约定、改动检查清单与陷阱；通用编程建议不在此重复。
 
-- 项目：FluxTie，fork 自 [HuanCheng65/TiebaLite](https://github.com/HuanCheng65/TiebaLite)、基于 zzc10086/TiebaLite 4.0-dev 深度重构的非官方贴吧客户端。
+- 项目：Aurora，fork 自 [HuanCheng65/TiebaLite](https://github.com/HuanCheng65/TiebaLite)、基于 zzc10086/TiebaLite 4.0-dev 深度重构的非官方贴吧客户端。
 - 许可：GPL-3.0。直连贴吧官方接口，**不引入自建内容后端**；更新只走 GitHub Releases，不后台静默下载（见 `README.md`）。
 - 语言：交流、注释、CHANGELOG、文档一律**简体中文**；标识符、API 名、Gradle 任务名保持原文。
 
-## 一、两个包名
+## 一、包名与仓库
 
-| 用途 | 值 |
+| 项 | 值 |
 | --- | --- |
-| `applicationId` | `com.makise.fluxtie` |
-| 源码包 / `namespace` | `com.dawn.aurora` |
+| `applicationId` / `namespace` / 源码包 | `com.dawn.aurora` |
+| GitHub 仓库 | `makise2060/FluxTie`（URL 与更新检查地址保留；产品名已改为 Aurora） |
 
-源码根：Kotlin `app/src/main/kotlin/com/dawn/aurora/`，Java `app/src/main/java/com/dawn/aurora/`。R 类、`BuildConfig`、Room 实体、ProGuard keep 规则都挂在 `com.dawn.aurora`；安装标识与深链归属 `com.makise.fluxtie`。改 `applicationId` 会影响升级与共存，勿动。
+源码根：Kotlin `app/src/main/kotlin/com/dawn/aurora/`，Java `app/src/main/java/com/dawn/aurora/`。R 类、`BuildConfig`、Room 实体、ProGuard keep 规则都挂在 `com.dawn.aurora`。`applicationId` 与旧版（`com.makise.fluxtie`）不同，**属于新应用、不覆盖升级**；再改会再次改变安装身份。
 
 ## 二、常用命令
 
 PowerShell 用 `.\gradlew.bat <task>`，Git Bash 用 `./gradlew <task>`。
 
 ```powershell
-.\gradlew.bat assembleDebug        # 产物 app/build/outputs/apk/debug/FluxTie-v{version}.apk
+.\gradlew.bat assembleDebug        # 产物 app/build/outputs/apk/debug/Aurora-v{version}.apk
 .\gradlew.bat assembleRelease      # R8 + 资源收缩，产物含 mapping.txt
 .\gradlew.bat testDebugUnitTest    # CI 门禁之一
 .\gradlew.bat lintDebug            # CI 门禁之二
@@ -143,7 +143,7 @@ activities/ fragments/ adapters/  仅剩的 View 遗留（layout 只剩 15 个�
 
 ## 十二、版本与发布
 
-版本号只在 `application.properties`（`versionCode` / `versionName` / `isPreRelease` / `preReleaseName` / `preReleaseVer`）。`app/build.gradle.kts` 据此拼 `versionName` 与 APK 文件名 `FluxTie-v{version}.apk`。**不要在 build.gradle 硬编码版本，也不要手改 Manifest。**
+版本号只在 `application.properties`（`versionCode` / `versionName` / `isPreRelease` / `preReleaseName` / `preReleaseVer`）。`app/build.gradle.kts` 据此拼 `versionName` 与 APK 文件名 `Aurora-v{version}.apk`。**不要在 build.gradle 硬编码版本，也不要手改 Manifest。**
 
 发布顺序：
 

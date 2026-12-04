@@ -64,7 +64,7 @@ android {
     // Compose 1.13.x 要求编译于 37.1+；次版本号通过 compileSdkMinor 指定
     compileSdkMinor = 2
     defaultConfig {
-        applicationId = "com.makise.fluxtie"
+        applicationId = "com.dawn.aurora"
         // Compose material-navigation 1.13 起要求 minSdk 24
         minSdk = 24
         //noinspection OldTargetApi
@@ -154,7 +154,7 @@ androidComponents {
     onVariants { variant ->
         variant.outputs.forEach { output ->
             output.outputFileName.set(
-                "FluxTie-v${applicationVersionName}.apk"
+                "Aurora-v${applicationVersionName}.apk"
             )
         }
     }

@@ -35,5 +35,5 @@ refreshVersions {
     }
 }
 
-rootProject.name = "FluxTie"
+rootProject.name = "Aurora"
 include(":app")

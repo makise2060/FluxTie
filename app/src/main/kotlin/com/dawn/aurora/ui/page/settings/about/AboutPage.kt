@@ -216,7 +216,7 @@ fun AboutPage(
                         )
                         Spacer(modifier = Modifier.height(16.dp))
                         Text(
-                            text = "FluxTie",
+                            text = "Aurora",
                             style = MaterialTheme.typography.h4,
                             fontWeight = FontWeight.Black
                         )

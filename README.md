@@ -1,8 +1,8 @@
 <p align="center">
-  <img src="docs/images/logo.png?v=1.1.0" width="128" alt="FluxTie Logo" />
+  <img src="docs/images/logo.png?v=1.1.0" width="128" alt="Aurora Logo" />
 </p>
 
-<h1 align="center">FluxTie</h1>
+<h1 align="center">Aurora</h1>
 
 <p align="center">
   <strong>为兴趣而生</strong> —— 基于 TiebaLite 深度重构的非官方第三方贴吧客户端
@@ -20,20 +20,20 @@
 > 本项目仅供学习交流，不用于商业用途；它不是百度或贴吧的官方客户端，相关商标与内容权利归其权利人所有。
 
 <p align="center">
-  <img src="docs/images/showcase_hero.png?v=1.1.0" alt="FluxTie 主视觉" />
+  <img src="docs/images/showcase_hero.png?v=1.1.0" alt="Aurora 主视觉" />
 </p>
 
 ## 项目简介
 
-FluxTie fork 自 [HuanCheng65/TiebaLite](https://github.com/HuanCheng65/TiebaLite)，基于 [zzc10086/TiebaLite](https://github.com/zzc10086/TiebaLite) 的 4.0-dev 分支深度重构，以 Jetpack Compose、MaterialKolor 与现代 Android 工具链重做浏览、主题、动效与更新体验。
+Aurora fork 自 [HuanCheng65/TiebaLite](https://github.com/HuanCheng65/TiebaLite)，基于 [zzc10086/TiebaLite](https://github.com/zzc10086/TiebaLite) 的 4.0-dev 分支深度重构，以 Jetpack Compose、MaterialKolor 与现代 Android 工具链重做浏览、主题、动效与更新体验。
 
 - 无自建内容后端，业务数据直连贴吧官方接口；更新检查只走 GitHub Releases，不后台静默下载。
-- 应用 ID 为 <code>com.makise.fluxtie</code>，可与官方贴吧、原版 TiebaLite 共存；包名不同，不会接管原版数据。
+- 应用 ID 为 <code>com.dawn.aurora</code>，可与官方贴吧、原版 TiebaLite 共存；包名不同，不会接管原版数据。
 
 ## 核心特性
 
 <p align="center">
-  <img src="docs/images/feature_showcase.png?v=1.1.0" alt="FluxTie 核心特性" />
+  <img src="docs/images/feature_showcase.png?v=1.1.0" alt="Aurora 核心特性" />
 </p>
 
 - **双阶段流体启动**：系统启动屏与 Compose 覆盖层衔接，双水滴、贴字与星石组成完整动效；「贴」字图标参考贴吧 12.0 MEUX 字形重构。
@@ -59,12 +59,12 @@ FluxTie fork 自 [HuanCheng65/TiebaLite](https://github.com/HuanCheng65/TiebaLit
 </div>
 
 <p align="center">
-  <img src="docs/images/bento_grid_showcase.png?v=1.1.0" alt="FluxTie 设计看板" />
+  <img src="docs/images/bento_grid_showcase.png?v=1.1.0" alt="Aurora 设计看板" />
 </p>
 
 ## 相对原版的升级
 
-| 维度 | 原版 TiebaLite | FluxTie |
+| 维度 | 原版 TiebaLite | Aurora |
 | --- | --- | --- |
 | 界面方向 | 以 View/XML 为主 | 新 UI 以 Compose 为主，逐步统一页面与组件 |
 | 主题系统 | 固定主题列表 | MaterialKolor 种子色引擎，14 个预置色、9 种风格与实时预览 |
@@ -75,7 +75,7 @@ FluxTie fork 自 [HuanCheng65/TiebaLite](https://github.com/HuanCheng65/TiebaLit
 | 表情能力 | 基础表情与收藏 | 收藏/DIY 云端同步、编辑器渲染、长按预览 |
 | 应用更新 | 手动下载安装 | GitHub Releases 检查、下载、安装与版本忽略 |
 | 工具链 | AGP 8.13、Gradle 8.14、compileSdk 36 | AGP 9.5、Gradle 9.9、Kotlin 2.4、compileSdk 37.2、targetSdk 37 |
-| 应用共存 | <code>com.huanchengfly.tieba.post</code> | <code>com.makise.fluxtie</code>，可与原版和官方客户端共存 |
+| 应用共存 | <code>com.huanchengfly.tieba.post</code> | <code>com.dawn.aurora</code>，可与原版和官方客户端共存 |
 
 签到、多账号、发帖回帖、收藏、屏蔽、浏览记录、内置日志查看器等上游能力继续保留。
 
@@ -93,11 +93,11 @@ CI 基于 <code>v*</code> tag 自动构建并上传 Release。
 
 ~~~bash
 git clone https://github.com/makise2060/FluxTie.git
-cd FluxTie
+cd Aurora
 ./gradlew assembleDebug
 ~~~
 
-产物：<code>app/build/outputs/apk/debug/FluxTie-v{version}.apk</code>。SDK 路径写在 <code>local.properties</code> 的 <code>sdk.dir</code>；Release 会启用 R8 与资源收缩。
+产物：<code>app/build/outputs/apk/debug/Aurora-v{version}.apk</code>。SDK 路径写在 <code>local.properties</code> 的 <code>sdk.dir</code>；Release 会启用 R8 与资源收缩。
 
 ## 技术栈
 
@@ -121,7 +121,7 @@ cd FluxTie
   <img src="docs/images/linuxdo_thanks.png?v=1.1.0" alt="感谢 Linux.do 社区" />
 </p>
 
-感谢 [Linux.do](https://linux.do/) 社区分享搞机经验、讨论设计方向、试用开发版并反馈问题，让 FluxTie 得以持续完善。
+感谢 [Linux.do](https://linux.do/) 社区分享搞机经验、讨论设计方向、试用开发版并反馈问题，让 Aurora 得以持续完善。
 
 ## 致谢
 
@@ -144,4 +144,4 @@ cd FluxTie
 
 ## License
 
-[GPL-3.0](LICENSE) © 原作者及 FluxTie 贡献者。
+[GPL-3.0](LICENSE) © 原作者及 Aurora 贡献者。

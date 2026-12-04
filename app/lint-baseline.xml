@@ -7999,9 +7999,9 @@
 
     <issue
         id="UnusedResources"
-        message="The resource `R.drawable.ic_splash_text_fluxtie` appears to be unused">
+        message="The resource `R.drawable.ic_splash_text_aurora` appears to be unused">
         <location
-            file="src/main/res/drawable/ic_splash_text_fluxtie.png"/>
+            file="src/main/res/drawable/ic_splash_text_aurora.png"/>
     </issue>
 
     <issue
@@ -8694,9 +8694,9 @@
 
     <issue
         id="IconLocation"
-        message="Found bitmap drawable `res/drawable/ic_splash_text_fluxtie.png` in densityless folder">
+        message="Found bitmap drawable `res/drawable/ic_splash_text_aurora.png` in densityless folder">
         <location
-            file="src/main/res/drawable/ic_splash_text_fluxtie.png"/>
+            file="src/main/res/drawable/ic_splash_text_aurora.png"/>
     </issue>
 
     <issue

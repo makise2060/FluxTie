@@ -35,10 +35,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalClipboardManager
+import android.content.ClipData
+import androidx.compose.ui.platform.ClipEntry
+import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -81,7 +82,7 @@ fun LogPage(
     navigator: DestinationsNavigator,
 ) {
     val context = LocalContext.current
-    val clipboardManager = LocalClipboardManager.current
+    val clipboard = LocalClipboard.current
     val coroutineScope = rememberCoroutineScope()
     val listState = rememberLazyListState()
     var entries by remember { mutableStateOf<List<LogEntry>>(emptyList()) }
@@ -125,9 +126,12 @@ fun LogPage(
                 actions = {
                     IconButton(onClick = {
                         coroutineScope.launch {
-                            clipboardManager.setText(
-                                AnnotatedString(
-                                    entries.joinToString("\n") { "${it.time} ${it.level}/${it.tag}: ${it.message}" }
+                            clipboard.setClipEntry(
+                                ClipEntry(
+                                    ClipData.newPlainText(
+                                        null,
+                                        entries.joinToString("\n") { "${it.time} ${it.level}/${it.tag}: ${it.message}" }
+                                    )
                                 )
                             )
                             context.toastShort(R.string.toast_copied)

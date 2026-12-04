@@ -42,11 +42,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.platform.LocalClipboardManager
+import android.content.ClipData
+import androidx.compose.ui.platform.ClipEntry
+import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.vectorResource
-import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -270,7 +271,7 @@ fun BlockListPage(
                 },
                 modifier = Modifier.fillMaxSize()
             ) {
-                val clipboardManager = LocalClipboardManager.current
+                val clipboard = LocalClipboard.current
                 val context = LocalContext.current
                 MyLazyColumn(Modifier.fillMaxSize()) {
                     items(items, key = { it.id }) { item ->
@@ -288,8 +289,10 @@ fun BlockListPage(
                                     keywordsList.joinToString(separator = " ")
                                 }
 
-                                clipboardManager.setText(AnnotatedString(merged))
-                                Toast.makeText(context, R.string.toast_copy_success, Toast.LENGTH_SHORT).show()
+                                coroutineScope.launch {
+                                    clipboard.setClipEntry(ClipEntry(ClipData.newPlainText(null, merged)))
+                                    Toast.makeText(context, R.string.toast_copy_success, Toast.LENGTH_SHORT).show()
+                                }
                             }) {
                                 Text(text = stringResource(id = R.string.title_copy))
                             }

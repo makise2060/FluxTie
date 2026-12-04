@@ -11,6 +11,7 @@ import android.graphics.Color
 import android.os.Bundle
 import android.text.TextUtils
 import android.os.Build
+import androidx.activity.OnBackPressedCallback
 import android.view.Menu
 import android.view.MenuItem
 import android.view.View
@@ -108,6 +109,16 @@ abstract class BaseActivity<VB : ViewBinding> : AppCompatActivity(), ExtraRefres
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
+            override fun handleOnBackPressed() {
+                if (!HandleBackUtil.handleBackPress(this@BaseActivity)) {
+                    // 先禁用自身再转发，避免递归回本回调
+                    isEnabled = false
+                    onBackPressedDispatcher.onBackPressed()
+                    isEnabled = true
+                }
+            }
+        })
         if (isNeedFixBg) fixBackground()
         getDeviceDensity()
         INSTANCE.addActivity(this)
@@ -203,12 +214,7 @@ abstract class BaseActivity<VB : ViewBinding> : AppCompatActivity(), ExtraRefres
         }
     }
 
-    override fun onBackPressed() {
-        if (!HandleBackUtil.handleBackPress(this)) {
-            super.onBackPressed()
-        }
-    }
-
+    
     open fun setTitle(newTitle: String?) {}
     open fun setSubTitle(newTitle: String?) {}
 

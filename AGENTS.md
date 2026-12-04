@@ -34,7 +34,9 @@ Compose 重组报告输出到 `app/build/compose_metrics/`（`app/build.gradle.k
 
 - 唯一版本源是 `gradle/libs.versions.toml`（catalog），通过 `implementation(libs.xxx)` / `alias(libs.plugins.xxx)` 引用。
 - 无版本号的 `implementation("androidx.compose.material3:material3")` 由 `platform(libs.compose.bom)` 约束，属正常写法。
-- `versions.properties` 只剩 refreshVersions 生成的注释头（插件仍在 `settings.gradle.kts` 里启用）。**不要往 `versions.properties` 里加版本**，也不要用 `refreshVersions` 的产物覆盖 catalog。
+- `refreshVersions` 插件**支持默认版本目录**（不是只看 `versions.properties`）：`./gradlew refreshVersions` 会直接往 `libs.versions.toml` 写入 `##⬆ = "x"` 形式的可用更新注释，同时检查插件版本（AGP / KSP 等），并按 `settings.gradle.kts` 的 `rejectVersionIf` 过滤不稳定版本。这些注释是**临时产物，不要提交**（下次运行会重写）。
+- 刷新结果**必须人工核对**：它依赖各仓库的元数据，可能给出误报（实测曾把 `retrofit2` 报成 `28.3` 这种不存在的版本）。升级按组进行（Gradle+AGP / Kotlin+KSP+Compose 编译器 / Compose BOM / 其余库），不要一次全升。
+- `versions.properties` 只剩注释头，**不要往里加版本**；也不要让 refreshVersions 的迁移任务改写目录结构（`refreshVersionsMigrate` 仅用于一次性迁移）。
 - 仓库固定为 google/mavenCentral/阿里云镜像/jitpack/华为/荣耀（`settings.gradle.kts` 的 `FAIL_ON_PROJECT_REPOS`），模块级 `repositories {}` 会被拒绝。
 - 工具链：AGP 9.4.0、Gradle 9.9.3（wrapper）、Kotlin 2.3.21、compileSdk/targetSdk 37、minSdk 23、`jvmTarget = JVM_17`。CI 的 `build.yml` 与 `pr-checks.yml` 都固定 **Temurin 17**（两条线必须一致，否则 PR 绿了不代表 release 能编）。
 - JVM 有三层，改之前先分清：

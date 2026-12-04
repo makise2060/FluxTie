@@ -82,12 +82,6 @@ object PermissionUtils {
      */
     fun transformText(context: Context, permissions: List<String>): List<String> {
         val permissionNames: MutableList<String> = mutableListOf()
-        if (context == null) {
-            return permissionNames
-        }
-        if (permissions == null) {
-            return permissionNames
-        }
         for (permission in permissions) {
             when (permission) {
                 Manifest.permission.READ_EXTERNAL_STORAGE, Manifest.permission.WRITE_EXTERNAL_STORAGE -> {

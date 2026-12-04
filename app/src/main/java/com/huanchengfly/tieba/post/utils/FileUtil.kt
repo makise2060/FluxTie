@@ -213,7 +213,6 @@ object FileUtil {
             )
         ) {
             downloadBySystemWithPermission(context, fileType, url, fileName)
-            null
         }
     }
 

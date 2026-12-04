@@ -72,7 +72,7 @@ abstract class BaseFragment<VB : ViewBinding> : Fragment(), BackHandledInterface
             if (mContext == null) {
                 mContext = App.INSTANCE
             }
-            return mContext!!
+            return mContext
         }
     protected val appPreferences: AppPreferencesUtils
         get() = AppPreferencesUtils.getInstance(attachContext)

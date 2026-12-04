@@ -241,7 +241,7 @@ private val <T> SwipeableState<T>.LoadPreDownPostUpNestedScrollConnection: Neste
     get() = object : NestedScrollConnection {
         override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
             val delta = available.toFloat()
-            return if (delta > 0 && source == NestedScrollSource.Drag && offset.value < maxBound) {
+            return if (delta > 0 && source == NestedScrollSource.UserInput && offset.value < maxBound) {
                 performDrag(delta).toOffset()
             } else {
                 Offset.Zero
@@ -253,7 +253,7 @@ private val <T> SwipeableState<T>.LoadPreDownPostUpNestedScrollConnection: Neste
             available: Offset,
             source: NestedScrollSource
         ): Offset {
-            return if (source == NestedScrollSource.Drag) {
+            return if (source == NestedScrollSource.UserInput) {
                 performDrag(available.toFloat()).toOffset()
             } else {
                 Offset.Zero

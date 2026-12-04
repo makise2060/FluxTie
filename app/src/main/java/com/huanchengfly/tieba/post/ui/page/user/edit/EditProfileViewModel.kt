@@ -132,7 +132,6 @@ class EditProfileViewModel @Inject constructor() :
                     else
                         EditProfilePartialChange.UploadPortrait.Fail(it.errorMsg)
                 }
-                .onStart { EditProfilePartialChange.UploadPortrait.Uploading }
                 .catch {
                     if (it.getErrorCode() == 300003) {
                         emit(EditProfilePartialChange.UploadPortrait.Success(it.getErrorMessage()))

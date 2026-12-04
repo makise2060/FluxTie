@@ -12,7 +12,7 @@ object FailureResponseInterceptor : Interceptor {
     override fun intercept(chain: Interceptor.Chain): Response {
         val response = chain.proceed(chain.request())
         val body = response.body
-        if (!response.isSuccessful || body == null || body.contentLength() == 0L) return response
+        if (!response.isSuccessful || body.contentLength() == 0L) return response
 
         //获取字符集
         val contentType = body.contentType()
@@ -35,7 +35,7 @@ object FailureResponseInterceptor : Interceptor {
             }.getOrNull()
         } ?: return response
 
-        if (commonResponse.errorCode != null && commonResponse.errorCode != 0) {
+        if (commonResponse.errorCode != 0) {
             throw TiebaApiException(commonResponse)
         }
         return response

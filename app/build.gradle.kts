@@ -84,7 +84,7 @@ android {
 
     sourceSets {
         // Room 迁移测试需要读取导出的 schema JSON
-        getByName("androidTest").assets.srcDir("$projectDir/schemas")
+        getByName("androidTest").assets.directories.add("$projectDir/schemas")
     }
 
     buildFeatures {
@@ -113,7 +113,6 @@ android {
             isShrinkResources = false
             isDebuggable = true
             isJniDebuggable = true
-            multiDexEnabled = true
         }
         release {
             isMinifyEnabled = true
@@ -124,7 +123,6 @@ android {
             )
             isDebuggable = false
             isJniDebuggable = false
-            multiDexEnabled = true
         }
         all {
             signingConfig =

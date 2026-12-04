@@ -143,8 +143,8 @@ fun AppSplashOverlay() {
         animationSpec = keyframes {
             durationMillis = 680
             0.0f at 0
-            -2.4f at 220 with FluidBuoyancyEasing
-            0.8f at 480 with FluidBuoyancyEasing
+            -2.4f at 220 using FluidBuoyancyEasing
+            0.8f at 480 using FluidBuoyancyEasing
             0.0f at 680
         },
         label = "logoRotation"

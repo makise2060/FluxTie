@@ -2316,7 +2316,7 @@ fun PostCard(
                         contentRenders.forEach { render ->
                             if (render is PicContentRender) {
                                 if (waterfallImages == null) waterfallImages = mutableListOf()
-                                waterfallImages!!.add(render)
+                                waterfallImages.add(render)
                             } else {
                                 waterfallImages?.let { PicWaterfallContentRender(it) }
                                 waterfallImages = null

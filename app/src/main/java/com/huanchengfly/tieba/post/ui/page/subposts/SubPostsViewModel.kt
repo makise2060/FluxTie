@@ -74,12 +74,13 @@ class SubPostsViewModel @Inject constructor() :
             TiebaApi.getInstance()
                 .pbFloorFlow(threadId, postId, forumId, page, subPostId)
                 .map<PbFloorResponse, SubPostsPartialChange.Load> { response ->
-                    val post = checkNotNull(response.data_?.post)
-                    val page = checkNotNull(response.data_?.page)
-                    val forum = checkNotNull(response.data_?.forum)
-                    val thread = checkNotNull(response.data_?.thread)
-                    val anti = checkNotNull(response.data_?.anti)
-                    val subPosts = response.data_?.subpost_list.orEmpty().map {
+                    val data = checkNotNull(response.data_)
+                    val post = checkNotNull(data.post)
+                    val page = checkNotNull(data.page)
+                    val forum = checkNotNull(data.forum)
+                    val thread = checkNotNull(data.thread)
+                    val anti = checkNotNull(data.anti)
+                    val subPosts = data.subpost_list.orEmpty().map {
                         SubPostItemData(
                             it.wrapImmutable(),
                             it.content.renders.toImmutableList(),
@@ -105,8 +106,9 @@ class SubPostsViewModel @Inject constructor() :
             TiebaApi.getInstance()
                 .pbFloorFlow(threadId, postId, forumId, page, subPostId)
                 .map<PbFloorResponse, SubPostsPartialChange.LoadMore> { response ->
-                    val page = checkNotNull(response.data_?.page)
-                    val subPosts = response.data_?.subpost_list.orEmpty().map {
+                    val data = checkNotNull(response.data_)
+                    val page = checkNotNull(data.page)
+                    val subPosts = data.subpost_list.orEmpty().map {
                         SubPostItemData(
                             it.wrapImmutable(),
                             it.content.renders.toImmutableList(),

@@ -10,7 +10,7 @@ object ProtoFailureResponseInterceptor : Interceptor {
     override fun intercept(chain: Interceptor.Chain): Response {
         val response = chain.proceed(chain.request())
         val body = response.body
-        if (!response.isSuccessful || body == null || body.contentLength() == 0L) return response
+        if (!response.isSuccessful || body.contentLength() == 0L) return response
 
         val inputStream = body.source().also {
             it.request(Long.MAX_VALUE)

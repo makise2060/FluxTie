@@ -45,7 +45,6 @@ class BlockListViewModel :
                     BlockManager.whiteList
                 )
             )
-                .onStart { BlockListPartialChange.Load.Start }
                 .catch { emit(BlockListPartialChange.Load.Failure(it)) }
 
         private fun BlockListUiIntent.Add.producePartialChange(): Flow<BlockListPartialChange.Add> =

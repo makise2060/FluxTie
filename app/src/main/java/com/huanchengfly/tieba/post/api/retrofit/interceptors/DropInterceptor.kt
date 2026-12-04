@@ -43,9 +43,9 @@ object DropInterceptor : Interceptor {
 
                 body is FormBody -> {
                     val newBody = FormBody.Builder().apply {
-                        for (i in 0 until (body as FormBody).size) {
-                            if (!dropParams.contains((body as FormBody).name(i))) {
-                                add((body as FormBody).name(i), (body as FormBody).value(i))
+                        for (i in 0 until body.size) {
+                            if (!dropParams.contains(body.name(i))) {
+                                add(body.name(i), body.value(i))
                             }
                         }
                     }.build()

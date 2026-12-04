@@ -60,7 +60,7 @@ fun OKSignSettingsPage(
         backgroundColor = Color.Transparent,
         topBar = {
             TitleCentredToolbar(
-                title = stringResource(id = R.string.title_oksign),
+                title = { Text(text = stringResource(id = R.string.title_oksign)) },
                 navigationIcon = {
                     BackNavigationIcon(onBackPressed = { navigator.navigateUp() })
                 }

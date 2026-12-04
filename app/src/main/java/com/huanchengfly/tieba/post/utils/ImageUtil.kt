@@ -12,6 +12,7 @@ import android.graphics.ColorMatrixColorFilter
 import android.graphics.PixelFormat
 import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
+import android.media.MediaScannerConnection
 import android.net.Uri
 import android.os.Build
 import android.os.Environment
@@ -442,11 +443,11 @@ object ImageUtil {
                         destFile.outputStream().use { outputStream ->
                             inputStream.copyTo(outputStream)
                         }
-                        context.sendBroadcast(
-                            Intent(
-                                Intent.ACTION_MEDIA_SCANNER_SCAN_FILE,
-                                Uri.fromFile(File(destFile.path))
-                            )
+                        MediaScannerConnection.scanFile(
+                            context,
+                            arrayOf(destFile.path),
+                            null,
+                            null
                         )
                         withContext(Dispatchers.Main) {
                             Toast.makeText(

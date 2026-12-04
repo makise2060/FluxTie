@@ -386,12 +386,12 @@ private class ImeInsetsNestedScrollConnection(
     override fun onReady(controller: WindowInsetsAnimationController, types: Int) {
         animationController = controller
         isControllerRequested = false
-        continuation?.resume(controller) { }
+        continuation?.resume(controller) { _, _, _ -> }
         continuation = null
     }
 
     fun dispose() {
-        continuation?.resume(null) { }
+        continuation?.resume(null) { _, _, _ -> }
         animationJob?.cancel()
         val animationController = animationController
         if (animationController != null) {
@@ -421,7 +421,7 @@ private class ImeInsetsNestedScrollConnection(
 
         // The animation controller may not have been given to us, so we have to cancel animations
         // waiting for it.
-        continuation?.resume(null) { }
+        continuation?.resume(null) { _, _, _ -> }
         continuation = null
 
         // Cancel any animation that's running.

@@ -1,6 +1,7 @@
 package com.huanchengfly.tieba.post.utils
 
 import android.app.Activity
+import androidx.core.content.ContextCompat
 import android.content.Context
 import android.content.res.ColorStateList
 import android.graphics.Color
@@ -179,16 +180,15 @@ object ThemeUtil {
             return
         }
         val context = swipeRefreshLayout.context
-        val resources = context.resources
-        if (resources != null) {
-            swipeRefreshLayout.setProgressBackgroundColorSchemeColor(resources.getColor(R.color.color_swipe_refresh_bg))
-            swipeRefreshLayout.setColorSchemeColors(
-                ThemeUtils.getColorByAttr(
-                    context,
-                    R.attr.colorAccent
-                )
+        swipeRefreshLayout.setProgressBackgroundColorSchemeColor(
+            ContextCompat.getColor(context, R.color.color_swipe_refresh_bg)
+        )
+        swipeRefreshLayout.setColorSchemeColors(
+            ThemeUtils.getColorByAttr(
+                context,
+                R.attr.colorAccent
             )
-        }
+        )
     }
 
     @JvmStatic

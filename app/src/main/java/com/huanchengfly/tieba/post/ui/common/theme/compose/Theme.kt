@@ -15,7 +15,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
@@ -26,8 +25,8 @@ import com.huanchengfly.tieba.post.dataStore
 import com.huanchengfly.tieba.post.utils.DEFAULT_SEED_COLOR
 import com.huanchengfly.tieba.post.utils.ThemeUtil
 import com.huanchengfly.tieba.post.utils.appPreferences
-import com.huanchengfly.tieba.post.utils.parseColorHexOrNull
 import com.huanchengfly.tieba.post.utils.compose.darken
+import com.huanchengfly.tieba.post.utils.parseColorHexOrNull
 import com.materialkolor.PaletteStyle
 import com.materialkolor.dynamicColorScheme
 

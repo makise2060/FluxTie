@@ -1,6 +1,5 @@
 package com.huanchengfly.tieba.post.api
 
-import android.os.Build
 import com.huanchengfly.tieba.post.App
 import com.huanchengfly.tieba.post.App.ScreenInfo
 

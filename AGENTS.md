@@ -36,7 +36,11 @@ Compose 重组报告输出到 `app/build/compose_metrics/`（`app/build.gradle.k
 - 无版本号的 `implementation("androidx.compose.material3:material3")` 由 `platform(libs.compose.bom)` 约束，属正常写法。
 - `versions.properties` 只剩 refreshVersions 生成的注释头（插件仍在 `settings.gradle.kts` 里启用）。**不要往 `versions.properties` 里加版本**，也不要用 `refreshVersions` 的产物覆盖 catalog。
 - 仓库固定为 google/mavenCentral/阿里云镜像/jitpack/华为/荣耀（`settings.gradle.kts` 的 `FAIL_ON_PROJECT_REPOS`），模块级 `repositories {}` 会被拒绝。
-- 工具链：AGP 9.4.0、Gradle 9.7.1、Kotlin 2.3.21、compileSdk/targetSdk 37、minSdk 23、`jvmTarget = JVM_17`。CI 里 `build.yml` 用 JDK 17、`pr-checks.yml` 用 JDK 21，本地 JDK 17+ 即可。
+- 工具链：AGP 9.4.0、Gradle 9.9.3（wrapper）、Kotlin 2.3.21、compileSdk/targetSdk 37、minSdk 23、`jvmTarget = JVM_17`。CI 的 `build.yml` 与 `pr-checks.yml` 都固定 **Temurin 17**（两条线必须一致，否则 PR 绿了不代表 release 能编）。
+- JVM 有三层，改之前先分清：
+  - `gradle/wrapper/gradle-wrapper.properties`：Gradle 发行版来源 + **SHA-256**（当前官方源 `gradle-9.9.3-bin.zip`）。换镜像必须同步更新或删除 `distributionSha256Sum`，否则下载阶段直接失败。
+  - `gradle/gradle-daemon-jvm.properties`：**daemon 自身**用哪个 JDK（`toolchainVersion=17`、`toolchainVendor=ADOPTIUM` 即 Temurin 17），内含各平台精确下载 URL。**不要手改**，改版本/厂商要重跑 `./gradlew updateDaemonJvm --jvm-version=17 --jvm-vendor=temurin`。
+  - `settings.gradle.kts` 的 `foojay-resolver-convention`：仅在代码里声明 `java.toolchain` / `jvmToolchain`（当前没有声明）时才会去下载缺失工具链，目前属备用能力。
 
 ## 四、分层与目录
 

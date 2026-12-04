@@ -1,0 +1,43 @@
+# 统一换行符，避免 Windows 的 core.autocrlf 与 CI（Linux）互相转换，
+# 在编辑/检出时产生「整文件 diff」。
+# 仓库内文本文件一律按 LF 存储与检出（索引里本来就是 LF，这里只是把它固定下来）。
+* text=auto eol=lf
+
+# Windows 脚本保留 CRLF：cmd.exe 解析 .bat/.cmd 时对纯 LF 的跳转标签有已知问题
+*.bat text eol=crlf
+*.cmd text eol=crlf
+*.ps1 text eol=crlf
+
+# Shell 脚本与 gradlew 必须保持 LF，否则在 Linux/macOS 上无法执行
+*.sh text eol=lf
+gradlew text eol=lf
+
+# 二进制资源：不做任何换行转换，也不参与文本 diff
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.webp binary
+*.svg text eol=lf
+*.ttf binary
+*.otf binary
+*.woff binary
+*.woff2 binary
+
+# 构建/签名/归档产物
+*.jar binary
+*.jks binary
+*.keystore binary
+*.apk binary
+*.zip binary
+*.aar binary
+
+# 音视频与压缩资源
+*.mp3 binary
+*.m4a binary
+*.ogg binary
+*.wav binary
+*.mp4 binary
+*.webm binary
+*.gifv binary
+*.gz binary

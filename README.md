@@ -10,7 +10,7 @@
 
 <p align="center">
   <a href="https://github.com/makise2060/FluxTie/releases"><img src="https://img.shields.io/github/v/release/makise2060/FluxTie?color=1e88e5&label=Release" alt="Release" /></a>
-  <a href="https://developer.android.com/studio/releases/platforms#6.0"><img src="https://img.shields.io/badge/Android-6.0%2B%20(API%2023%2B)-3ddc84?logo=android&logoColor=white" alt="Android" /></a>
+  <a href="https://developer.android.com/studio/releases/platforms#7.0"><img src="https://img.shields.io/badge/Android-7.0%2B%20(API%2024%2B)-3ddc84?logo=android&logoColor=white" alt="Android" /></a>
   <a href="https://kotlinlang.org"><img src="https://img.shields.io/badge/Kotlin-2.3-7f52ff?logo=kotlin&logoColor=white" alt="Kotlin" /></a>
   <a href="https://developer.android.com/jetpack/compose"><img src="https://img.shields.io/badge/Jetpack%20Compose-MaterialKolor-4285f4?logo=jetpackcompose&logoColor=white" alt="Jetpack Compose" /></a>
   <a href="https://github.com/makise2060/FluxTie/blob/main/LICENSE"><img src="https://img.shields.io/badge/License-GPL--3.0-red?logo=gnu&logoColor=white" alt="License" /></a>
@@ -78,7 +78,7 @@ FluxTie fork 自 [HuanCheng65/TiebaLite](https://github.com/HuanCheng65/TiebaLit
 | 图片体验 | 传统图片加载与查看 | Sketch 加载、缩略图占位、crossfade 与 ZoomImage 大图预览 |
 | 表情能力 | 基础表情与收藏 | 收藏/DIY 云端同步、编辑器渲染、长按预览与帖子评论展示 |
 | 应用更新 | 以手动下载安装为主 | GitHub Releases 检查、下载、安装与版本忽略 |
-| 工具链 | AGP 8.13、Gradle 8.14、compileSdk 36 | AGP 9.4、Gradle 9.9、Kotlin 2.3、compileSdk/targetSdk 37 |
+| 工具链 | AGP 8.13、Gradle 8.14、compileSdk 36 | AGP 9.4、Gradle 9.9、Kotlin 2.3、compileSdk 37.2、targetSdk 37 |
 | 应用共存 | <code>com.huanchengfly.tieba.post</code> | <code>com.makise.fluxtie</code>，可与原版和官方客户端共存 |
 
 签到、多账号、发帖回帖、收藏、屏蔽、浏览记录、内置日志查看器等上游能力继续保留，并在新界面中逐步统一交互与视觉。
@@ -86,7 +86,7 @@ FluxTie fork 自 [HuanCheng65/TiebaLite](https://github.com/HuanCheng65/TiebaLit
 ## 下载与安装
 
 1. 在 [Releases](https://github.com/makise2060/FluxTie/releases) 下载最新 APK。
-2. 最低支持 **Android 6.0（API 23）**。
+2. 最低支持 **Android 7.0（API 24）**。
 3. v1.0.3 起发布签名已统一，后续版本可正常覆盖升级；**v1.0.2 及更早版本升级前需先卸载**。
 4. FluxTie 与官方贴吧、原版 TiebaLite 包名不同，可直接共存安装。
 
@@ -118,7 +118,7 @@ app/build/outputs/apk/debug/FluxTie-v{version}.apk
 - Retrofit、OkHttp、Wire
 - Room、DataStore、kotlinx.serialization
 - Sketch、ZoomImage
-- AGP 9.4、Gradle 9.9、compileSdk/targetSdk 37
+- AGP 9.4、Gradle 9.9、compileSdk 37.2、targetSdk 37
 
 ## 开源边界与安全说明
 

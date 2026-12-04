@@ -38,7 +38,8 @@ Compose 重组报告输出到 `app/build/compose_metrics/`（`app/build.gradle.k
 - 刷新结果**必须人工核对**：它依赖各仓库的元数据，可能给出误报（实测曾把 `retrofit2` 报成 `28.3` 这种不存在的版本）。升级按组进行（Gradle+AGP / Kotlin+KSP+Compose 编译器 / Compose BOM / 其余库），不要一次全升。
 - `versions.properties` 只剩注释头，**不要往里加版本**；也不要让 refreshVersions 的迁移任务改写目录结构（`refreshVersionsMigrate` 仅用于一次性迁移）。
 - 仓库固定为 google/mavenCentral/阿里云镜像/jitpack/华为/荣耀（`settings.gradle.kts` 的 `FAIL_ON_PROJECT_REPOS`），模块级 `repositories {}` 会被拒绝。
-- 工具链：AGP 9.4.0、Gradle 9.9.3（wrapper）、Kotlin 2.3.21、compileSdk/targetSdk 37、minSdk 23、`jvmTarget = JVM_17`。CI 的 `build.yml` 与 `pr-checks.yml` 都固定 **Temurin 17**（两条线必须一致，否则 PR 绿了不代表 release 能编）。
+- 工具链：AGP 9.4.0、Gradle 9.9.3（wrapper）、Kotlin 2.3.21、compileSdk 37.2（`compileSdkMinor = 2`）、targetSdk 37、minSdk 24、`jvmTarget = JVM_17`。CI 的 `build.yml` 与 `pr-checks.yml` 都固定 **Temurin 17**（两条线必须一致，否则 PR 绿了不代表 release 能编）。
+- `compileSdkMinor` / `minSdk` 的当前门槛来自 Compose 1.13：多个 compose 构件要求编译于 API 37.1+（故用 `compileSdk = 37` + `compileSdkMinor = 2`），`androidx.compose.material:material-navigation` 自 1.13.0 起要求 `minSdk 24`（1.12.1 仍为 23）。再升级 Compose 前先看这两条是否又抬高。
 - JVM 有三层，改之前先分清：
   - `gradle/wrapper/gradle-wrapper.properties`：Gradle 发行版来源 + **SHA-256**（当前官方源 `gradle-9.9.3-bin.zip`）。换镜像必须同步更新或删除 `distributionSha256Sum`，否则下载阶段直接失败。
   - `gradle/gradle-daemon-jvm.properties`：**daemon 自身**用哪个 JDK（`toolchainVersion=17`、`toolchainVendor=ADOPTIUM` 即 Temurin 17），内含各平台精确下载 URL。**不要手改**，改版本/厂商要重跑 `./gradlew updateDaemonJvm --jvm-version=17 --jvm-vendor=temurin`。
@@ -172,7 +173,7 @@ preReleaseVer=2
 - `android.nonTransitiveRClass=false` + `android.r8.optimizedResourceShrinking=false`（`gradle.properties`）：R 类跨模块可见、资源收缩走经典路径。为「优化」而改这两项会连带影响收缩结果。
 - `gradle.properties` 里的 `android.overridePathCheck=true` 是因为开发路径含中文而显式关闭的检查，别删。
 - 混淆：`app/proguard-rules.pro` 已整体 keep `models.**` 与 `api.models.**`，新数据模型放这两个包下即可；`Retrofit`/`Flow`/`ApiResult` 有专门的 `allowobfuscation,allowshrinking` 规则。走 Gson 反射的取值路径（`Extensions.kt` 的 `String.fromJson<T>()`、`utils/CacheUtil.java` 按 `tClass` 读缓存）依赖这批 keep，绕开这两个包命名的模型在 release 下会解析失败——优先用 kotlinx.serialization。
-- `minSdk = 23`：`android.icu.text.Transliterator`（设置搜索的拼音检索）仅 API 24+ 可用，低版本按原文匹配退化（见 `SettingsSearchIndex.kt`）；类似新 API 一律先加版本判断。
+- `minSdk = 24`（因 Compose material-navigation 1.13 抬高）：`android.icu.text.Transliterator`（设置搜索的拼音检索）在最低版本已可用，`SettingsSearchIndex.kt` 里的 `Build.VERSION.SDK_INT >= N` 判断因此恒真，属可清理的冗余；但新增其他 API 时仍要按 minSdk 24 判断可用性。
 - 低版本系统上毛玻璃/Dock 的运行时着色器不可用，需要降级路径（README 已承诺「不支持的设备自动降级」），改 `dock/` 时保持降级分支存在。
 - `app/src/main/res/values-sw600dp`、`values-night*`、`mipmap-anydpi-v26/v31` 与四款桌面图标 alias（`utils/AppIconUtil.kt` + `AndroidManifest.xml`）互相牵连：改图标或图标切换逻辑时，`settings_app_icon` 偏好、alias 启用状态、设置页预览三处要一起验证；曾有「预览不随 alias 生效」的回归。
 - 表情名 ↔ id 映射带版本号缓存（`utils/EmoticonManager.kt`），改默认表情表时必须同时提升映射版本，否则旧缓存会继续覆盖默认表（#33 的成因）。

@@ -32,7 +32,7 @@ androidx-lifecycle = "2.11.1"
 androidx-media3 = "1.11.1"
 androidx-core = "1.19.1"
 
-compose-bom = "2026.05.01"
+compose-bom = "2026.12.00"
 compose-destinations = "1.11.9"
 androidx-navigation-compose = "2.9.8"
 

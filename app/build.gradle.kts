@@ -61,9 +61,12 @@ kotlin {
 android {
     buildToolsVersion = "36.0.0"
     compileSdk = 37
+    // Compose 1.13.x 要求编译于 37.1+；次版本号通过 compileSdkMinor 指定
+    compileSdkMinor = 2
     defaultConfig {
         applicationId = "com.makise.fluxtie"
-        minSdk = 23
+        // Compose material-navigation 1.13 起要求 minSdk 24
+        minSdk = 24
         //noinspection OldTargetApi
         targetSdk = 37
         versionCode = applicationVersionCode

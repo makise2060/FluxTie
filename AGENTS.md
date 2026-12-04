@@ -157,6 +157,7 @@ activities/ fragments/ adapters/  仅剩的 View 遗留（layout 只剩 15 个�
 - 提交信息：Conventional Commits 前缀 + 中文正文，如 `fix: 权限弹窗取消后正确记忆（#44）`。
 - 用户可见文案全部进 `res/values/strings.xml`（默认中文）；带参用 `%1$s`。
 - 注释写「为什么」与踩坑，引用 issue 编号；`docs/` 下是中文设计方案，相关重构前先读。
+- **状态必须以工具结果为准**：声称「后台监听已启动」「命令已执行」前，必须先完成对应工具调用并拿到任务 ID 或输出，不得按计划或预期描述状态。清理分支前先用 `gh pr view <n> --json state` 确认结果为 `MERGED`；合并失败时不得继续删除分支或同步远端。
 
 ## 十四、已知陷阱
 

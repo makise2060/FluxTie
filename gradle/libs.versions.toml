@@ -21,7 +21,7 @@ accompanist = "0.37.3"
 hilt = "2.61"
 kotlin = "2.4.21"
 sketch = "3.3.2"
-wire = "6.4.0"
+wire = "7.2.2"
 
 agp = "9.5.3"
 ksp = "2.3.15"

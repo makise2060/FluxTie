@@ -2,7 +2,7 @@ syntax = "proto3";
 
 package tieba.im;
 
-option java_package = "com.huanchengfly.tieba.post.api.models.protos.im";
+option java_package = "com.dawn.aurora.api.models.protos.im";
 
 // CMD 202006：服务端主动推送（仅下行）。收到后按 groupId + msgId 增量拉取（CMD 202003）。
 message PushNotifyResIdl {

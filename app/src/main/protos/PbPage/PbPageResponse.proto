@@ -2,7 +2,7 @@ syntax = "proto3";
 
 package tieba.pbPage;
 
-option java_package = "com.huanchengfly.tieba.post.api.models.protos.pbPage";
+option java_package = "com.dawn.aurora.api.models.protos.pbPage";
 
 import "Error.proto";
 import "PbPage/PbPageResponseData.proto";

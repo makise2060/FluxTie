@@ -2,7 +2,7 @@ syntax = "proto3";
 
 package tieba;
 
-option java_package = "com.huanchengfly.tieba.post.api.models.protos.personalized";
+option java_package = "com.dawn.aurora.api.models.protos.personalized";
 
 import "CommonRequest.proto";
 import "ThreadInfo.proto";

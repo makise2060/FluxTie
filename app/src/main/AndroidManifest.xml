@@ -318,7 +318,7 @@
             android:excludeFromRecents="true"
             android:exported="true">
             <intent-filter>
-                <action android:name="com.huanchengfly.tieba.post.action.OKSIGN" />
+                <action android:name="com.dawn.aurora.action.OKSIGN" />
             </intent-filter>
         </activity>
 
@@ -381,7 +381,7 @@
             android:exported="false"
             tools:node="merge">
             <meta-data
-                android:name="com.huanchengfly.tieba.post.components.WindowInitializer"
+                android:name="com.dawn.aurora.components.WindowInitializer"
                 android:value="androidx.startup" />
         </provider>
     </application>

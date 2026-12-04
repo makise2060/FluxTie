@@ -11,9 +11,9 @@
 | 用途 | 值 |
 | --- | --- |
 | `applicationId` | `com.makise.fluxtie` |
-| 源码包 / `namespace` | `com.huanchengfly.tieba.post` |
+| 源码包 / `namespace` | `com.dawn.aurora` |
 
-源码根：`app/src/main/java/com/huanchengfly/tieba/post/`。R 类、`BuildConfig`、Room 实体、ProGuard keep 规则都挂在 `com.huanchengfly.tieba.post`；安装标识与深链归属 `com.makise.fluxtie`。改 `applicationId` 会影响升级与共存，勿动。
+源码根：`app/src/main/java/com/dawn/aurora/`。R 类、`BuildConfig`、Room 实体、ProGuard keep 规则都挂在 `com.dawn.aurora`；安装标识与深链归属 `com.makise.fluxtie`。改 `applicationId` 会影响升级与共存，勿动。
 
 ## 二、常用命令
 

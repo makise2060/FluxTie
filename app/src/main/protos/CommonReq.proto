@@ -1,7 +1,7 @@
 syntax = "proto3";
 
 package tieba;
-option java_package = "com.huanchengfly.tieba.post.api.models.protos";
+option java_package = "com.dawn.aurora.api.models.protos";
 
 message CommonReq {
     int32 _client_type = 1;

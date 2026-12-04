@@ -13,7 +13,7 @@ import "UserPics.proto";
 import "PrivSets.proto";
 import "SimpleUser.proto";
 
-option java_package = "com.huanchengfly.tieba.post.api.models.protos";
+option java_package = "com.dawn.aurora.api.models.protos";
 
 message User {
   int32 is_login = 1;

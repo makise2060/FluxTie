@@ -2,7 +2,7 @@ syntax = "proto3";
 
 package tieba;
 
-option java_package = "com.huanchengfly.tieba.post.api.models.protos";
+option java_package = "com.dawn.aurora.api.models.protos";
 
 message PbPostZan {
   int64 zan_num = 1;

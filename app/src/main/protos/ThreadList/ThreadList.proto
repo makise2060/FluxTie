@@ -2,7 +2,7 @@ syntax = "proto3";
 
 package tieba.threadList;
 
-option java_package = "com.huanchengfly.tieba.post.api.models.protos.threadList";
+option java_package = "com.dawn.aurora.api.models.protos.threadList";
 
 import "CommonRequest.proto";
 import "ThreadInfo.proto";

@@ -1,0 +1,194 @@
+package com.dawn.aurora.ui.page.main.notifications
+
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.material.Scaffold
+import androidx.compose.material.Tab
+import androidx.compose.material.Text
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Search
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
+import com.dawn.aurora.R
+import com.dawn.aurora.ui.common.theme.compose.ExtendedTheme
+import com.dawn.aurora.ui.page.LocalNavigator
+import com.dawn.aurora.ui.page.ProvideNavigator
+import com.dawn.aurora.ui.page.chat.ChatListPage
+import com.dawn.aurora.ui.page.destinations.SearchPageDestination
+import com.dawn.aurora.ui.page.main.notifications.list.NotificationsListPage
+import com.dawn.aurora.ui.page.main.notifications.list.NotificationsType
+import com.dawn.aurora.ui.widgets.compose.ActionItem
+import com.dawn.aurora.ui.widgets.compose.BackNavigationIcon
+import com.dawn.aurora.ui.widgets.compose.LazyLoadHorizontalPager
+import com.dawn.aurora.ui.widgets.compose.MyScaffold
+import com.dawn.aurora.ui.widgets.compose.PagerTabIndicator
+import com.dawn.aurora.ui.widgets.compose.TabRow
+import com.dawn.aurora.ui.widgets.compose.TitleCentredToolbar
+import com.dawn.aurora.ui.widgets.compose.Toolbar
+import com.dawn.aurora.ui.widgets.compose.accountNavIconIfCompact
+import com.ramcosta.composedestinations.annotation.DeepLink
+import com.ramcosta.composedestinations.annotation.Destination
+import com.ramcosta.composedestinations.navigation.DestinationsNavigator
+import kotlinx.coroutines.launch
+
+@OptIn(ExperimentalFoundationApi::class)
+@Destination(
+    deepLinks = [
+        DeepLink(uriPattern = "tblite://notifications/{initialTab}")
+    ]
+)
+@Composable
+fun NotificationsPage(
+    navigator: DestinationsNavigator,
+    initialTab: Int = 0,
+) {
+    val pages = listOf<Pair<String, (@Composable () -> Unit)>>(
+        stringResource(id = R.string.title_reply_me) to @Composable {
+            NotificationsListPage(type = NotificationsType.ReplyMe)
+        },
+        stringResource(id = R.string.title_at_me) to @Composable {
+            NotificationsListPage(type = NotificationsType.AtMe)
+        },
+        stringResource(id = R.string.title_chat) to @Composable {
+            ChatListPage()
+        }
+    )
+    val pagerState = rememberPagerState(
+        initialPage = initialTab,
+    ) { pages.size }
+    val coroutineScope = rememberCoroutineScope()
+    ProvideNavigator(navigator = navigator) {
+        MyScaffold(
+            backgroundColor = Color.Transparent,
+            topBar = {
+                TitleCentredToolbar(
+                    title = { Text(text = stringResource(id = R.string.title_notifications)) },
+                    navigationIcon = {
+                        BackNavigationIcon {
+                            navigator.navigateUp()
+                        }
+                    }
+                ) {
+                    TabRow(
+                        selectedTabIndex = pagerState.currentPage,
+                        indicator = { tabPositions ->
+                            PagerTabIndicator(
+                                pagerState = pagerState,
+                                tabPositions = tabPositions
+                            )
+                        },
+                        divider = {},
+                        backgroundColor = Color.Transparent,
+                        contentColor = ExtendedTheme.colors.onTopBar,
+                    ) {
+                        pages.forEachIndexed { index, pair ->
+                            Tab(
+                                text = { Text(text = pair.first) },
+                                selected = pagerState.currentPage == index,
+                                onClick = {
+                                    coroutineScope.launch {
+                                        pagerState.animateScrollToPage(index)
+                                    }
+                                },
+                            )
+                        }
+                    }
+                }
+            },
+            modifier = Modifier.fillMaxSize(),
+        ) { paddingValues ->
+            LazyLoadHorizontalPager(
+                state = pagerState,
+                contentPadding = paddingValues,
+                key = { pages[it].first },
+                modifier = Modifier.fillMaxSize(),
+                verticalAlignment = Alignment.Top,
+                userScrollEnabled = true,
+            ) {
+                pages[it].second()
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+fun NotificationsPage(
+    initialTab: Int = 0,
+) {
+    val navigator = LocalNavigator.current
+    val pages = listOf<Pair<String, (@Composable () -> Unit)>>(
+        stringResource(id = R.string.title_reply_me) to @Composable {
+            NotificationsListPage(type = NotificationsType.ReplyMe)
+        },
+        stringResource(id = R.string.title_at_me) to @Composable {
+            NotificationsListPage(type = NotificationsType.AtMe)
+        },
+        stringResource(id = R.string.title_chat) to @Composable {
+            ChatListPage()
+        }
+    )
+    val pagerState = rememberPagerState(
+        initialPage = initialTab,
+    ) { pages.size }
+    val coroutineScope = rememberCoroutineScope()
+    Scaffold(
+        backgroundColor = Color.Transparent,
+        topBar = {
+            Toolbar(
+                title = stringResource(id = R.string.title_notifications),
+                navigationIcon = accountNavIconIfCompact(),
+                actions = {
+                    ActionItem(
+                        icon = Icons.Rounded.Search,
+                        contentDescription = stringResource(id = R.string.title_search)
+                    ) {
+                        navigator.navigate(SearchPageDestination)
+                    }
+                },
+            ) {
+                TabRow(
+                    selectedTabIndex = pagerState.currentPage,
+                    indicator = { tabPositions ->
+                        PagerTabIndicator(
+                            pagerState = pagerState,
+                            tabPositions = tabPositions
+                        )
+                    },
+                    divider = {},
+                    backgroundColor = Color.Transparent,
+                    contentColor = ExtendedTheme.colors.onTopBar,
+                ) {
+                    pages.forEachIndexed { index, pair -> 
+                        Tab(
+                            text = { Text(text = pair.first) },
+                            selected = pagerState.currentPage == index,
+                            onClick = {
+                                coroutineScope.launch {
+                                    pagerState.animateScrollToPage(index)
+                                }
+                            },
+                        )
+                    }
+                }
+            }
+        },
+        modifier = Modifier.fillMaxSize(),
+    ) { paddingValues ->
+        LazyLoadHorizontalPager(
+            state = pagerState,
+            contentPadding = paddingValues,
+            key = { pages[it].first },
+            modifier = Modifier.fillMaxSize(),
+            verticalAlignment = Alignment.Top,
+            userScrollEnabled = true,
+        ) {
+            pages[it].second()
+        }
+    }
+}

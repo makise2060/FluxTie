@@ -6,7 +6,7 @@ import "ForumGuide/LikeForum.proto";
 import "ThreadInfo.proto";
 
 package tieba.forumGuide;
-option java_package = "com.huanchengfly.tieba.post.api.models.protos.forumGuide";
+option java_package = "com.dawn.aurora.api.models.protos.forumGuide";
 
 message ForumGuideResponseData {
     repeated HotSearch hot_search = 1;

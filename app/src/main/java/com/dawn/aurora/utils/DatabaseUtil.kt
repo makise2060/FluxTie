@@ -1,0 +1,154 @@
+package com.dawn.aurora.utils
+
+import com.dawn.aurora.App
+import com.dawn.aurora.database.AppDatabase
+import com.dawn.aurora.database.AppDatabaseEntryPoint
+import com.dawn.aurora.models.database.Account
+import com.dawn.aurora.models.database.Block
+import com.dawn.aurora.models.database.Draft
+import com.dawn.aurora.models.database.History
+import com.dawn.aurora.models.database.ImMessage
+import com.dawn.aurora.models.database.ImSession
+import com.dawn.aurora.models.database.MemeEmoticon
+import com.dawn.aurora.models.database.SearchHistory
+import com.dawn.aurora.models.database.SearchPostHistory
+import com.dawn.aurora.models.database.TopForum
+import dagger.hilt.android.EntryPointAccessors
+import kotlinx.coroutines.flow.Flow
+
+object DatabaseUtil {
+    private val appDatabase: AppDatabase by lazy {
+        EntryPointAccessors.fromApplication(
+            App.INSTANCE,
+            AppDatabaseEntryPoint::class.java,
+        ).appDatabase()
+    }
+
+    // ── Account ─────────────────────────────────────────────────
+    suspend fun getAllAccounts(): List<Account> = appDatabase.accountDao().getAll()
+
+    suspend fun getAccountById(id: Int): Account? = appDatabase.accountDao().getById(id)
+
+    suspend fun getAccountByUid(uid: String): Account? = appDatabase.accountDao().getByUid(uid)
+
+    suspend fun getAccountByBduss(bduss: String): Account? = appDatabase.accountDao().getByBduss(bduss)
+
+    suspend fun upsertAccountByUid(account: Account) = appDatabase.accountDao().upsertByUid(account)
+
+    suspend fun updateAccount(account: Account) = appDatabase.accountDao().update(account)
+
+    suspend fun deleteAccount(account: Account) = appDatabase.accountDao().delete(account)
+
+    // ── History ─────────────────────────────────────────────────
+    suspend fun getAllHistory(): List<History> = appDatabase.historyDao().getAll()
+
+    suspend fun getHistoryByType(type: Int, pageSize: Int = 100, offset: Int = 0): List<History> =
+        appDatabase.historyDao().getByType(type, pageSize, offset)
+
+    fun getHistoryFlowByType(type: Int, pageSize: Int = 100, offset: Int = 0): Flow<List<History>> =
+        appDatabase.historyDao().getFlowByType(type, pageSize, offset)
+
+    suspend fun upsertHistory(history: History) = appDatabase.historyDao().upsert(history)
+
+    suspend fun deleteHistoryById(id: Long) = appDatabase.historyDao().deleteById(id)
+
+    suspend fun deleteAllHistory() = appDatabase.historyDao().deleteAll()
+
+    // ── Block ───────────────────────────────────────────────────
+    suspend fun getAllBlocks(): List<Block> = appDatabase.blockDao().getAll()
+
+    fun getAllBlocksFlow(): Flow<List<Block>> = appDatabase.blockDao().getAllFlow()
+
+    suspend fun insertBlock(block: Block): Long = appDatabase.blockDao().insert(block)
+
+    suspend fun deleteBlockById(id: Long) = appDatabase.blockDao().deleteById(id)
+
+    // ── Draft ───────────────────────────────────────────────────
+    suspend fun getDraft(hash: String): Draft? = appDatabase.draftDao().getByHash(hash)
+
+    suspend fun saveDraft(hash: String, content: String) {
+        appDatabase.draftDao().upsert(Draft(hash = hash, content = content))
+    }
+
+    suspend fun deleteDraft(hash: String) = appDatabase.draftDao().deleteByHash(hash)
+
+    // ── TopForum ────────────────────────────────────────────────
+    suspend fun getTopForums(): List<TopForum> = appDatabase.topForumDao().getAll()
+
+    suspend fun addTopForum(forumId: String) {
+        appDatabase.topForumDao().insertOrReplace(TopForum(forumId = forumId))
+    }
+
+    suspend fun deleteTopForum(forumId: String) = appDatabase.topForumDao().deleteByForumId(forumId)
+
+    // ── SearchHistory ───────────────────────────────────────────
+    suspend fun getAllSearchHistories(): List<SearchHistory> = appDatabase.searchHistoryDao().getAll()
+
+    suspend fun saveSearchHistory(content: String) {
+        appDatabase.searchHistoryDao().upsert(SearchHistory(content = content))
+    }
+
+    suspend fun deleteSearchHistory(id: Long) = appDatabase.searchHistoryDao().deleteById(id)
+
+    suspend fun clearSearchHistory() = appDatabase.searchHistoryDao().deleteAll()
+
+    // ── SearchPostHistory ───────────────────────────────────────
+    suspend fun getAllSearchPostHistories(): List<SearchPostHistory> = appDatabase.searchPostHistoryDao().getAll()
+
+    suspend fun saveSearchPostHistory(content: String, forumName: String) {
+        appDatabase.searchPostHistoryDao().upsert(
+            SearchPostHistory(content = content, forumName = forumName)
+        )
+    }
+
+    suspend fun deleteSearchPostHistory(id: Long) = appDatabase.searchPostHistoryDao().deleteById(id)
+
+    suspend fun clearSearchPostHistory() = appDatabase.searchPostHistoryDao().deleteAll()
+
+    // ── MemeEmoticon ────────────────────────────────────────────
+    fun getMemeEmoticonFlow(uid: String): Flow<List<MemeEmoticon>> =
+        appDatabase.memeEmoticonDao().getFlowByUid(uid)
+
+    suspend fun getMemeEmoticons(uid: String): List<MemeEmoticon> =
+        appDatabase.memeEmoticonDao().getByUid(uid)
+
+    suspend fun getMemeEmoticons(uid: String, type: Int): List<MemeEmoticon> =
+        appDatabase.memeEmoticonDao().getByUidAndType(uid, type)
+
+    suspend fun upsertMemeEmoticon(item: MemeEmoticon) =
+        appDatabase.memeEmoticonDao().insert(item)
+
+    suspend fun upsertMemeEmoticons(items: List<MemeEmoticon>) =
+        appDatabase.memeEmoticonDao().insertAll(items)
+
+    suspend fun deleteMemeEmoticon(uid: String, picId: String, type: Int) =
+        appDatabase.memeEmoticonDao().delete(uid, picId, type)
+
+    suspend fun replaceMemeEmoticons(uid: String, items: List<MemeEmoticon>) =
+        appDatabase.memeEmoticonDao().replaceAll(uid, items)
+
+    // ── IM 私信 ─────────────────────────────────────────────────
+    fun getImSessionFlow(uid: String): Flow<List<ImSession>> =
+        appDatabase.imSessionDao().getFlowByUid(uid)
+
+    fun getImUnreadCountFlow(uid: String): Flow<Int?> =
+        appDatabase.imSessionDao().getUnreadCountFlow(uid)
+
+    fun getImMessageFlow(uid: String, peerUid: Long): Flow<List<ImMessage>> =
+        appDatabase.imMessageDao().getFlowByPeer(uid, peerUid)
+
+    suspend fun getImSession(uid: String, peerUid: Long): ImSession? =
+        appDatabase.imSessionDao().getByPeerUid(uid, peerUid)
+
+    suspend fun upsertImSession(session: ImSession) =
+        appDatabase.imSessionDao().upsert(session)
+
+    suspend fun clearImUnread(uid: String, peerUid: Long) =
+        appDatabase.imSessionDao().clearUnread(uid, peerUid)
+
+    suspend fun insertImMessages(messages: List<ImMessage>): List<Long> =
+        appDatabase.imMessageDao().insertAll(messages)
+
+    suspend fun getLatestImMessage(uid: String, peerUid: Long): ImMessage? =
+        appDatabase.imMessageDao().getLatestByPeer(uid, peerUid)
+}

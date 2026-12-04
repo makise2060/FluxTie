@@ -2,7 +2,7 @@ syntax = "proto3";
 
 package tieba.GeneralTabList;
 
-option java_package = "com.huanchengfly.tieba.post.api.models.protos.GeneralTabList";
+option java_package = "com.dawn.aurora.api.models.protos.GeneralTabList";
 
 import "App.proto";
 import "SortOption.proto";

@@ -2,7 +2,7 @@ syntax = "proto3";
 
 package tieba.profile;
 
-option java_package = "com.huanchengfly.tieba.post.api.models.protos.profile";
+option java_package = "com.dawn.aurora.api.models.protos.profile";
 
 import "AlaLiveInfo.proto";
 import "Anti.proto";

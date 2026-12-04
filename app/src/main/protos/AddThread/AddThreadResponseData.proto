@@ -2,7 +2,7 @@ syntax = "proto3";
 
 package tieba.addThread;
 
-option java_package = "com.huanchengfly.tieba.post.api.models.protos.addThread";
+option java_package = "com.dawn.aurora.api.models.protos.addThread";
 
 import "Advertisement.proto";
 import "Anti.proto";

@@ -2,7 +2,7 @@ syntax = "proto3";
 
 package tieba.getUserInfo;
 
-option java_package = "com.huanchengfly.tieba.post.api.models.protos.getUserInfo";
+option java_package = "com.dawn.aurora.api.models.protos.getUserInfo";
 
 import "User.proto";
 

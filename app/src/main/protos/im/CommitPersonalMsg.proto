@@ -2,7 +2,7 @@ syntax = "proto3";
 
 package tieba.im;
 
-option java_package = "com.huanchengfly.tieba.post.api.models.protos.im";
+option java_package = "com.dawn.aurora.api.models.protos.im";
 
 import "im/ImCommon.proto";
 

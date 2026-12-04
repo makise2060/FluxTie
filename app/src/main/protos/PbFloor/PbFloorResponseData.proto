@@ -2,7 +2,7 @@ syntax = "proto3";
 
 package tieba.pbFloor;
 
-option java_package = "com.huanchengfly.tieba.post.api.models.protos.pbFloor";
+option java_package = "com.dawn.aurora.api.models.protos.pbFloor";
 
 import "Anti.proto";
 import "Page.proto";

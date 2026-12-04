@@ -147,7 +147,7 @@ android {
             excludes += "DebugProbesKt.bin"
         }
     }
-    namespace = "com.huanchengfly.tieba.post"
+    namespace = "com.dawn.aurora"
 }
 
 androidComponents {

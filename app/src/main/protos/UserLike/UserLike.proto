@@ -2,7 +2,7 @@ syntax = "proto3";
 
 package tieba.userLike;
 
-option java_package = "com.huanchengfly.tieba.post.api.models.protos.userLike";
+option java_package = "com.dawn.aurora.api.models.protos.userLike";
 
 import "CommonRequest.proto";
 import "ThreadInfo.proto";

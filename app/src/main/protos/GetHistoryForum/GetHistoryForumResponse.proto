@@ -2,7 +2,7 @@ syntax = "proto3";
 
 package tieba.getHistoryForum;
 
-option java_package = "com.huanchengfly.tieba.post.api.models.protos.getHistoryForum";
+option java_package = "com.dawn.aurora.api.models.protos.getHistoryForum";
 
 
 import "Error.proto";

@@ -2,7 +2,7 @@ syntax = "proto3";
 
 package tieba;
 
-option java_package = "com.huanchengfly.tieba.post.api.models.protos";
+option java_package = "com.dawn.aurora.api.models.protos";
 
 message AlaCoverLabel {
   uint32 label_id = 1;

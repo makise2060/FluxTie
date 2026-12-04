@@ -3,7 +3,7 @@ syntax = "proto3";
 import "ThemeColorInfo.proto";
 
 package tieba.forumGuide;
-option java_package = "com.huanchengfly.tieba.post.api.models.protos.forumGuide";
+option java_package = "com.dawn.aurora.api.models.protos.forumGuide";
 
 message LikeForum {
     uint64 forum_id = 1;

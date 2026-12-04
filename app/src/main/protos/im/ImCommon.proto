@@ -2,7 +2,7 @@ syntax = "proto3";
 
 package tieba.im;
 
-option java_package = "com.huanchengfly.tieba.post.api.models.protos.im";
+option java_package = "com.dawn.aurora.api.models.protos.im";
 
 // IM 长连接通用类型。字段号取自官方客户端实测（参考 aiotieba v4.8.1），
 // 只保留私信（一期）需要的字段，proto3 允许服务端返回的多余字段被忽略。

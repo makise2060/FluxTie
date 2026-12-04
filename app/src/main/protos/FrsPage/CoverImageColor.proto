@@ -2,7 +2,7 @@ syntax = "proto3";
 
 package tieba.frsPage;
 
-option java_package = "com.huanchengfly.tieba.post.api.models.protos.frsPage";
+option java_package = "com.dawn.aurora.api.models.protos.frsPage";
 
 message CoverImageColor {
   string value = 1;

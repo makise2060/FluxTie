@@ -1,6 +1,6 @@
 syntax = "proto3";
 
-option java_package = "com.huanchengfly.tieba.post.api.models.protos";
+option java_package = "com.dawn.aurora.api.models.protos";
 
 message AppTransmitData {
   string wise_sample_id = 1;

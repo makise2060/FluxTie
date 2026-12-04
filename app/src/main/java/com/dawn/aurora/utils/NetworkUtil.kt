@@ -1,0 +1,51 @@
+package com.dawn.aurora.utils
+
+import android.content.Context
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
+import com.dawn.aurora.App
+
+fun isNetworkConnected(context: Context = App.INSTANCE): Boolean {
+    val connectivityManager =
+        context.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
+    val network = connectivityManager.activeNetwork ?: return false
+    val capabilities = connectivityManager.getNetworkCapabilities(network) ?: return false
+    return capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
+}
+
+object NetworkUtil {
+    fun isNetworkConnected(context: Context?): Boolean {
+        if (context == null) {
+            return false
+        }
+        val mConnectivityManager = context
+            .getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
+        val network = mConnectivityManager.activeNetwork ?: return false
+        return mConnectivityManager.getNetworkCapabilities(network)
+            ?.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) == true
+    }
+
+    fun isWifiConnected(context: Context?): Boolean {
+        if (context == null) {
+            return false
+        }
+        val mConnectivityManager = context
+            .getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
+        return mConnectivityManager.allNetworks.any { network ->
+            mConnectivityManager.getNetworkCapabilities(network)
+                ?.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) == true
+        }
+    }
+
+    fun isMobileConnected(context: Context?): Boolean {
+        if (context == null) {
+            return false
+        }
+        val mConnectivityManager = context
+            .getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
+        return mConnectivityManager.allNetworks.any { network ->
+            mConnectivityManager.getNetworkCapabilities(network)
+                ?.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) == true
+        }
+    }
+}

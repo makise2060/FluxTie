@@ -1,0 +1,120 @@
+package com.dawn.aurora.ui.widgets.compose
+
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.width
+import androidx.compose.material.MaterialTheme
+import androidx.compose.material.ProvideTextStyle
+import androidx.compose.material.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.eygraber.compose.placeholder.PlaceholderHighlight
+import com.eygraber.compose.placeholder.material.placeholder
+import com.eygraber.compose.placeholder.material.shimmer
+import com.dawn.aurora.ui.common.theme.compose.ExtendedTheme
+
+@Composable
+fun UserHeaderPlaceholder(
+    avatarSize: Dp
+) {
+    UserHeader(
+        avatar = {
+            AvatarPlaceholder(avatarSize)
+        },
+        name = {
+            Text(
+                text = "Username",
+                modifier = Modifier.placeholder(
+                    visible = true,
+                    color = MaterialTheme.colors.onSurface.copy(alpha = 0.08f),
+                    highlight = PlaceholderHighlight.shimmer(),
+                )
+            )
+        },
+        desc = {
+            Text(
+                text = "Desc",
+                modifier = Modifier.placeholder(
+                    visible = true,
+                    color = MaterialTheme.colors.onSurface.copy(alpha = 0.08f),
+                    highlight = PlaceholderHighlight.shimmer(),
+                )
+            )
+        }
+    )
+}
+
+@Composable
+fun UserHeader(
+    avatar: @Composable () -> Unit,
+    name: @Composable () -> Unit,
+    modifier: Modifier = Modifier,
+    onClick: (() -> Unit)? = null,
+    desc: @Composable (() -> Unit)? = null,
+    /**
+     * 调用方可进一步覆盖用户名样式（如信息流卡片去粗缩小，issue #44），不影响其他页面。
+     * 必须排在 [content] 之前：content 需保持末位以支持尾随 lambda 传参。
+     */
+    nameTextStyle: TextStyle? = null,
+    content: @Composable (RowScope.() -> Unit)? = null,
+) {
+    val clickableModifier = if (onClick != null) {
+        Modifier.debounceClickable(
+            interactionSource = remember { MutableInteractionSource() },
+            indication = null,
+            onClick = onClick,
+        )
+    } else Modifier
+    Row(
+        modifier = modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.Start
+    ) {
+        Box(
+            modifier = clickableModifier,
+        ) {
+            avatar()
+        }
+        Spacer(modifier = Modifier.width(8.dp))
+        Column(
+            modifier = Modifier.weight(1f),
+            verticalArrangement = Arrangement.spacedBy(2.dp)
+        ) {
+            ProvideTextStyle(
+                value = MaterialTheme.typography.subtitle1.merge(
+                    TextStyle(
+                        color = ExtendedTheme.colors.text,
+                        fontSize = 13.sp
+                    )
+                ).merge(nameTextStyle)
+            ) {
+                name()
+            }
+            if (desc != null) {
+                ProvideTextStyle(
+                    value = MaterialTheme.typography.caption.merge(
+                        TextStyle(
+                            color = ExtendedTheme.colors.textSecondary,
+                            fontSize = 11.sp
+                        )
+                    )
+                ) {
+                    desc()
+                }
+            }
+        }
+        content?.invoke(this)
+    }
+}

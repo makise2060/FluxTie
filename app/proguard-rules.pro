@@ -126,10 +126,10 @@
 -keep class com.gyf.immersionbar.* {*;}
 -dontwarn com.gyf.immersionbar.**
 
--keep class com.huanchengfly.tieba.post.models.** { *; }
--keep class com.huanchengfly.tieba.post.api.models.** { *; }
+-keep class com.dawn.aurora.models.** { *; }
+-keep class com.dawn.aurora.api.models.** { *; }
 
--keep public class com.huanchengfly.tieba.post.utils.TiebaLiteJavaScript { *; }
+-keep public class com.dawn.aurora.utils.TiebaLiteJavaScript { *; }
 
 -dontwarn com.yanzhenjie.permission.**
 
@@ -195,7 +195,7 @@
 -keep class androidx.recyclerview.widget.ChildHelper { *; }
 -keep class androidx.recyclerview.widget.ChildHelper$Bucket { *; }
 
--keep class com.huanchengfly.tieba.post.plugins.** { *; }
+-keep class com.dawn.aurora.plugins.** { *; }
 
 -keep class com.squareup.wire.** { *; }
 
@@ -264,8 +264,8 @@
 -keep,allowobfuscation,allowshrinking class kotlinx.coroutines.Deferred
 -keep,allowobfuscation,allowshrinking class * extends kotlinx.coroutines.Deferred
 
--keep,allowobfuscation,allowshrinking class com.huanchengfly.tieba.post.api.retrofit.ApiResult
--keep,allowobfuscation,allowshrinking class * extends com.huanchengfly.tieba.post.api.retrofit.ApiResult
+-keep,allowobfuscation,allowshrinking class com.dawn.aurora.api.retrofit.ApiResult
+-keep,allowobfuscation,allowshrinking class * extends com.dawn.aurora.api.retrofit.ApiResult
 
 -keep,allowobfuscation,allowshrinking interface retrofit2.Call
 -keep,allowobfuscation,allowshrinking class retrofit2.Response
@@ -276,7 +276,7 @@
 -keep,allowobfuscation,allowshrinking class * extends com.google.gson.reflect.TypeToken
 
 -keep,allowobfuscation,allowshrinking class com.billy.android.preloader.** { *; }
--keep,allowobfuscation,allowshrinking class com.huanchengfly.tieba.post.utils.preload.** { *; }
+-keep,allowobfuscation,allowshrinking class com.dawn.aurora.utils.preload.** { *; }
 
 -if interface * { @retrofit2.http.* <methods>; }
 -keep,allowobfuscation interface <1>

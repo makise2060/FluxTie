@@ -47,8 +47,10 @@ import com.huanchengfly.tieba.post.utils.ThemeUtil.TRANSLUCENT_THEME_LIGHT
 import com.jaredrummler.android.colorpicker.ColorPickerDialog
 import com.jaredrummler.android.colorpicker.ColorPickerDialogListener
 import com.yalantis.ucrop.UCrop
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Dispatchers.IO
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.io.File
 
 class TranslucentThemeActivity : BaseActivity<ActivityTranslucentThemeBinding>(), View.OnClickListener, OnSeekBarChangeListener,
@@ -307,28 +309,39 @@ class TranslucentThemeActivity : BaseActivity<ActivityTranslucentThemeBinding>()
         }
         binding?.progress?.visibility = View.VISIBLE
         launch {
-            val result = DisplayRequest(this@TranslucentThemeActivity, mUri.toString()) {
-                resizeScale(Scale.CENTER_CROP)
-                if (blur > 0) {
-                    transformations(SketchBlurTransformation(blur))
-                }
-            }.execute()
+            // 解码、压缩与调色盘生成都是耗时操作，不能占用主线程（BaseActivity 的协程上下文是 Main）
+            val result = withContext(IO) {
+                DisplayRequest(this@TranslucentThemeActivity, mUri.toString()) {
+                    resizeScale(Scale.CENTER_CROP)
+                    if (blur > 0) {
+                        transformations(SketchBlurTransformation(blur))
+                    }
+                }.execute()
+            }
             if (result is DisplayResult.Success) {
                 result.drawable.alpha = alpha
-                val bitmap = ImageUtil.drawableToBitmap(result.drawable)
-                val file = ImageUtil.compressImage(
-                    bitmap,
-                    File(filesDir, "background_${System.currentTimeMillis()}.jpg"),
-                    maxSizeKb = 512,
-                    initialQuality = 97
-                )
-                mPalette = Palette.from(bitmap).generate()
+                val bitmap = withContext(IO) { ImageUtil.drawableToBitmap(result.drawable) }
+                val file = withContext(IO) {
+                    ImageUtil.compressImage(
+                        bitmap,
+                        File(filesDir, "background_${System.currentTimeMillis()}.jpg"),
+                        maxSizeKb = 512,
+                        initialQuality = 97
+                    )
+                }
+                val palette = withContext(Dispatchers.Default) {
+                    Palette.from(bitmap).generate()
+                }
+                mPalette = palette
                 appPreferences.translucentThemeBackgroundPath = file.absolutePath
-                ThemeUtils.refreshUI(
-                    this@TranslucentThemeActivity,
-                    this@TranslucentThemeActivity
-                )
-                callback.onSuccess(file)
+                // 显式回到主线程：refreshUI 与回调都要求主线程
+                withContext(Dispatchers.Main.immediate) {
+                    ThemeUtils.refreshUI(
+                        this@TranslucentThemeActivity,
+                        this@TranslucentThemeActivity
+                    )
+                    callback.onSuccess(file)
+                }
             }
         }
     }

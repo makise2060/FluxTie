@@ -38,7 +38,9 @@ Compose 重组报告输出到 `app/build/compose_metrics/`（`app/build.gradle.k
 - 刷新结果**必须人工核对**：它依赖各仓库的元数据，可能给出误报（实测曾把 `retrofit2` 报成 `28.3` 这种不存在的版本）。升级按组进行（Gradle+AGP / Kotlin+KSP+Compose 编译器 / Compose BOM / 其余库），不要一次全升。
 - `versions.properties` 只剩注释头，**不要往里加版本**；也不要让 refreshVersions 的迁移任务改写目录结构（`refreshVersionsMigrate` 仅用于一次性迁移）。
 - 仓库固定为 google/mavenCentral/阿里云镜像/jitpack/华为/荣耀（`settings.gradle.kts` 的 `FAIL_ON_PROJECT_REPOS`），模块级 `repositories {}` 会被拒绝。
-- 工具链：AGP 9.4.0、Gradle 9.9.3（wrapper）、Kotlin 2.3.21、compileSdk 37.2（`compileSdkMinor = 2`）、targetSdk 37、minSdk 24、`jvmTarget = JVM_17`。CI 的 `build.yml` 与 `pr-checks.yml` 都固定 **Temurin 17**（两条线必须一致，否则 PR 绿了不代表 release 能编）。
+- 工具链：AGP 9.5.3、Gradle 9.9.3（wrapper）、Kotlin 2.4.21、compileSdk 37.2（`compileSdkMinor = 2`）、targetSdk 37、minSdk 24、`jvmTarget = JVM_17`。CI 的 `build.yml` 与 `pr-checks.yml` 都固定 **Temurin 17**（两条线必须一致，否则 PR 绿了不代表 release 能编）。
+- 构建 JVM 上限为 `-Xmx4096m -XX:MaxMetaspaceSize=1536m`：`kotlin.compiler.execution.strategy=in-process` 下 Kotlin 2.4 的编译器与 KSP 生成类共享此堆，768m 元空间会直接 `OutOfMemoryError: Metaspace`。
+- **Kotlin 暂不能升到 2.5**：`com.google.dagger:dagger-compiler:2.61`（Hilt）依赖的 `kotlin-metadata-jvm:2.3.21` 最高只支持元数据 2.4.0，读取 Kotlin 2.5 产物会在 `hiltJavaCompile*` 直接失败；待 Hilt 支持后再推进。
 - `compileSdkMinor` / `minSdk` 的当前门槛来自 Compose 1.13：多个 compose 构件要求编译于 API 37.1+（故用 `compileSdk = 37` + `compileSdkMinor = 2`），`androidx.compose.material:material-navigation` 自 1.13.0 起要求 `minSdk 24`（1.12.1 仍为 23）。再升级 Compose 前先看这两条是否又抬高。
 - JVM 有三层，改之前先分清：
   - `gradle/wrapper/gradle-wrapper.properties`：Gradle 发行版来源 + **SHA-256**（当前官方源 `gradle-9.9.3-bin.zip`）。换镜像必须同步更新或删除 `distributionSha256Sum`，否则下载阶段直接失败。

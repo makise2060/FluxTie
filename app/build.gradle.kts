@@ -211,7 +211,8 @@ dependencies {
     implementation(platform(libs.compose.bom))
     androidTestImplementation(platform(libs.compose.bom))
 
-    runtimeOnly(libs.compose.runtime.tracing)
+    // 仅调试构建需要 Compose 组合追踪；release 不携带该调试依赖
+    debugImplementation(libs.compose.runtime.tracing)
     implementation(libs.compose.animation)
     implementation(libs.compose.animation.graphics)
     implementation(libs.compose.material)

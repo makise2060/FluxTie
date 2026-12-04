@@ -2,7 +2,7 @@ package com.huanchengfly.tieba.post.utils;
 
 import android.app.Activity;
 import android.content.Context;
-import android.util.DisplayMetrics;
+import android.os.Build;
 
 public class DisplayUtil {
     /**
@@ -41,17 +41,19 @@ public class DisplayUtil {
      * 获取屏幕宽度
      */
     public static int getScreenWidthPixels(Activity context) {
-        DisplayMetrics metric = new DisplayMetrics();
-        context.getWindowManager().getDefaultDisplay().getMetrics(metric);
-        return metric.widthPixels;
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            return context.getWindowManager().getCurrentWindowMetrics().getBounds().width();
+        }
+        return context.getResources().getDisplayMetrics().widthPixels;
     }
 
     /**
      * 获取屏幕高度
      */
     public static int getScreenHeightPixels(Activity context) {
-        DisplayMetrics metric = new DisplayMetrics();
-        context.getWindowManager().getDefaultDisplay().getMetrics(metric);
-        return metric.heightPixels;
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            return context.getWindowManager().getCurrentWindowMetrics().getBounds().height();
+        }
+        return context.getResources().getDisplayMetrics().heightPixels;
     }
 }

@@ -10,7 +10,7 @@ import android.content.res.Resources
 import android.graphics.Color
 import android.os.Bundle
 import android.text.TextUtils
-import android.util.DisplayMetrics
+import android.os.Build
 import android.view.Menu
 import android.view.MenuItem
 import android.view.View
@@ -213,10 +213,15 @@ abstract class BaseActivity<VB : ViewBinding> : AppCompatActivity(), ExtraRefres
     open fun setSubTitle(newTitle: String?) {}
 
     private fun getDeviceDensity() {
-        val metrics = DisplayMetrics()
-        windowManager.defaultDisplay.getMetrics(metrics)
-        val width = metrics.widthPixels
-        val height = metrics.heightPixels
+        val metrics = resources.displayMetrics
+        // API 30+ 使用 WindowMetrics；更低版本回退到资源度量
+        val bounds = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            windowManager.currentWindowMetrics.bounds
+        } else {
+            null
+        }
+        val width = bounds?.width() ?: metrics.widthPixels
+        val height = bounds?.height() ?: metrics.heightPixels
         App.ScreenInfo.EXACT_SCREEN_HEIGHT = height
         App.ScreenInfo.EXACT_SCREEN_WIDTH = width
         val density = metrics.density

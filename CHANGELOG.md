@@ -2,6 +2,30 @@
 
 版本标题格式：`## [X.Y.Z] - YYYY-MM-DD · 主题`，主题为 2–6 个汉字，概括本版重点；未定义主题时标题退化为 `vX.Y.Z`。更早版本的更新内容见 [Releases](https://github.com/Dawn-515/Aurora/releases)。
 
+## [2.0.0] - 2026-12-05 · 破晓
+
+### 新增
+
+- 产品更名为 **Aurora**：应用名、启动页、关于页、分享与更新文案统一更新
+- 依赖与工具链升级：AGP 9.5.3、Gradle 9.9.3、Kotlin 2.4.21、KSP 2.3.15、Compose BOM 2026.12.00、Room 2.8.5、Hilt 2.61、OkHttp 5.5.1、Wire 7.2.2 等
+- 启用 Gradle daemon 与配置缓存；CI 与 daemon JVM 统一 Temurin 17
+
+### 改进
+
+- 最低支持 **Android 7.0（API 24）**，compileSdk 升至 37.2
+- 源码包与 `namespace` 迁移至 `com.dawn.aurora`；Kotlin 源码移至 `src/main/kotlin`
+- 迁移弃用 API：Display 度量 → `WindowMetrics`、`NetworkInfo` → `NetworkCapabilities`、`onBackPressed` → `OnBackPressedDispatcher`、`updateConfiguration` → `createConfigurationContext`
+- 清理编译警告 117 → 51
+
+### 修复
+
+- 半透明主题背景保存：解码、压缩与调色盘生成移出主线程
+
+### 破坏性变更
+
+- `applicationId` 改为 **`com.dawn.aurora`**：旧版（`com.makise.fluxtie`）无法覆盖升级，数据不迁移，可与旧版共存安装
+- Release 资产名改为 `Aurora-v*.apk`，更新检查随之切换
+
 ## [1.2.2] - 2026-11-07 · 正本清源
 
 ### 修复

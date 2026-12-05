@@ -82,7 +82,7 @@ Aurora fork 自 [HuanCheng65/TiebaLite](https://github.com/HuanCheng65/TiebaLite
 ## 下载与安装
 
 1. 在 [Releases](https://github.com/Dawn-515/Aurora/releases) 下载最新 APK；最低支持 **Android 7.0（API 24）**。
-2. v1.0.3 起签名已统一，可正常覆盖升级；**v1.0.2 及更早版本升级前需先卸载**。
+2. **2.0.0 起应用 ID 改为 `com.dawn.aurora`**：旧版 FluxTie（`com.makise.fluxtie`）无法覆盖升级，可保留旧版或卸载后全新安装，数据不迁移。
 3. 与官方贴吧、原版 TiebaLite 包名不同，可直接共存。
 
 CI 基于 <code>v*</code> tag 自动构建并上传 Release。

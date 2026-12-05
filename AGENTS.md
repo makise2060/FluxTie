@@ -11,7 +11,7 @@
 | 项 | 值 |
 | --- | --- |
 | `applicationId` / `namespace` / 源码包 | `com.dawn.aurora` |
-| GitHub 仓库 | `makise2060/FluxTie`（URL 与更新检查地址保留；产品名已改为 Aurora） |
+| GitHub 仓库 | `Dawn-515/Aurora`（更新检查、关于页与 README 均指向此地址） |
 
 源码根：Kotlin `app/src/main/kotlin/com/dawn/aurora/`，Java `app/src/main/java/com/dawn/aurora/`。R 类、`BuildConfig`、Room 实体、ProGuard keep 规则都挂在 `com.dawn.aurora`。`applicationId` 与旧版（`com.makise.fluxtie`）不同，**属于新应用、不覆盖升级**；再改会再次改变安装身份。
 

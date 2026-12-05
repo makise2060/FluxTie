@@ -9,11 +9,11 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/makise2060/FluxTie/releases"><img src="https://img.shields.io/github/v/release/makise2060/FluxTie?color=1e88e5&label=Release" alt="Release" /></a>
+  <a href="https://github.com/Dawn-515/Aurora/releases"><img src="https://img.shields.io/github/v/release/Dawn-515/Aurora?color=1e88e5&label=Release" alt="Release" /></a>
   <a href="https://developer.android.com/studio/releases/platforms#7.0"><img src="https://img.shields.io/badge/Android-7.0%2B%20(API%2024%2B)-3ddc84?logo=android&logoColor=white" alt="Android" /></a>
   <a href="https://kotlinlang.org"><img src="https://img.shields.io/badge/Kotlin-2.4-7f52ff?logo=kotlin&logoColor=white" alt="Kotlin" /></a>
   <a href="https://developer.android.com/jetpack/compose"><img src="https://img.shields.io/badge/Jetpack%20Compose-MaterialKolor-4285f4?logo=jetpackcompose&logoColor=white" alt="Jetpack Compose" /></a>
-  <a href="https://github.com/makise2060/FluxTie/blob/main/LICENSE"><img src="https://img.shields.io/badge/License-GPL--3.0-red?logo=gnu&logoColor=white" alt="License" /></a>
+  <a href="https://github.com/Dawn-515/Aurora/blob/main/LICENSE"><img src="https://img.shields.io/badge/License-GPL--3.0-red?logo=gnu&logoColor=white" alt="License" /></a>
 </p>
 
 > [!WARNING]
@@ -81,7 +81,7 @@ Aurora fork 自 [HuanCheng65/TiebaLite](https://github.com/HuanCheng65/TiebaLite
 
 ## 下载与安装
 
-1. 在 [Releases](https://github.com/makise2060/FluxTie/releases) 下载最新 APK；最低支持 **Android 7.0（API 24）**。
+1. 在 [Releases](https://github.com/Dawn-515/Aurora/releases) 下载最新 APK；最低支持 **Android 7.0（API 24）**。
 2. v1.0.3 起签名已统一，可正常覆盖升级；**v1.0.2 及更早版本升级前需先卸载**。
 3. 与官方贴吧、原版 TiebaLite 包名不同，可直接共存。
 
@@ -92,7 +92,7 @@ CI 基于 <code>v*</code> tag 自动构建并上传 Release。
 要求 **JDK 17+**、Android SDK 与可执行 Gradle Wrapper：
 
 ~~~bash
-git clone https://github.com/makise2060/FluxTie.git
+git clone https://github.com/Dawn-515/Aurora.git
 cd Aurora
 ./gradlew assembleDebug
 ~~~
@@ -133,11 +133,11 @@ cd Aurora
 ## Star History
 
 <p align="center">
-  <a href="https://star-history.com/#makise2060/FluxTie&Date">
+  <a href="https://star-history.com/#Dawn-515/Aurora&Date">
     <picture>
-      <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/svg?repos=makise2060/FluxTie&type=Date&theme=dark" />
-      <source media="(prefers-color-scheme: light)" srcset="https://api.star-history.com/svg?repos=makise2060/FluxTie&type=Date" />
-      <img alt="Star History Chart" src="https://api.star-history.com/svg?repos=makise2060/FluxTie&type=Date" />
+      <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/svg?repos=Dawn-515/Aurora&type=Date&theme=dark" />
+      <source media="(prefers-color-scheme: light)" srcset="https://api.star-history.com/svg?repos=Dawn-515/Aurora&type=Date" />
+      <img alt="Star History Chart" src="https://api.star-history.com/svg?repos=Dawn-515/Aurora&type=Date" />
     </picture>
   </a>
 </p>

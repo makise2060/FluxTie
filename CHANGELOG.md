@@ -1,6 +1,6 @@
 # 更新日志
 
-版本标题格式：`## [X.Y.Z] - YYYY-MM-DD · 主题`，主题为 2–6 个汉字，概括本版重点；未定义主题时标题退化为 `vX.Y.Z`。更早版本的更新内容见 [Releases](https://github.com/makise2060/FluxTie/releases)。
+版本标题格式：`## [X.Y.Z] - YYYY-MM-DD · 主题`，主题为 2–6 个汉字，概括本版重点；未定义主题时标题退化为 `vX.Y.Z`。更早版本的更新内容见 [Releases](https://github.com/Dawn-515/Aurora/releases)。
 
 ## [1.2.2] - 2026-11-07 · 正本清源
 
@@ -72,5 +72,5 @@
 
 ## 📎 相关链接
 
-- [GitHub Releases](https://github.com/makise2060/FluxTie/releases)
+- [GitHub Releases](https://github.com/Dawn-515/Aurora/releases)
 - [README](README.md)

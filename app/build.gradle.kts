@@ -34,7 +34,9 @@ val isPerVersion = appProperties.getProperty("isPreRelease").toBoolean()
 if (isPerVersion) {
     applicationVersionName += "-${appProperties.getProperty("preReleaseName")}.${appProperties.getProperty("preReleaseVer")}"
 }
-if (!isSelfBuild && !sha.isNullOrEmpty()) {
+// tag 构建本身已由 tag 唯一标识提交，不再追加 sha，保证资产名干净（Aurora-v2.0.0.apk）
+val isTagBuild = System.getenv("GITHUB_REF_TYPE") == "tag"
+if (!isSelfBuild && !sha.isNullOrEmpty() && !isTagBuild) {
     applicationVersionName += "+${sha.substring(0, 7)}"
 }
 

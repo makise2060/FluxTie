@@ -26,8 +26,7 @@ jobs:
 
       - name: Decode Keystore
         id: decode_keystore
-        # 未配置签名 secrets 时跳过，构建回退 debug 签名
-        continue-on-error: true
+        # tag 构建必须使用正式签名；缺失 secrets 时直接失败，不再回退 debug
         if: startsWith(github.ref, 'refs/tags/')
         uses: timheuer/base64-to-file@v2
         with:
@@ -38,11 +37,17 @@ jobs:
       - name: Generate keystore.properties
         if: startsWith(github.ref, 'refs/tags/')
         run: |
-          if [ -n "${{ secrets.RELEASEKEYPASSWORD }}" ]; then
-            echo keystore.file="${{ vars.RELEASE_KEYSTORE }}" >> keystore.properties
-            echo keystore.password="${{ secrets.RELEASESTOREPASSWORD }}" >> keystore.properties
-            echo keystore.key.alias="${{ vars.RELEASE_KEY_ALIAS }}" >> keystore.properties
-            echo keystore.key.password="${{ secrets.RELEASEKEYPASSWORD }}" >> keystore.properties
+          echo keystore.file="${{ vars.RELEASE_KEYSTORE }}" >> keystore.properties
+          echo keystore.password="${{ secrets.RELEASESTOREPASSWORD }}" >> keystore.properties
+          echo keystore.key.alias="${{ vars.RELEASE_KEY_ALIAS }}" >> keystore.properties
+          echo keystore.key.password="${{ secrets.RELEASEKEYPASSWORD }}" >> keystore.properties
+
+      - name: Verify signing configuration
+        if: startsWith(github.ref, 'refs/tags/')
+        run: |
+          if [ ! -f keystore.properties ] || [ ! -f "${{ vars.RELEASE_KEYSTORE }}" ]; then
+            echo "::error::签名配置缺失，拒绝构建未签名的 Release"
+            exit 1
           fi
 
       - name: Setup Gradle
@@ -53,6 +58,17 @@ jobs:
 
       - name: Build with Gradle
         run: ./gradlew assembleRelease
+
+      - name: Verify APK signature
+        if: startsWith(github.ref, 'refs/tags/')
+        run: |
+          APK=$(find app/build/outputs/apk/release -name '*.apk' | head -n 1)
+          APKSIGNER=$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -n 1)
+          "$APKSIGNER" verify --print-certs "$APK"
+          if "$APKSIGNER" verify --print-certs "$APK" | grep -q "CN=Android Debug"; then
+            echo "::error::APK 仍使用 Android Debug 证书签名，拒绝发布"
+            exit 1
+          fi
 
       - name: Read Output Metadata
         id: read_output_metadata

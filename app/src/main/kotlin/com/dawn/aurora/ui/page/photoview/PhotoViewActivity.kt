@@ -244,7 +244,8 @@ class PhotoViewActivity : BaseComposeActivityWithParcelable<PhotoViewData>() {
                                 ) {
                                     IconButton(onClick = {
                                         val threadId = loadPicPageData?.threadId ?: return@IconButton
-                                        val postId = currentItem.postId ?: return@IconButton
+                                        // 外层 if 已判空，此处由智能转换得到非空 Long
+                                        val postId = currentItem.postId
                                         lifecycleScope.launch {
                                             emitGlobalEventSuspend(
                                                 GlobalEvent.ScrollToPost(

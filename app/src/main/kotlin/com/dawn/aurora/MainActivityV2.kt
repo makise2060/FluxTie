@@ -453,8 +453,8 @@ class MainActivityV2 : BaseComposeActivity() {
         }
     }
 
-    override fun onCreateContent(systemUiController: SystemUIBarsTweaker) {
-        super.onCreateContent(systemUiController)
+    override fun onCreateContent(systemUIBarsTweaker: SystemUIBarsTweaker) {
+        super.onCreateContent(systemUIBarsTweaker)
         fetchAccount()
         initAutoSign()
     }

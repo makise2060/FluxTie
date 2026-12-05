@@ -137,7 +137,7 @@ class SingleAccountSigner(
                                 it.forumId.toString(),
                                 userName,
                                 tbs,
-                                it.levelId.toInt() >= mSignLevel && signData.size < mSignMax
+                                it.levelId >= mSignLevel && signData.size < mSignMax
                             )
                         }
                 )

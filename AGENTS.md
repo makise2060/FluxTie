@@ -150,7 +150,7 @@ activities/ fragments/ adapters/  仅剩的 View 遗留（layout 只剩 15 个�
 1. 更新 `CHANGELOG.md`：标题 `## [X.Y.Z] - YYYY-MM-DD · 主题`（主题 2–6 汉字）；按 `### 新增 / 改进 / 修复` 分组；修复项带社区编号（如 `#33`）并写清因果。
 2. 需要时同步 `README.md` 的特性表与对比表。
 3. 改 `application.properties`，提交 `chore: 版本号升级到 vX.Y.Z（versionCode N）`。
-4. 推 `v*` tag → `build.yml` 自动 `assembleRelease` 并上传 APK 与 `mapping.txt`。签名依赖 secrets/vars，未配置时回退 debug 签名——**别在本地创建 `keystore.properties`**。
+4. 推 `v*` tag → `build.yml` 自动 `assembleRelease` 并上传 APK 与 `mapping.txt`。tag 构建**必须**有签名：CI 从 secrets/vars 注入 `keystore.properties`，缺失时工作流直接失败（不再回退 debug），并在构建后用 `apksigner` 校验不是 debug 证书。本地如需构建正式签名 Release，可在仓库根创建 `keystore.properties`（已 gitignore，**严禁提交**）；`keystore.file` 支持绝对路径或相对仓库根的路径。
 
 ## 十三、Git 与文案
 

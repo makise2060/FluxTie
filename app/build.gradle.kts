@@ -61,7 +61,7 @@ kotlin {
 }
 
 android {
-    buildToolsVersion = "36.0.0"
+    buildToolsVersion = "37.0.0"
     compileSdk = 37
     // Compose 1.13.x 要求编译于 37.1+；次版本号通过 compileSdkMinor 指定
     compileSdkMinor = 2

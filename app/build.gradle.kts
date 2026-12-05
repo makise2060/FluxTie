@@ -97,8 +97,12 @@ android {
     signingConfigs {
         val keystoreFile = keystoreProperties.getProperty("keystore.file", "")
         if (keystoreFile.isNotBlank()) {
+            // 绝对路径直接使用；相对路径按仓库根解析（跨盘符时 File(rootDir, abs) 会拼错）
+            val resolvedKeystore = File(keystoreFile).let {
+                if (it.isAbsolute) it else File(rootDir, keystoreFile)
+            }
             create("config") {
-                storeFile = file(File(rootDir, keystoreFile))
+                storeFile = file(resolvedKeystore)
                 storePassword = keystoreProperties.getProperty("keystore.password")
                 keyAlias = keystoreProperties.getProperty("keystore.key.alias")
                 keyPassword = keystoreProperties.getProperty("keystore.key.password")

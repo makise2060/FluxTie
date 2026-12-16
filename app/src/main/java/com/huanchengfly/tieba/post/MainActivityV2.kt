@@ -428,16 +428,22 @@ class MainActivityV2 : BaseComposeActivity() {
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        com.huanchengfly.tieba.post.ui.widgets.compose.SplashState.resetForLaunch()
         val splashScreen = installSplashScreen()
         splashScreen.setOnExitAnimationListener { splashScreenViewProvider ->
             com.huanchengfly.tieba.post.ui.widgets.compose.SplashState.markSystemSplashDismissed()
-            splashScreenViewProvider.view.animate()
-                .alpha(0f)
-                .setDuration(240L)
-                .withEndAction {
-                    splashScreenViewProvider.remove()
-                }
-                .start()
+            if (!appPreferences.splashAnimationEnabled) {
+                // 关闭启动屏动画时直接移除系统启动屏，跳过 240ms 淡出与开屏遮罩（issue #51）
+                splashScreenViewProvider.remove()
+            } else {
+                splashScreenViewProvider.view.animate()
+                    .alpha(0f)
+                    .setDuration(240L)
+                    .withEndAction {
+                        splashScreenViewProvider.remove()
+                    }
+                    .start()
+            }
         }
         super.onCreate(savedInstanceState)
         StartupMetrics.mark("activity_created")

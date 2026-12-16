@@ -83,7 +83,7 @@ internal object SettingsSearchIndex {
         SettingsSearchEntry(R.string.settings_forum_single, SettingsDestination.CUSTOM, keywords = listOf("单列", "双列"), anchor = "more"),
         SettingsSearchEntry(R.string.title_hide_explore, SettingsDestination.CUSTOM, keywords = listOf("动态", "首页"), anchor = "more"),
         SettingsSearchEntry(R.string.title_floating_bottom_nav, SettingsDestination.CUSTOM, keywords = listOf("底栏", "导航栏"), anchor = "more"),
-        SettingsSearchEntry(R.string.title_splash_animation, SettingsDestination.CUSTOM, keywords = listOf("启动屏", "开屏"), anchor = "more"),
+        SettingsSearchEntry(R.string.title_splash_animation, SettingsDestination.CUSTOM, summaryRes = R.string.tip_splash_animation_summary, keywords = listOf("启动屏", "开屏", "跳过", "开屏动画", "跳过开屏"), anchor = "more"),
 
         // ── 使用习惯
         SettingsSearchEntry(R.string.title_auto_hide_bottom_bar, SettingsDestination.HABIT, summaryRes = R.string.tip_auto_hide_bottom_bar_summary, keywords = listOf("底栏", "滚动"), anchor = "browse"),

@@ -96,9 +96,14 @@ object SplashState {
         systemSplashDismissed.value = true
     }
 
-    fun reset() {
+    fun resetForLaunch() {
         ready.value = false
         systemSplashDismissed.value = false
+        finished.value = false
+    }
+
+    fun reset() {
+        ready.value = false
         finished.value = false
     }
 }
@@ -121,9 +126,16 @@ private val FluidBuoyancyEasing = CubicBezierEasing(0.18f, 1.0f, 0.22f, 1.0f)
  */
 @Composable
 fun AppSplashOverlay() {
+    val context = LocalContext.current
+    val splashEnabled = remember { context.appPreferences.splashAnimationEnabled }
+    if (!splashEnabled) {
+        LaunchedEffect(Unit) {
+            SplashState.finished.value = true
+        }
+        return
+    }
     var visible by remember { mutableStateOf(true) }
     var isHeaderStage by remember { mutableStateOf(false) }
-    val context = LocalContext.current
 
     // 1. 一镜到底核心动效：Logo 伴随流体浮力曲线升腾（-142dp）并等比收敛至 83dp
     val logoTranslateY by animateDpAsState(

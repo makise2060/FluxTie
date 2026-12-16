@@ -54,6 +54,8 @@
     <string name="title_sort">倒序浏览</string>
     <string name="title_asc">正序</string>
     <string name="title_desc">倒序</string>
+    <string name="title_hot_sort">热门</string>
+    <string name="tag_hot_reply">热门回帖</string>
     <string name="title_see_lz">只看楼主</string>
     <string name="title_collect_on">取消收藏</string>
     <string name="title_reply">回复</string>
@@ -474,7 +476,7 @@
     <string name="title_app_icon_classic">旧版</string>
     <string name="tip_app_icon_summary">切换后桌面图标可能需要一两秒刷新</string>
     <string name="title_splash_animation">启动屏动画</string>
-    <string name="tip_splash_animation_summary">关闭后启动屏不再播放升腾动画，直接进入主页</string>
+    <string name="tip_splash_animation_summary">关闭后跳过开屏动画，启动后直接进入主页</string>
     <string name="title_compact_feed_card">紧凑卡片</string>
     <string name="tip_compact_feed_card_summary">收窄信息流卡片的留白与间距，单屏显示更多内容</string>
     <string name="title_feed_card_show_forum_name">卡片显示吧名</string>

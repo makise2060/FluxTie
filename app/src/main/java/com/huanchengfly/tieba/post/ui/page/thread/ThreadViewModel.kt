@@ -60,6 +60,9 @@ private fun ThreadInfo.getNextPagePostId(
     val fetchedPostIds = pids.split(",")
         .filterNot { it.isBlank() }
         .map { it.toLong() }
+    if (sortType == ThreadSortType.SORT_TYPE_HOT) {
+        return 0L
+    }
     if (sortType == ThreadSortType.SORT_TYPE_DESC) {
         return fetchedPostIds.firstOrNull() ?: 0
     }
@@ -201,7 +204,14 @@ class ThreadViewModel @Inject constructor() :
 
         fun ThreadUiIntent.LoadFirstPage.producePartialChange(): Flow<ThreadPartialChange.LoadFirstPage> =
             PbPageRepository
-                .pbPage(threadId, 0, 0, forumId, seeLz, sortType)
+                .pbPage(
+                    threadId,
+                    page = if (sortType == ThreadSortType.SORT_TYPE_HOT) 1 else 0,
+                    postId = 0,
+                    forumId = forumId,
+                    seeLz = seeLz,
+                    sortType = sortType,
+                )
                 .map<PbPageResponse, ThreadPartialChange.LoadFirstPage> { response ->
                     if (response.data_?.page == null
                         || response.data_.thread?.author == null

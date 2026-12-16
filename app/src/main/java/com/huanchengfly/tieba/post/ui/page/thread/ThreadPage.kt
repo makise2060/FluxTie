@@ -63,6 +63,7 @@ import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.Report
 import androidx.compose.material.icons.rounded.RocketLaunch
 import androidx.compose.material.icons.rounded.Share
+import androidx.compose.material.icons.rounded.LocalFireDepartment
 import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material.icons.rounded.StarBorder
 import androidx.compose.material.pullrefresh.pullRefresh
@@ -1607,13 +1608,13 @@ fun ThreadPage(
                                             page = if (curSortType == ThreadSortType.SORT_TYPE_DESC) totalPage - currentPageMax
                                             else currentPageMax + 1,
                                             forumId = forumId,
-                                            postId = nextPagePostId,
+                                            postId = if (curSortType == ThreadSortType.SORT_TYPE_HOT) 0L else nextPagePostId,
                                             seeLz = isSeeLz,
                                             sortType = curSortType,
                                             postIds = data.map { it.post.get { id } }
                                         )
                                     )
-                                } else if (data.isNotEmpty() && curSortType != ThreadSortType.SORT_TYPE_DESC) {
+                                } else if (data.isNotEmpty() && curSortType == ThreadSortType.SORT_TYPE_DEFAULT) {
                                     viewModel.send(
                                         ThreadUiIntent.LoadLatestPosts(
                                             threadId = threadId,
@@ -1816,29 +1817,55 @@ fun ThreadPage(
                                                 modifier = Modifier.height(IntrinsicSize.Min)
                                             ) {
                                                 Text(
+                                                    text = stringResource(R.string.title_hot_sort),
+                                                    modifier = Modifier
+                                                        .padding(horizontal = 8.dp)
+                                                        .debounceClickable(
+                                                            interactionSource = remember { MutableInteractionSource() },
+                                                            enabled = (curSortType != ThreadSortType.SORT_TYPE_HOT),
+                                                            indication = null,
+                                                            onClick = {
+                                                                if (curSortType != ThreadSortType.SORT_TYPE_HOT) {
+                                                                    viewModel.send(
+                                                                        ThreadUiIntent.LoadFirstPage(
+                                                                            threadId = threadId,
+                                                                            forumId = forumId,
+                                                                            seeLz = isSeeLz,
+                                                                            sortType = ThreadSortType.SORT_TYPE_HOT
+                                                                        )
+                                                                    )
+                                                                }
+                                                            }
+                                                        ),
+                                                    fontSize = 13.sp,
+                                                    fontWeight = if (curSortType == ThreadSortType.SORT_TYPE_HOT) FontWeight.SemiBold else FontWeight.Normal,
+                                                    color = if (curSortType == ThreadSortType.SORT_TYPE_HOT) ExtendedTheme.colors.text else ExtendedTheme.colors.textSecondary,
+                                                )
+                                                HorizontalDivider()
+                                                Text(
                                                     text = stringResource(R.string.title_asc),
                                                     modifier = Modifier
                                                         .padding(horizontal = 8.dp)
                                                         .debounceClickable(
                                                             interactionSource = remember { MutableInteractionSource() },
-                                                            enabled = (curSortType == 1),
+                                                            enabled = (curSortType != ThreadSortType.SORT_TYPE_DEFAULT),
                                                             indication = null,
-                                                            onClick =
-                                                                {
-                                                                    if (curSortType == 1) {
-                                                                        viewModel.send(
-                                                                            ThreadUiIntent.LoadFirstPage(
-                                                                                threadId = threadId,
-                                                                                forumId = forumId,
-                                                                                seeLz = isSeeLz,
-                                                                                sortType = 0
-                                                                            )
+                                                            onClick = {
+                                                                if (curSortType != ThreadSortType.SORT_TYPE_DEFAULT) {
+                                                                    viewModel.send(
+                                                                        ThreadUiIntent.LoadFirstPage(
+                                                                            threadId = threadId,
+                                                                            forumId = forumId,
+                                                                            seeLz = isSeeLz,
+                                                                            sortType = ThreadSortType.SORT_TYPE_DEFAULT
                                                                         )
-                                                                    }
-                                                                }),
+                                                                    )
+                                                                }
+                                                            }
+                                                        ),
                                                     fontSize = 13.sp,
-                                                    fontWeight = if (curSortType == 0) FontWeight.SemiBold else FontWeight.Normal,
-                                                    color = if (curSortType == 0) ExtendedTheme.colors.text else ExtendedTheme.colors.textSecondary,
+                                                    fontWeight = if (curSortType == ThreadSortType.SORT_TYPE_DEFAULT) FontWeight.SemiBold else FontWeight.Normal,
+                                                    color = if (curSortType == ThreadSortType.SORT_TYPE_DEFAULT) ExtendedTheme.colors.text else ExtendedTheme.colors.textSecondary,
                                                 )
                                                 HorizontalDivider()
                                                 Text(
@@ -1847,24 +1874,24 @@ fun ThreadPage(
                                                         .padding(horizontal = 8.dp)
                                                         .debounceClickable(
                                                             interactionSource = remember { MutableInteractionSource() },
-                                                            enabled = (curSortType == 0),
+                                                            enabled = (curSortType != ThreadSortType.SORT_TYPE_DESC),
                                                             indication = null,
-                                                            onClick =
-                                                                {
-                                                                    if (curSortType == 0) {
-                                                                        viewModel.send(
-                                                                            ThreadUiIntent.LoadFirstPage(
-                                                                                threadId = threadId,
-                                                                                forumId = forumId,
-                                                                                seeLz = isSeeLz,
-                                                                                sortType = 1
-                                                                            )
+                                                            onClick = {
+                                                                if (curSortType != ThreadSortType.SORT_TYPE_DESC) {
+                                                                    viewModel.send(
+                                                                        ThreadUiIntent.LoadFirstPage(
+                                                                            threadId = threadId,
+                                                                            forumId = forumId,
+                                                                            seeLz = isSeeLz,
+                                                                            sortType = ThreadSortType.SORT_TYPE_DESC
                                                                         )
-                                                                    }
-                                                                }),
+                                                                    )
+                                                                }
+                                                            }
+                                                        ),
                                                     fontSize = 13.sp,
-                                                    fontWeight = if (curSortType == 1) FontWeight.SemiBold else FontWeight.Normal,
-                                                    color = if (curSortType == 1) ExtendedTheme.colors.text else ExtendedTheme.colors.textSecondary,
+                                                    fontWeight = if (curSortType == ThreadSortType.SORT_TYPE_DESC) FontWeight.SemiBold else FontWeight.Normal,
+                                                    color = if (curSortType == ThreadSortType.SORT_TYPE_DESC) ExtendedTheme.colors.text else ExtendedTheme.colors.textSecondary,
                                                 )
                                             }
                                         }
@@ -1961,7 +1988,7 @@ fun ThreadPage(
                                         }
                                     }
                                 }
-                                if (curSortType != ThreadSortType.SORT_TYPE_DESC) {
+                                if (curSortType == ThreadSortType.SORT_TYPE_DEFAULT) {
                                     latestPosts(false)
                                 }
                             }
@@ -2273,7 +2300,7 @@ fun PostCard(
                                 onUserClick(author)
                             }
                         ) {
-                            if (post.floor > 1) {
+                            if (post.floor != 1) {
                                 PostAgreeBtn(
                                     hasAgreed = hasAgreed,
                                     agreeNum = agreeNum,
@@ -2294,6 +2321,20 @@ fun PostCard(
                                 text = post.title,
                                 style = MaterialTheme.typography.subtitle1,
                                 fontSize = 15.sp
+                            )
+                        }
+
+                        if (post.floor != 1 && (post.is_wonderful_post == 1 || post.is_hot_post == 1 || post.is_top_agree_post == 1)) {
+                            Chip(
+                                text = stringResource(id = R.string.tag_hot_reply),
+                                invertColor = true,
+                                prefixIcon = {
+                                    Icon(
+                                        imageVector = Icons.Rounded.LocalFireDepartment,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(14.dp)
+                                    )
+                                }
                             )
                         }
 

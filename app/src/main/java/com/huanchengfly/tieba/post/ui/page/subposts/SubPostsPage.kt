@@ -586,7 +586,7 @@ private fun getDescText(
         ipAddress?.takeIf { it.isNotBlank() }?.let { App.INSTANCE.getString(R.string.text_ip_location, it) }
     )
     if (texts.isEmpty()) return ""
-    return texts.joinToString(" ")
+    return texts.joinToString(" · ")
 }
 
 @Composable

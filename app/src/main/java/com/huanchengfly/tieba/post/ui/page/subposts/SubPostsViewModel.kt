@@ -27,18 +27,26 @@ import com.huanchengfly.tieba.post.arch.UiState
 import com.huanchengfly.tieba.post.arch.wrapImmutable
 import com.huanchengfly.tieba.post.ui.common.PbContentRender
 import com.huanchengfly.tieba.post.utils.BlockManager.shouldBlock
+import com.huanchengfly.tieba.post.utils.UserIpCache
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.channelFlow
 import kotlinx.coroutines.flow.filterIsInstance
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapConcat
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.onStart
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 import javax.inject.Inject
 
 @Stable
@@ -70,21 +78,81 @@ class SubPostsViewModel @Inject constructor() :
                     .flatMapConcat { it.producePartialChange() },
             )
 
-        private fun SubPostsUiIntent.Load.producePartialChange(): Flow<SubPostsPartialChange.Load> =
-            TiebaApi.getInstance()
-                .pbFloorFlow(threadId, postId, forumId, page, subPostId)
-                .map<PbFloorResponse, SubPostsPartialChange.Load> { response ->
-                    val post = checkNotNull(response.data_?.post)
-                    val page = checkNotNull(response.data_?.page)
-                    val forum = checkNotNull(response.data_?.forum)
-                    val thread = checkNotNull(response.data_?.thread)
-                    val anti = checkNotNull(response.data_?.anti)
-                    val subPosts = response.data_?.subpost_list.orEmpty().map {
-                        SubPostItemData(
-                            it.wrapImmutable(),
-                            it.content.renders.toImmutableList(),
-                        )
-                    }.toImmutableList()
+        private fun User.withCachedIp(): User {
+            if (ip_address.isNotBlank()) {
+                UserIpCache.put(id, ip_address)
+                return this
+            }
+            val cached = UserIpCache.get(id)
+            return if (!cached.isNullOrBlank()) copy(ip_address = cached) else this
+        }
+
+        private fun Post.withCachedIp(): Post {
+            val hydratedAuthor = author?.withCachedIp() ?: return this
+            return if (hydratedAuthor !== author) copy(author = hydratedAuthor) else this
+        }
+
+        private fun SubPostList.withCachedIp(): SubPostList {
+            val hydratedAuthor = author?.withCachedIp() ?: return this
+            return if (hydratedAuthor !== author) copy(author = hydratedAuthor) else this
+        }
+
+        /**
+         * 异步流式补拉 pb/floor 缺失的用户 IP 属地（低并发去重，单个返回即刻发射增量更新，页面退出自动取消）。
+         */
+        private fun kotlinx.coroutines.channels.ProducerScope<SubPostsPartialChange>.launchMissingUserIpBackfill(
+            uids: List<Long>,
+        ) {
+            val targets = uids
+                .asSequence()
+                .filter { it > 0L && UserIpCache.get(it).isNullOrBlank() && !UserIpCache.isQueried(it) }
+                .distinct()
+                .take(20)
+                .toList()
+            if (targets.isEmpty()) return
+            val semaphore = Semaphore(6)
+            targets.forEach { uid ->
+                launch(Dispatchers.IO) {
+                    semaphore.withPermit {
+                        val ip = runCatching {
+                            TiebaApi.getInstance()
+                                .userProfileFlow(uid)
+                                .first()
+                                .data_?.user?.ip_address
+                                ?.trim()
+                                .orEmpty()
+                        }.getOrDefault("")
+                        if (ip.isNotEmpty()) {
+                            UserIpCache.put(uid, ip)
+                            send(SubPostsPartialChange.UpdateUserIps(mapOf(uid to ip)))
+                        } else {
+                            UserIpCache.markQueried(uid)
+                        }
+                    }
+                }
+            }
+        }
+
+        private fun SubPostsUiIntent.Load.producePartialChange(): Flow<SubPostsPartialChange> =
+            channelFlow {
+                send(SubPostsPartialChange.Load.Start)
+                val response = TiebaApi.getInstance()
+                    .pbFloorFlow(threadId, postId, forumId, page, subPostId)
+                    .first()
+                val data = checkNotNull(response.data_)
+                val post = checkNotNull(data.post).withCachedIp()
+                val pageInfo = checkNotNull(data.page)
+                val forum = checkNotNull(data.forum)
+                val thread = checkNotNull(data.thread)
+                val anti = checkNotNull(data.anti)
+                val hydratedSubPosts = data.subpost_list.map { it.withCachedIp() }
+                val subPosts = hydratedSubPosts.map {
+                    SubPostItemData(
+                        it.wrapImmutable(),
+                        it.content.renders.toImmutableList(),
+                    )
+                }.toImmutableList()
+                send(
                     SubPostsPartialChange.Load.Success(
                         anti.wrapImmutable(),
                         forum.wrapImmutable(),
@@ -92,35 +160,53 @@ class SubPostsViewModel @Inject constructor() :
                         post.wrapImmutable(),
                         post.contentRenders,
                         subPosts,
-                        page.current_page < page.total_page,
-                        page.current_page,
-                        page.total_page,
-                        page.total_count
+                        pageInfo.current_page < pageInfo.total_page,
+                        pageInfo.current_page,
+                        pageInfo.total_page,
+                        pageInfo.total_count
                     )
+                )
+                val missingUids = buildList {
+                    post.author?.takeIf { it.ip_address.isBlank() }?.id?.let { add(it) }
+                    hydratedSubPosts.forEach { sp ->
+                        sp.author?.takeIf { it.ip_address.isBlank() }?.id?.let { add(it) }
+                    }
                 }
-                .onStart { emit(SubPostsPartialChange.Load.Start) }
+                launchMissingUserIpBackfill(missingUids)
+            }
+                .flowOn(Dispatchers.IO)
                 .catch { emit(SubPostsPartialChange.Load.Failure(it)) }
 
-        private fun SubPostsUiIntent.LoadMore.producePartialChange(): Flow<SubPostsPartialChange.LoadMore> =
-            TiebaApi.getInstance()
-                .pbFloorFlow(threadId, postId, forumId, page, subPostId)
-                .map<PbFloorResponse, SubPostsPartialChange.LoadMore> { response ->
-                    val page = checkNotNull(response.data_?.page)
-                    val subPosts = response.data_?.subpost_list.orEmpty().map {
-                        SubPostItemData(
-                            it.wrapImmutable(),
-                            it.content.renders.toImmutableList(),
-                        )
-                    }.toImmutableList()
+        private fun SubPostsUiIntent.LoadMore.producePartialChange(): Flow<SubPostsPartialChange> =
+            channelFlow {
+                send(SubPostsPartialChange.LoadMore.Start)
+                val response = TiebaApi.getInstance()
+                    .pbFloorFlow(threadId, postId, forumId, page, subPostId)
+                    .first()
+                val data = checkNotNull(response.data_)
+                val pageInfo = checkNotNull(data.page)
+                val hydratedSubPosts = data.subpost_list.map { it.withCachedIp() }
+                val subPosts = hydratedSubPosts.map {
+                    SubPostItemData(
+                        it.wrapImmutable(),
+                        it.content.renders.toImmutableList(),
+                    )
+                }.toImmutableList()
+                send(
                     SubPostsPartialChange.LoadMore.Success(
                         subPosts,
-                        page.current_page < page.total_page,
-                        page.current_page,
-                        page.total_page,
-                        page.total_count,
+                        pageInfo.current_page < pageInfo.total_page,
+                        pageInfo.current_page,
+                        pageInfo.total_page,
+                        pageInfo.total_count,
                     )
+                )
+                val missingUids = hydratedSubPosts.mapNotNull { sp ->
+                    sp.author?.takeIf { it.ip_address.isBlank() }?.id
                 }
-                .onStart { emit(SubPostsPartialChange.LoadMore.Start) }
+                launchMissingUserIpBackfill(missingUids)
+            }
+                .flowOn(Dispatchers.IO)
                 .catch { emit(SubPostsPartialChange.LoadMore.Failure(it)) }
 
         private fun SubPostsUiIntent.Agree.producePartialChange(): Flow<SubPostsPartialChange.Agree> =
@@ -200,6 +286,29 @@ sealed interface SubPostsUiIntent : UiIntent {
 }
 
 sealed interface SubPostsPartialChange : PartialChange<SubPostsUiState> {
+    data class UpdateUserIps(val ipMap: Map<Long, String>) : SubPostsPartialChange {
+        override fun reduce(oldState: SubPostsUiState): SubPostsUiState {
+            val updatedPost = oldState.post?.getImmutable {
+                val ip = author?.id?.let { ipMap[it] }
+                if (!ip.isNullOrBlank() && author.ip_address.isBlank()) {
+                    copy(author = author.copy(ip_address = ip))
+                } else {
+                    this
+                }
+            }
+            val updatedSubPosts = oldState.subPosts.map { item ->
+                val raw = item.subPost.get()
+                val ip = raw.author?.id?.let { ipMap[it] }
+                if (!ip.isNullOrBlank() && raw.author.ip_address.isBlank()) {
+                    item.copy(subPost = raw.copy(author = raw.author.copy(ip_address = ip)).wrapImmutable())
+                } else {
+                    item
+                }
+            }.toImmutableList()
+            return oldState.copy(post = updatedPost, subPosts = updatedSubPosts)
+        }
+    }
+
     sealed class Load : SubPostsPartialChange {
         override fun reduce(oldState: SubPostsUiState): SubPostsUiState =
             when (this) {

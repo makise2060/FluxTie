@@ -65,7 +65,7 @@ fun SeekBar(
     )
 
     BoxWithConstraints {
-        if (progress >= max) return@BoxWithConstraints
+        if (max <= 0L) return@BoxWithConstraints
 
         val boxWidth = constraints.maxWidth.toFloat()
 

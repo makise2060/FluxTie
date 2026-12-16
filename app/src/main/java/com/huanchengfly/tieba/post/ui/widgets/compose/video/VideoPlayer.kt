@@ -193,6 +193,10 @@ fun VideoPlayer(
 fun BoxScope.MediaController() {
     val videoPlayerController = LocalVideoPlayerController.current
 
+    // 手势底幕置于最底层：控制栏显隐状态下均可单击切换、双击快进/快退与水平滑动调进度，
+    // 顶部按钮与底部 SeekBar 叠在其上方正常拦截各自的点击/拖拽
+    MediaControlGestures(modifier = Modifier.matchParentSize())
+
     MediaControlButtons(
         modifier = Modifier.matchParentSize()
     )
@@ -237,7 +241,7 @@ fun BoxScope.MediaController() {
         }
     }
 
-    MediaControlGestures(modifier = Modifier.matchParentSize())
+    MediaControlGestureOverlays(modifier = Modifier.matchParentSize())
 }
 
 @Composable
@@ -247,7 +251,7 @@ fun PositionAndDuration(
     val controller = LocalVideoPlayerController.current
 
     val positionText by controller.collect {
-        getDurationString(currentPosition, false)
+        getDurationString(draggingProgress?.finalTime?.toLong() ?: currentPosition, false)
     }
     val durationText by controller.collect {
         getDurationString(duration, false)

@@ -1533,6 +1533,11 @@ fun VideoPlayer(
         fullScreenModeChangedListener = object : OnFullScreenModeChangedListener {
             override fun onFullScreenModeChanged(isFullScreen: Boolean) {
                 Log.i("VideoPlayer", "onFullScreenModeChanged $isFullScreen")
+                if (isFullScreen) {
+                    systemUIBarsTweaker.tweakSystemBarsBehavior(
+                        androidx.core.view.WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+                    )
+                }
                 systemUIBarsTweaker.tweakStatusBarVisibility(!isFullScreen)
                 systemUIBarsTweaker.tweakNavigationBarVisibility(!isFullScreen)
                 // 竖版视频全屏保持竖屏，横版视频才转横屏（issue #9）

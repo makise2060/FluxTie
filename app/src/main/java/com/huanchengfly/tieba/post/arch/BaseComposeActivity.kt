@@ -61,8 +61,12 @@ abstract class BaseComposeActivity : BaseActivity<Nothing>() {
     override val isNeedFixBg: Boolean = false
     override val isNeedSetTheme: Boolean = false
 
+    /** 全屏沉浸式页面（如看图页）可置 true，避免基类在获焦/重组时覆写状态栏样式导致清除 IMMERSIVE_STICKY */
+    protected open val useImmersiveSystemBars: Boolean = false
+
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         super.onWindowFocusChanged(hasFocus)
+        if (useImmersiveSystemBars) return
         // 部分 ROM（如 MIUI/HyperOS）会在窗口焦点变化时重置状态栏外观，此处强制刷新
         if (hasFocus) {
             WindowInsetsControllerCompat(window, window.decorView).isAppearanceLightStatusBars =
@@ -77,22 +81,24 @@ abstract class BaseComposeActivity : BaseActivity<Nothing>() {
         setContent {
             TiebaLiteTheme {
                 val systemUIBarsTweaker = rememberSystemUIBarsTweaker()
-                SideEffect {
-                    val statusBarDarkIcons = ThemeUtil.isStatusBarFontDark()
-                    val navigationBarDarkIcons = ThemeUtil.isNavigationBarFontDark()
+                if (!useImmersiveSystemBars) {
+                    SideEffect {
+                        val statusBarDarkIcons = ThemeUtil.isStatusBarFontDark()
+                        val navigationBarDarkIcons = ThemeUtil.isNavigationBarFontDark()
 
-                    systemUIBarsTweaker.tweakStatusBarStyle(
-                        SystemBarStyle(
-                            color = Color.Transparent,
-                            darkIcons = statusBarDarkIcons
+                        systemUIBarsTweaker.tweakStatusBarStyle(
+                            SystemBarStyle(
+                                color = Color.Transparent,
+                                darkIcons = statusBarDarkIcons
+                            )
                         )
-                    )
-                    systemUIBarsTweaker.tweakNavigationBarStyle(
-                        SystemBarStyle(
-                            color = Color.Transparent,
-                            darkIcons = navigationBarDarkIcons
+                        systemUIBarsTweaker.tweakNavigationBarStyle(
+                            SystemBarStyle(
+                                color = Color.Transparent,
+                                darkIcons = navigationBarDarkIcons
+                            )
                         )
-                    )
+                    }
                 }
 
                 LaunchedEffect(key1 = "onCreateContent") {

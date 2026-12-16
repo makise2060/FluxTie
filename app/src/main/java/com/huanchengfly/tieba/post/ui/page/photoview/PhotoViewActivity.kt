@@ -123,6 +123,19 @@ class PhotoViewActivity : BaseComposeActivityWithParcelable<PhotoViewData>() {
     private var systemUIBarsTweaker: SystemUIBarsTweaker? = null
 
     override val dataExtraKey: String = EXTRA_PHOTO_VIEW_DATA
+    override val useImmersiveSystemBars: Boolean = true
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus) {
+            androidx.core.view.WindowInsetsControllerCompat(window, window.decorView).apply {
+                systemBarsBehavior =
+                    androidx.core.view.WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+                isAppearanceLightStatusBars = false
+                isAppearanceLightNavigationBars = false
+            }
+        }
+    }
 
     @OptIn(ExperimentalFoundationApi::class)
     @Composable
@@ -152,6 +165,9 @@ class PhotoViewActivity : BaseComposeActivityWithParcelable<PhotoViewData>() {
             // 会触发下层窗口 insets 重排造成可见跳动，故延迟到淡入完成后再隐藏
             delay(350)
             systemUIBarsTweaker?.apply {
+                tweakSystemBarsBehavior(
+                    androidx.core.view.WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+                )
                 tweakStatusBarVisibility(false)
                 tweakNavigationBarVisibility(false)
             }

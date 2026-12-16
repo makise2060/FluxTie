@@ -19,7 +19,7 @@ fun ProgressIndicator(
 
     with(videoPlayerUiState) {
         SeekBar(
-            progress = currentPosition,
+            progress = draggingProgress?.finalTime?.toLong() ?: currentPosition,
             max = duration,
             enabled = controlsVisible && controlsEnabled,
             onSeek = {

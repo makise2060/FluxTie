@@ -2,12 +2,21 @@ package com.huanchengfly.tieba.post.ui.widgets.compose.video
 
 import android.os.Parcelable
 import androidx.compose.animation.core.Animatable
+import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.LinearProgressIndicator
+import androidx.compose.material.MaterialTheme
 import androidx.compose.material.Text
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.FastForward
@@ -16,192 +25,177 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.composed
 import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Shadow
-import androidx.compose.ui.input.pointer.PointerInputScope
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.huanchengfly.tieba.post.ui.widgets.compose.video.util.getDurationString
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
 import kotlinx.parcelize.Parcelize
 import java.util.Objects
 import kotlin.math.abs
 
+/**
+ * 统一视频手势底幕（单击显隐控制栏、双击左右快退/快进或中间播停、水平滑动调节进度）。
+ *
+ * 位于控制按钮之下、始终挂载（不随 controlsVisible 销毁），且水平拖动期间不调用 pause()，
+ * 避免此前「一滑就暂停 → 弹控制栏 → 手势层被卸载」的自毁链路（issue #55）。
+ */
 @Composable
 fun MediaControlGestures(
     modifier: Modifier = Modifier
 ) {
     val controller = LocalVideoPlayerController.current
-
     val controlsEnabled by controller.collect { controlsEnabled }
     val gesturesEnabled by controller.collect { gesturesEnabled }
-    val controlsVisible by controller.collect { controlsVisible }
+
+    if (controlsEnabled && gesturesEnabled) {
+        GestureBox(modifier = modifier)
+    }
+}
+
+/**
+ * 手势视觉浮层（水平拖动进度预览胶囊 + 双击快进/快退反馈图标），
+ * 作为正规 Composable 叠在控制栏之上，不拦截触摸事件。
+ */
+@Composable
+fun MediaControlGestureOverlays(
+    modifier: Modifier = Modifier
+) {
+    val controller = LocalVideoPlayerController.current
     val quickSeekDirection by controller.collect { quickSeekAction.direction }
     val draggingProgress by controller.collect { draggingProgress }
+    val duration by controller.collect { duration }
 
-    if (controlsEnabled && !controlsVisible && gesturesEnabled) {
-        Box(
-            modifier = modifier
-                .draggingProgressOverlay(draggingProgress)
-                .quickSeekAnimation(quickSeekDirection) {
-                    controller.setQuickSeekAction(QuickSeekAction.none())
-                }) {
-            GestureBox()
+    Box(modifier = modifier) {
+        QuickSeekOverlay(
+            quickSeekDirection = quickSeekDirection,
+            onAnimationEnd = {
+                controller.setQuickSeekAction(QuickSeekAction.none())
+            },
+        )
+        if (draggingProgress != null && duration > 0L) {
+            DraggingProgressOverlay(
+                draggingProgress = draggingProgress!!,
+                duration = duration,
+                modifier = Modifier.align(Alignment.Center),
+            )
         }
     }
-
 }
 
 @Composable
 fun GestureBox(modifier: Modifier = Modifier) {
     val controller = LocalVideoPlayerController.current
 
-    val coroutineScope = rememberCoroutineScope()
+    Box(
+        modifier = modifier
+            .fillMaxSize()
+            // 单击 / 双击独立 pointerInput，避免与水平拖拽并发抢占同一 PointerInputScope
+            .pointerInput(controller) {
+                detectTapGestures(
+                    onTap = {
+                        if (controller.currentState { it.controlsVisible }) {
+                            controller.hideControls()
+                        } else {
+                            controller.showControls()
+                        }
+                    },
+                    onDoubleTap = { doubleTapPosition ->
+                        when {
+                            doubleTapPosition.x < size.width * 0.35f -> {
+                                controller.quickSeekRewind()
+                            }
 
-    Box(modifier = Modifier
-        .fillMaxSize()
-        .pointerInput(controller) {
-            var wasPlaying = true
-            var totalOffset = Offset.Zero
-            var diffTime = -1f
+                            doubleTapPosition.x > size.width * 0.65f -> {
+                                controller.quickSeekForward()
+                            }
 
-            var duration: Long = 0
-            var currentPosition: Long = 0
-
-            // When this job completes, it seeks to desired position.
-            // It gets cancelled if delay does not complete
-            var seekJob: Job? = null
-
-            fun resetState() {
-                totalOffset = Offset.Zero
-                controller.setDraggingProgress(null)
+                            else -> {
+                                controller.togglePlaying()
+                            }
+                        }
+                    },
+                )
             }
+            // 水平滑动调节播放进度（左右 24dp 留给系统侧滑返回）
+            .pointerInput(controller) {
+                val edgeGuardPx = 24.dp.toPx()
+                var dragActive = false
+                var startPosition = 0L
+                var duration = 0L
+                var accumulatedDx = 0f
+                var targetTime = 0L
 
-            detectMediaPlayerGesture(
-                onDoubleTap = { doubleTapPosition ->
-                    when {
-                        doubleTapPosition.x < size.width * 0.4f -> {
-                            controller.quickSeekRewind()
+                detectHorizontalDragGestures(
+                    onDragStart = { startOffset ->
+                        val width = size.width.toFloat()
+                        val inEdgeZone = startOffset.x < edgeGuardPx || startOffset.x > (width - edgeGuardPx)
+                        val curDuration = controller.currentState { it.duration }
+                        if (inEdgeZone || curDuration <= 1_000L || width <= 0f) {
+                            dragActive = false
+                            return@detectHorizontalDragGestures
                         }
-
-                        doubleTapPosition.x > size.width * 0.6f -> {
-                            controller.quickSeekForward()
-                        }
-                    }
-                },
-                onTap = {
-                    controller.showControls()
-                },
-                onDragStart = { offset ->
-                    wasPlaying = controller.currentState { it.isPlaying }
-                    controller.pause()
-
-                    currentPosition = controller.currentState { it.currentPosition }
-                    duration = controller.currentState { it.duration }
-
-                    resetState()
-                },
-                onDragEnd = {
-                    if (wasPlaying) controller.play()
-                    resetState()
-                },
-                onDrag = { dragAmount: Float ->
-                    seekJob?.cancel()
-
-                    totalOffset += Offset(x = dragAmount, y = 0f)
-
-                    val diff = totalOffset.x
-
-                    diffTime = if (duration <= 60_000) {
-                        duration.toFloat() * diff / size.width.toFloat()
-                    } else {
-                        60_000.toFloat() * diff / size.width.toFloat()
-                    }
-
-                    var finalTime = currentPosition + diffTime
-                    if (finalTime < 0) {
-                        finalTime = 0f
-                    } else if (finalTime > duration) {
-                        finalTime = duration.toFloat()
-                    }
-                    diffTime = finalTime - currentPosition
-
-                    controller.setDraggingProgress(
-                        DraggingProgress(
-                            finalTime = finalTime,
-                            diffTime = diffTime
+                        dragActive = true
+                        startPosition = controller.currentState { it.currentPosition }
+                        duration = curDuration
+                        accumulatedDx = 0f
+                        targetTime = startPosition
+                        controller.setDraggingProgress(
+                            DraggingProgress(
+                                finalTime = startPosition.toFloat(),
+                                diffTime = 0f,
+                            )
                         )
-                    )
-
-                    seekJob = coroutineScope.launch {
-                        delay(200)
-                        controller.seekTo(finalTime.toLong())
-                    }
-                }
-            )
-        }
-        .then(modifier)
+                    },
+                    onHorizontalDrag = { change, dragAmount ->
+                        if (!dragActive) return@detectHorizontalDragGestures
+                        if (change.positionChange() != androidx.compose.ui.geometry.Offset.Zero) {
+                            change.consume()
+                        }
+                        accumulatedDx += dragAmount
+                        val width = size.width.toFloat().coerceAtLeast(1f)
+                        // 全宽滑动对应 min(视频总长, 90秒)，短视频精准、长视频高效
+                        val spanMs = minOf(duration.toFloat(), 90_000f)
+                        val rawTarget = (startPosition + spanMs * accumulatedDx / width)
+                            .coerceIn(0f, duration.toFloat())
+                        targetTime = rawTarget.toLong()
+                        val diff = rawTarget - startPosition
+                        controller.setDraggingProgress(
+                            DraggingProgress(
+                                finalTime = rawTarget,
+                                diffTime = diff,
+                            )
+                        )
+                    },
+                    onDragEnd = {
+                        if (dragActive) {
+                            controller.seekTo(targetTime)
+                            controller.setDraggingProgress(null)
+                        }
+                        dragActive = false
+                    },
+                    onDragCancel = {
+                        if (dragActive) {
+                            controller.setDraggingProgress(null)
+                        }
+                        dragActive = false
+                    },
+                )
+            }
     )
 }
 
-suspend fun PointerInputScope.detectMediaPlayerGesture(
-    onTap: (Offset) -> Unit,
-    onDoubleTap: (Offset) -> Unit,
-    onDragStart: (Offset) -> Unit,
-    onDragEnd: () -> Unit,
-    onDrag: (Float) -> Unit
-) {
-    coroutineScope {
-//        launch {
-//            detectVerticalDragGestures(
-//                onDragStart = {
-//                    Log.i("MediaControlGestures", "Vertical onDragStart $it")
-//                },
-//                onDragEnd = {
-//                    Log.i("MediaControlGestures", "Vertical onDragEnd")
-//                },
-//                onVerticalDrag = { change, dragAmount ->
-//                    Log.i("MediaControlGestures", "Vertical onVerticalDrag $change $dragAmount")
-//                    if (change.positionChange() != Offset.Zero) change.consume()
-//                },
-//            )
-//        }
-
-        launch {
-            detectHorizontalDragGestures(
-                onDragStart = onDragStart,
-                onDragEnd = onDragEnd,
-                onHorizontalDrag = { change, dragAmount ->
-                    onDrag(dragAmount)
-                    if (change.positionChange() != Offset.Zero) change.consume()
-                },
-            )
-        }
-
-        launch {
-            detectTapGestures(
-                onTap = onTap,
-                onDoubleTap = onDoubleTap
-            )
-        }
-    }
-}
-
-fun Modifier.quickSeekAnimation(
+@Composable
+private fun QuickSeekOverlay(
     quickSeekDirection: QuickSeekDirection,
-    onAnimationEnd: () -> Unit
-) = composed {
+    onAnimationEnd: () -> Unit,
+) {
     val alphaRewind = remember { Animatable(0f) }
     val alphaForward = remember { Animatable(0f) }
 
@@ -244,28 +238,48 @@ fun Modifier.quickSeekAnimation(
             )
         }
     }
-
-    this
 }
 
-fun Modifier.draggingProgressOverlay(draggingProgress: DraggingProgress?) = composed {
-    if (draggingProgress != null) {
-        Box(modifier = Modifier.fillMaxSize()) {
-            Text(
-                draggingProgress.progressText,
-                fontSize = 26.sp,
-                fontWeight = FontWeight.Bold,
-                style = TextStyle(
-                    shadow = Shadow(
-                        blurRadius = 8f,
-                        offset = Offset(2f, 2f)
-                    )
-                ),
-                modifier = Modifier.align(Alignment.Center)
-            )
-        }
+@Composable
+private fun DraggingProgressOverlay(
+    draggingProgress: DraggingProgress,
+    duration: Long,
+    modifier: Modifier = Modifier,
+) {
+    val progressRatio = (draggingProgress.finalTime / duration.coerceAtLeast(1L).toFloat())
+        .coerceIn(0f, 1f)
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+        modifier = modifier
+            .clip(RoundedCornerShape(12.dp))
+            .background(Color.Black.copy(alpha = 0.72f))
+            .padding(horizontal = 16.dp, vertical = 10.dp),
+    ) {
+        Text(
+            text = "${getDurationString(draggingProgress.finalTime.toLong(), false)} / ${getDurationString(duration, false)}",
+            color = Color.White,
+            fontSize = 15.sp,
+            fontWeight = FontWeight.Bold,
+        )
+        val sign = if (draggingProgress.diffTime < 0f) "-" else "+"
+        val deltaSeconds = (abs(draggingProgress.diffTime) / 1000f).toInt()
+        Text(
+            text = "$sign${deltaSeconds}s",
+            color = Color.White.copy(alpha = 0.85f),
+            fontSize = 12.sp,
+            fontWeight = FontWeight.Medium,
+        )
+        LinearProgressIndicator(
+            progress = progressRatio,
+            color = MaterialTheme.colors.primary,
+            backgroundColor = Color.White.copy(alpha = 0.3f),
+            modifier = Modifier
+                .width(120.dp)
+                .height(3.dp)
+                .clip(RoundedCornerShape(2.dp)),
+        )
     }
-    this
 }
 
 @Parcelize

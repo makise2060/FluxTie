@@ -63,33 +63,13 @@ fun MediaControlButtons(
                 .background(Color.Black.copy(alpha = appearAlpha.value * 0.6f))
                 .then(modifier)
         )
-    } else {
-        Box(modifier = modifier) {
-            Box(modifier = Modifier
-                .fillMaxSize()
-                .clickable(
-                    indication = null,
-                    interactionSource = remember { MutableInteractionSource() }
-                ) {}
-            )
-        }
     }
 }
 
 @Composable
 private fun MediaControlButtonsContent(modifier: Modifier = Modifier) {
-    val controller = LocalVideoPlayerController.current
-
+    // 不挂全屏 clickable 遮罩，让空白区域的单击/双击/水平滑动自然透传给底层的 MediaControlGestures
     Box(modifier = modifier) {
-        Box(modifier = Modifier
-            .fillMaxSize()
-            .clickable(
-                indication = null,
-                interactionSource = remember { MutableInteractionSource() }
-            ) {
-                controller.hideControls()
-            }
-        )
         PlayPauseButton(modifier = Modifier.align(Alignment.Center))
     }
 }

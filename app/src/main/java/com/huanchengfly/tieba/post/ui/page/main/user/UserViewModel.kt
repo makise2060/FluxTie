@@ -30,6 +30,8 @@ import javax.inject.Inject
 @Stable
 @HiltViewModel
 class UserViewModel @Inject constructor() : BaseViewModel<UserUiIntent, UserPartialChange, UserUiState, UserUiEvent>() {
+    var loadedAccountUid: String? = null
+
     override fun createInitialState(): UserUiState =
         UserUiState()
 
@@ -81,14 +83,13 @@ class UserViewModel @Inject constructor() : BaseViewModel<UserUiIntent, UserPart
                             }
                     .onStart {
                         emit(UserPartialChange.Refresh.Start)
-                        if (account.loadSuccess) {
-                            emit(
-                                UserPartialChange.Refresh.Success(
-                                    account = account,
-                                    isLocal = true
-                                )
+                        // 切号时立刻切到新账号的本地基础信息，避免网络未返回或失败时仍展示上一个账号
+                        emit(
+                            UserPartialChange.Refresh.Success(
+                                account = account,
+                                isLocal = true
                             )
-                        }
+                        )
                     }
                     .catch {
                         it.printStackTrace()

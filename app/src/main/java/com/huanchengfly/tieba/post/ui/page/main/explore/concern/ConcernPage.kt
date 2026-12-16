@@ -44,9 +44,19 @@ import kotlinx.collections.immutable.persistentListOf
 fun ConcernPage(
     viewModel: ConcernViewModel = pageViewModel()
 ) {
+    val accountUid = com.huanchengfly.tieba.post.utils.AccountUtil.LocalAccount.current?.uid
     LazyLoad(loaded = viewModel.initialized) {
+        viewModel.loadedAccountUid = accountUid
         viewModel.send(ConcernUiIntent.Refresh)
         viewModel.initialized = true
+    }
+    androidx.compose.runtime.LaunchedEffect(accountUid) {
+        if (viewModel.initialized && viewModel.loadedAccountUid != accountUid) {
+            viewModel.loadedAccountUid = accountUid
+            if (accountUid != null) {
+                viewModel.send(ConcernUiIntent.ResetAndRefresh)
+            }
+        }
     }
     val navigator = LocalNavigator.current
     val isRefreshing by viewModel.uiState.collectPartialAsState(

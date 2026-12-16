@@ -255,6 +255,7 @@ fun UserPage(
 ) {
     val context = LocalContext.current
     val navigator = LocalNavigator.current
+    val currentAccountUid = com.huanchengfly.tieba.post.utils.AccountUtil.LocalAccount.current?.uid
     val isLoading by viewModel.uiState.collectPartialAsState(
         prop1 = UserUiState::isLoading,
         initial = false
@@ -263,6 +264,12 @@ fun UserPage(
         prop1 = UserUiState::account,
         initial = null
     )
+    androidx.compose.runtime.LaunchedEffect(currentAccountUid) {
+        if (viewModel.loadedAccountUid != currentAccountUid) {
+            viewModel.loadedAccountUid = currentAccountUid
+            viewModel.send(UserUiIntent.Refresh)
+        }
+    }
 
     Scaffold(
         backgroundColor = Color.Transparent,

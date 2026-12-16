@@ -91,9 +91,17 @@ import kotlinx.coroutines.launch
 fun PersonalizedPage(
     viewModel: PersonalizedViewModel = pageViewModel()
 ) {
+    val accountUid = com.huanchengfly.tieba.post.utils.AccountUtil.LocalAccount.current?.uid
     LazyLoad(loaded = viewModel.initialized) {
+        viewModel.loadedAccountUid = accountUid
         viewModel.send(PersonalizedUiIntent.Refresh)
         viewModel.initialized = true
+    }
+    LaunchedEffect(accountUid) {
+        if (viewModel.initialized && viewModel.loadedAccountUid != accountUid) {
+            viewModel.loadedAccountUid = accountUid
+            viewModel.send(PersonalizedUiIntent.ResetAndRefresh)
+        }
     }
     val navigator = LocalNavigator.current
     val isRefreshing by viewModel.uiState.collectPartialAsState(

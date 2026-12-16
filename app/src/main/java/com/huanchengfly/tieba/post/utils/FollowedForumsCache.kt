@@ -10,6 +10,10 @@ object FollowedForumsCache {
         forumMap = forums?.associateBy { it.forumId } ?: emptyMap()
     }
 
+    fun clear() {
+        forumMap = emptyMap()
+    }
+
     fun isFollowed(id: Long?): Boolean {
         if (id == null || id == 0L) return false
         return forumMap.containsKey(id)

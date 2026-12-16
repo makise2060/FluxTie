@@ -34,6 +34,8 @@ import javax.inject.Inject
 @HiltViewModel
 class ConcernViewModel @Inject constructor() :
     BaseViewModel<ConcernUiIntent, ConcernPartialChange, ConcernUiState, ConcernUiEvent>() {
+    var loadedAccountUid: String? = null
+
     override fun createInitialState(): ConcernUiState = ConcernUiState()
 
     override fun createPartialChangeProducer(): PartialChangeProducer<ConcernUiIntent, ConcernPartialChange, ConcernUiState> =
@@ -50,12 +52,13 @@ class ConcernViewModel @Inject constructor() :
         @OptIn(ExperimentalCoroutinesApi::class)
         override fun toPartialChangeFlow(intentFlow: Flow<ConcernUiIntent>): Flow<ConcernPartialChange> =
             merge(
-                intentFlow.filterIsInstance<ConcernUiIntent.Refresh>().flatMapConcat { produceRefreshPartialChange() },
+                intentFlow.filterIsInstance<ConcernUiIntent.Refresh>().flatMapConcat { produceRefreshPartialChange(clearFirst = false) },
+                intentFlow.filterIsInstance<ConcernUiIntent.ResetAndRefresh>().flatMapConcat { produceRefreshPartialChange(clearFirst = true) },
                 intentFlow.filterIsInstance<ConcernUiIntent.LoadMore>().flatMapConcat { it.producePartialChange() },
                 intentFlow.filterIsInstance<ConcernUiIntent.Agree>().flatMapConcat { it.producePartialChange() },
             )
 
-        private fun produceRefreshPartialChange(): Flow<ConcernPartialChange.Refresh> =
+        private fun produceRefreshPartialChange(clearFirst: Boolean): Flow<ConcernPartialChange.Refresh> =
             TiebaApi.getInstance().userLikeFlow("", App.INSTANCE.appPreferences.userLikeLastRequestUnix, 1)
                 .map<UserLikeResponse, ConcernPartialChange.Refresh> {
                     App.INSTANCE.appPreferences.userLikeLastRequestUnix = it.data_?.requestUnix ?: 0L
@@ -65,7 +68,7 @@ class ConcernViewModel @Inject constructor() :
                         nextPageTag = it.data_?.pageTag ?: ""
                     )
                 }
-                .onStart { emit(ConcernPartialChange.Refresh.Start) }
+                .onStart { emit(if (clearFirst) ConcernPartialChange.Refresh.ResetStart else ConcernPartialChange.Refresh.Start) }
                 .catch { emit(ConcernPartialChange.Refresh.Failure(it)) }
 
         private fun ConcernUiIntent.LoadMore.producePartialChange(): Flow<ConcernPartialChange.LoadMore> =
@@ -95,6 +98,8 @@ class ConcernViewModel @Inject constructor() :
 
 sealed interface ConcernUiIntent : UiIntent {
     data object Refresh : ConcernUiIntent
+
+    data object ResetAndRefresh : ConcernUiIntent
 
     data class LoadMore(val pageTag: String) : ConcernUiIntent
 
@@ -164,6 +169,12 @@ sealed interface ConcernPartialChange : PartialChange<ConcernUiState> {
         override fun reduce(oldState: ConcernUiState): ConcernUiState =
             when (this) {
                 Start -> oldState.copy(isRefreshing = true)
+                ResetStart -> oldState.copy(
+                    isRefreshing = true,
+                    data = persistentListOf(),
+                    nextPageTag = "",
+                    hasMore = true,
+                )
                 is Success -> oldState.copy(
                     isRefreshing = false,
                     data = data.distinctById(),
@@ -174,6 +185,8 @@ sealed interface ConcernPartialChange : PartialChange<ConcernUiState> {
             }
 
         data object Start : Refresh()
+
+        data object ResetStart : Refresh()
 
         data class Success(
             val data: List<ConcernData>,

@@ -445,10 +445,26 @@ fun HomePage(
         )
     }
 
-    LaunchedEffect(Unit) {
-        if (isLoggedIn && !viewModel.initialized) {
+    LaunchedEffect(account?.uid) {
+        val currentUid = account?.uid
+        val accountChanged = viewModel.initialized && viewModel.loadedAccountUid != currentUid
+        if (accountChanged) {
+            viewModel.loadedAccountUid = currentUid
+            viewModel.send(HomeUiIntent.Clear)
+            if (currentUid != null) {
+                viewModel.send(HomeUiIntent.RefreshHistory)
+                viewModel.send(HomeUiIntent.Refresh)
+            } else {
+                viewModel.initialized = false
+            }
+        } else if (isLoggedIn && !viewModel.initialized) {
+            viewModel.initialized = true
+            viewModel.loadedAccountUid = currentUid
             viewModel.send(HomeUiIntent.RefreshHistory)
             viewModel.send(HomeUiIntent.Refresh)
+        } else if (isLoggedIn && viewModel.loadedAccountUid == null) {
+            // MainPage 预先触发过首刷时补登记当前 uid，保证后续切号能检测变化
+            viewModel.loadedAccountUid = currentUid
         }
     }
 

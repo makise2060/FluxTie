@@ -72,20 +72,24 @@ fun NotificationsListPage(
     }
 ) {
     val account = LocalAccount.current
+    val accountUid = account?.uid
     val loggedIn = account != null
-    // 未登录时首个 Refresh 跳过，避免刷出「请登录」错误；登录后由 LaunchedEffect 补一次
-    var wasLoggedIn by remember { mutableStateOf(loggedIn) }
+    // 未登录时首个 Refresh 跳过，避免刷出「请登录」错误；登录/切号由 LaunchedEffect(accountUid) 清空并刷新
     LazyLoad(loaded = viewModel.initialized) {
-        if (wasLoggedIn) {
+        viewModel.loadedAccountUid = accountUid
+        if (loggedIn) {
             viewModel.send(NotificationsListUiIntent.Refresh)
         }
         viewModel.initialized = true
     }
-    LaunchedEffect(loggedIn) {
-        if (loggedIn && !wasLoggedIn) {
-            viewModel.send(NotificationsListUiIntent.Refresh)
+    LaunchedEffect(accountUid) {
+        if (viewModel.initialized && viewModel.loadedAccountUid != accountUid) {
+            viewModel.loadedAccountUid = accountUid
+            viewModel.send(NotificationsListUiIntent.Clear)
+            if (accountUid != null) {
+                viewModel.send(NotificationsListUiIntent.Refresh)
+            }
         }
-        wasLoggedIn = loggedIn
     }
     val context = LocalContext.current
     // 进入消息页即视为已读：清掉消息轮询挂上的系统通知（只清消息两类，不波及更新进度等）

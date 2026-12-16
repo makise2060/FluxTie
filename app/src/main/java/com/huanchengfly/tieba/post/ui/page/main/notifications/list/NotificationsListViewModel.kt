@@ -30,6 +30,7 @@ import javax.inject.Inject
 
 abstract class NotificationsListViewModel :
     BaseViewModel<NotificationsListUiIntent, NotificationsListPartialChange, NotificationsListUiState, NotificationsListUiEvent>() {
+    var loadedAccountUid: String? = null
 
     override fun createInitialState(): NotificationsListUiState = NotificationsListUiState()
 
@@ -64,6 +65,7 @@ private class NotificationsListPartialChangeProducer(private val type: Notificat
     override fun toPartialChangeFlow(intentFlow: Flow<NotificationsListUiIntent>): Flow<NotificationsListPartialChange> =
         merge(
             intentFlow.filterIsInstance<NotificationsListUiIntent.Refresh>().flatMapConcat { produceRefreshPartialChange() },
+            intentFlow.filterIsInstance<NotificationsListUiIntent.Clear>().map { NotificationsListPartialChange.Clear },
             intentFlow.filterIsInstance<NotificationsListUiIntent.LoadMore>().flatMapConcat { it.produceLoadMorePartialChange() },
         )
 
@@ -112,10 +114,17 @@ enum class NotificationsType {
 sealed interface NotificationsListUiIntent : UiIntent {
     data object Refresh : NotificationsListUiIntent
 
+    data object Clear : NotificationsListUiIntent
+
     data class LoadMore(val page: Int) : NotificationsListUiIntent
 }
 
 sealed interface NotificationsListPartialChange : PartialChange<NotificationsListUiState> {
+    data object Clear : NotificationsListPartialChange {
+        override fun reduce(oldState: NotificationsListUiState): NotificationsListUiState =
+            NotificationsListUiState(isRefreshing = false)
+    }
+
     sealed class Refresh private constructor(): NotificationsListPartialChange {
         override fun reduce(oldState: NotificationsListUiState): NotificationsListUiState =
             when (this) {

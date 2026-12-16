@@ -38,6 +38,8 @@ import kotlinx.coroutines.flow.zip
 
 @Stable
 class HomeViewModel : BaseViewModel<HomeUiIntent, HomePartialChange, HomeUiState, HomeUiEvent>() {
+    var loadedAccountUid: String? = null
+
     override fun createInitialState(): HomeUiState = HomeUiState()
 
     override fun createPartialChangeProducer(): PartialChangeProducer<HomeUiIntent, HomePartialChange, HomeUiState> =
@@ -57,6 +59,8 @@ class HomeViewModel : BaseViewModel<HomeUiIntent, HomePartialChange, HomeUiState
             return merge(
                 intentFlow.filterIsInstance<HomeUiIntent.Refresh>()
                     .flatMapConcat { produceRefreshPartialChangeFlow() },
+                intentFlow.filterIsInstance<HomeUiIntent.Clear>()
+                    .map { HomePartialChange.Clear },
                 intentFlow.filterIsInstance<HomeUiIntent.RefreshHistory>()
                     .flatMapConcat { produceRefreshHistoryPartialChangeFlow() },
                 intentFlow.filterIsInstance<HomeUiIntent.TopForums.Delete>()
@@ -139,6 +143,8 @@ class HomeViewModel : BaseViewModel<HomeUiIntent, HomePartialChange, HomeUiState
 sealed interface HomeUiIntent : UiIntent {
     data object Refresh : HomeUiIntent
 
+    data object Clear : HomeUiIntent
+
     data object RefreshHistory : HomeUiIntent
 
     data class Unfollow(val forumId: String, val forumName: String) : HomeUiIntent
@@ -153,6 +159,16 @@ sealed interface HomeUiIntent : UiIntent {
 }
 
 sealed interface HomePartialChange : PartialChange<HomeUiState> {
+    data object Clear : HomePartialChange {
+        override fun reduce(oldState: HomeUiState): HomeUiState = oldState.copy(
+            isLoading = false,
+            hasLoaded = false,
+            forums = persistentListOf(),
+            topForums = persistentListOf(),
+            error = null,
+        )
+    }
+
     sealed class Unfollow : HomePartialChange {
         override fun reduce(oldState: HomeUiState): HomeUiState =
             when (this) {

@@ -144,6 +144,8 @@ object AccountUtil {
     fun switchAccount(context: Context, id: Int): Boolean {
         context.sendBroadcast(Intent().setAction(ACTION_SWITCH_ACCOUNT))
         val account = runCatching { getAccountInfo(id) }.getOrNull() ?: return false
+        FollowedForumsCache.clear()
+        context.appPreferences.userLikeLastRequestUnix = 0L
         mutableCurrentAccountState.value = account
         GlobalScope.launch {
             emitGlobalEvent(GlobalEvent.AccountSwitched)
@@ -246,15 +248,19 @@ object AccountUtil {
     }
 
     fun exit(context: Context) {
-        var accounts = allAccounts
-        var account = getLoginInfo() ?: return
-        runBlocking(Dispatchers.IO) { DatabaseUtil.deleteAccount(account) }
+        val current = getLoginInfo() ?: return
+        val remaining = runBlocking(Dispatchers.IO) {
+            DatabaseUtil.deleteAccount(current)
+            DatabaseUtil.getAllAccounts()
+        }
+        mutableAllAccountsState.value = remaining
         CookieManager.getInstance().removeAllCookies(null)
-        if (accounts.size > 1) {
-            accounts = allAccounts
-            account = accounts[0]
-            switchAccount(context, account.id)
-            Toast.makeText(context, "退出登录成功，已切换至账号 " + account.nameShow, Toast.LENGTH_SHORT).show()
+        FollowedForumsCache.clear()
+        context.appPreferences.userLikeLastRequestUnix = 0L
+        if (remaining.isNotEmpty()) {
+            val next = remaining[0]
+            switchAccount(context, next.id)
+            Toast.makeText(context, "退出登录成功，已切换至账号 " + next.nameShow, Toast.LENGTH_SHORT).show()
             return
         }
         mutableCurrentAccountState.value = null

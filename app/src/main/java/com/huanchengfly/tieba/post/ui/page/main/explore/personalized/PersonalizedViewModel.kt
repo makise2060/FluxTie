@@ -42,6 +42,8 @@ import javax.inject.Inject
 @HiltViewModel
 class PersonalizedViewModel @Inject constructor() :
     BaseViewModel<PersonalizedUiIntent, PersonalizedPartialChange, PersonalizedUiState, PersonalizedUiEvent>() {
+    var loadedAccountUid: String? = null
+
     override fun createInitialState(): PersonalizedUiState = PersonalizedUiState()
 
     override fun createPartialChangeProducer(): PartialChangeProducer<PersonalizedUiIntent, PersonalizedPartialChange, PersonalizedUiState> =
@@ -62,13 +64,14 @@ class PersonalizedViewModel @Inject constructor() :
         @OptIn(ExperimentalCoroutinesApi::class)
         override fun toPartialChangeFlow(intentFlow: Flow<PersonalizedUiIntent>): Flow<PersonalizedPartialChange> =
             merge(
-                intentFlow.filterIsInstance<PersonalizedUiIntent.Refresh>().flatMapConcat { produceRefreshPartialChange() },
+                intentFlow.filterIsInstance<PersonalizedUiIntent.Refresh>().flatMapConcat { produceRefreshPartialChange(replace = false) },
+                intentFlow.filterIsInstance<PersonalizedUiIntent.ResetAndRefresh>().flatMapConcat { produceRefreshPartialChange(replace = true) },
                 intentFlow.filterIsInstance<PersonalizedUiIntent.LoadMore>().flatMapConcat { it.producePartialChange() },
                 intentFlow.filterIsInstance<PersonalizedUiIntent.Dislike>().flatMapConcat { it.producePartialChange() },
                 intentFlow.filterIsInstance<PersonalizedUiIntent.Agree>().flatMapConcat { it.producePartialChange() },
             )
 
-        private fun produceRefreshPartialChange(): Flow<PersonalizedPartialChange.Refresh> =
+        private fun produceRefreshPartialChange(replace: Boolean): Flow<PersonalizedPartialChange.Refresh> =
             PersonalizedRepository
                 .personalizedFlow(1, 1)
                 .map<PersonalizedResponse, PersonalizedPartialChange.Refresh> { response ->
@@ -90,9 +93,10 @@ class PersonalizedViewModel @Inject constructor() :
                                     ?.wrapImmutable()
                             ThreadItemData(thread = thread, personalized = threadPersonalized)
                         }.toImmutableList(),
+                        replace = replace,
                     )
                 }
-                .onStart { emit(PersonalizedPartialChange.Refresh.Start) }
+                .onStart { emit(if (replace) PersonalizedPartialChange.Refresh.ResetStart else PersonalizedPartialChange.Refresh.Start) }
                 .catch { emit(PersonalizedPartialChange.Refresh.Failure(it)) }
 
         private fun PersonalizedUiIntent.LoadMore.producePartialChange(): Flow<PersonalizedPartialChange.LoadMore> =
@@ -158,6 +162,8 @@ class PersonalizedViewModel @Inject constructor() :
 
 sealed interface PersonalizedUiIntent : UiIntent {
     data object Refresh : PersonalizedUiIntent
+
+    data object ResetAndRefresh : PersonalizedUiIntent
 
     data class LoadMore(val page: Int) : PersonalizedUiIntent
 
@@ -288,14 +294,27 @@ sealed interface PersonalizedPartialChange : PartialChange<PersonalizedUiState> 
         override fun reduce(oldState: PersonalizedUiState): PersonalizedUiState =
             when (this) {
                 Start -> oldState.copy(isRefreshing = true)
+                ResetStart -> oldState.copy(
+                    isRefreshing = true,
+                    currentPage = 1,
+                    data = persistentListOf(),
+                    refreshPosition = 0,
+                    hiddenThreadIds = persistentListOf(),
+                    error = null,
+                )
                 is Success -> {
                     val oldSize = oldState.data.size
-                    val newData = (data + oldState.data).distinctById()
+                    val newData = if (replace) {
+                        data.distinctById()
+                    } else {
+                        (data + oldState.data).distinctById()
+                    }
                     oldState.copy(
                         isRefreshing = false,
                         currentPage = 1,
                         data = newData,
-                        refreshPosition = if (oldState.data.isEmpty()) 0 else (newData.size - oldSize),
+                        refreshPosition = if (replace || oldState.data.isEmpty()) 0 else (newData.size - oldSize),
+                        error = null,
                     )
                 }
 
@@ -307,8 +326,11 @@ sealed interface PersonalizedPartialChange : PartialChange<PersonalizedUiState> 
 
         data object Start : Refresh()
 
+        data object ResetStart : Refresh()
+
         data class Success(
             val data: List<ThreadItemData>,
+            val replace: Boolean = false,
         ) : Refresh()
 
         data class Failure(

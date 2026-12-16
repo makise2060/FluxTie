@@ -63,6 +63,7 @@ import com.huanchengfly.tieba.post.arch.BaseComposeActivity.Companion.LocalWindo
 import com.huanchengfly.tieba.post.arch.GlobalEvent
 import com.huanchengfly.tieba.post.arch.collectPartialAsState
 import com.huanchengfly.tieba.post.arch.emitGlobalEvent
+import com.huanchengfly.tieba.post.arch.onGlobalEvent
 import com.huanchengfly.tieba.post.arch.pageViewModel
 import com.huanchengfly.tieba.post.rememberPreferenceAsState
 import com.huanchengfly.tieba.post.ui.common.anim.MotionTokens
@@ -161,6 +162,9 @@ fun MainPage(
         notificationCountFlow.collect {
             viewModel.send(MainUiIntent.NewMessage.Receive(it))
         }
+    }
+    onGlobalEvent<GlobalEvent.AccountSwitched> {
+        viewModel.send(MainUiIntent.NewMessage.Clear)
     }
 
     val hideExplore by rememberPreferenceAsState(

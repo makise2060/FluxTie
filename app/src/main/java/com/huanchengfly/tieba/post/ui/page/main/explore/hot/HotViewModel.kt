@@ -34,6 +34,8 @@ import javax.inject.Inject
 @HiltViewModel
 class HotViewModel @Inject constructor() :
     BaseViewModel<HotUiIntent, HotPartialChange, HotUiState, HotUiEvent>() {
+    var loadedAccountUid: String? = null
+
     override fun createInitialState(): HotUiState = HotUiState()
 
     override fun createPartialChangeProducer(): PartialChangeProducer<HotUiIntent, HotPartialChange, HotUiState> =

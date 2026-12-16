@@ -174,7 +174,7 @@ sealed interface ForumPartialChange : PartialChange<ForumUiState> {
         override fun reduce(oldState: ForumUiState): ForumUiState = when (this) {
             Start -> oldState.copy(isLoading = true)
             is Success -> oldState.copy(
-                isLoading = true,
+                isLoading = false,
                 isError = false,
                 forum = forum.wrapImmutable(),
                 tbs = tbs,

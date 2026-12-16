@@ -515,9 +515,9 @@ fun ForumPage(
         }
     }
 
-    // 记住上次浏览的 tab，下次进吧直接回到该 tab
-    LaunchedEffect(currentPage) {
-        if (currentPage != initialTab) {
+    // 记住上次浏览的 tab，下次进吧直接回到该 tab（仅在导航数据就绪后记录，避免中间态写坏记忆）
+    LaunchedEffect(currentPage, forumInfo != null, navTabInfo != null) {
+        if (forumInfo != null && navTabInfo != null && currentPage != initialTab) {
             setLastTabIndex(context, forumName, currentPage)
         }
     }

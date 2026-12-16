@@ -27,6 +27,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asFlow
 import kotlinx.coroutines.flow.cancellable
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -51,18 +52,19 @@ inline fun <reified T : UiState, A> Flow<T>.collectPartialAsState(
     prop1: KProperty1<T, A>,
     initial: A,
 ): State<A> {
+    // StateFlow 已同步持有最新状态：首帧直接读取当前值，避免页面返回重组合时先落回空的 initial 占位值，
+    // 导致 LazyListState 滚动位置或 PagerState 页码被首帧空数据钳位归零（issue #48）
+    val initialValue = if (this is StateFlow<T>) prop1.get(this.value) else initial
     return produceState(
-        initialValue = initial,
+        initialValue = initialValue,
         key1 = this,
         key2 = prop1,
-        key3 = initial
     ) {
         this@collectPartialAsState
             .map {
                 prop1.get(it)
             }
             .distinctUntilChanged()
-            .flowOn(Dispatchers.IO)
             .collect {
                 value = it
             }

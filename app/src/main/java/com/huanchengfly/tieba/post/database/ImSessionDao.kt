@@ -39,14 +39,16 @@ interface ImSessionDao {
             insert(session)
             return
         }
+        val isNewerOrSame = session.lastMsgId >= existing.lastMsgId
         update(
             existing.copy(
                 peerName = session.peerName.ifEmpty { existing.peerName },
                 peerPortrait = session.peerPortrait.ifEmpty { existing.peerPortrait },
                 lastMsgId = maxOf(existing.lastMsgId, session.lastMsgId),
                 lastMsgTime = maxOf(existing.lastMsgTime, session.lastMsgTime),
-                lastMsgPreview = session.lastMsgPreview.ifEmpty { existing.lastMsgPreview },
-                lastMsgFromMe = session.lastMsgFromMe,
+                lastMsgPreview = if (isNewerOrSame) session.lastMsgPreview.ifEmpty { existing.lastMsgPreview } else existing.lastMsgPreview,
+                lastMsgFromMe = if (isNewerOrSame) session.lastMsgFromMe else existing.lastMsgFromMe,
+                unreadCount = session.unreadCount,
                 peerReadMsgId = maxOf(existing.peerReadMsgId, session.peerReadMsgId),
             )
         )

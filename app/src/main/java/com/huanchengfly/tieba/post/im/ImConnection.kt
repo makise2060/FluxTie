@@ -42,11 +42,35 @@ class ImConnection(
     private val externalScope: CoroutineScope,
 ) {
     private val client: OkHttpClient by lazy {
-        OkHttpClient.Builder()
+        buildOkHttpClient()
+    }
+
+    internal companion object {
+        /**
+         * 构造 IM 专用 OkHttpClient：
+         * OkHttp 5.x 的 RealWebSocket.connect() 会在发请求前硬拒绝调用方在 Request.Builder 上设置的
+         * `Sec-WebSocket-Extensions`，并自动追加 `permessage-deflate`；同时 `forWebSocket = true` 的
+         * RealCall 会跳过 `networkInterceptors`，但仍执行 `interceptors`（应用拦截器）。
+         * 因此通过应用拦截器在 `RealWebSocket` 校验之后将 `Sec-WebSocket-Extensions` 替换为贴吧要求的
+         * `im_version=2.3`，并在 101 响应侧移除非标准扩展回显，既满足服务端协议又通过 OkHttp 校验。
+         */
+        internal fun buildOkHttpClient(): OkHttpClient = OkHttpClient.Builder()
             .pingInterval(ImConstants.PING_INTERVAL_SECONDS, TimeUnit.SECONDS)
             .connectTimeout(10, TimeUnit.SECONDS)
             .readTimeout(0, TimeUnit.MILLISECONDS)
             .retryOnConnectionFailure(false)
+            .addInterceptor { chain ->
+                val req = chain.request().newBuilder()
+                    .header("Sec-WebSocket-Extensions", ImConstants.HEADER_IM_VERSION)
+                    .build()
+                val resp = chain.proceed(req)
+                val ext = resp.header("Sec-WebSocket-Extensions")
+                if (ext != null && ext.contains("im_version", ignoreCase = true)) {
+                    resp.newBuilder().removeHeader("Sec-WebSocket-Extensions").build()
+                } else {
+                    resp
+                }
+            }
             .build()
     }
 
@@ -103,11 +127,13 @@ class ImConnection(
             return@withContext
         }
         _state.value = ImConnectionState.Connecting
+        drainIncoming()
         sessionEnd = CompletableDeferred()
+        // 注意：不要在此直接设置 Sec-WebSocket-Extensions，由 buildOkHttpClient() 的 NetworkInterceptor 注入
         val request = Request.Builder()
             .url(ImConstants.WS_URL)
-            .header("Sec-WebSocket-Extensions", ImConstants.HEADER_IM_VERSION)
             .header("Accept-Encoding", "gzip")
+            .header("User-Agent", "bdtb for Android ${ImConstants.CLIENT_VERSION}")
             .build()
 
         val deferred = CompletableDeferred<Unit>()
@@ -218,5 +244,12 @@ class ImConnection(
         waiters.clear()
         dispatcherJob?.cancel()
         dispatcherJob = null
+        drainIncoming()
+    }
+
+    private fun drainIncoming() {
+        while (incoming.tryReceive().isSuccess) {
+            // 清空旧连接残留帧，防止新会话用新 aesKey 解密报错
+        }
     }
 }

@@ -151,4 +151,7 @@ object DatabaseUtil {
 
     suspend fun getLatestImMessage(uid: String, peerUid: Long): ImMessage? =
         appDatabase.imMessageDao().getLatestByPeer(uid, peerUid)
+
+    suspend fun getMaxImMsgIdByGroup(uid: String, groupId: Long): Long? =
+        appDatabase.imMessageDao().getMaxMsgIdByGroup(uid, groupId)
 }

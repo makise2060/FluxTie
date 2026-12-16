@@ -28,6 +28,12 @@ data class ImGroupInfo(
     val lastMsgId: Long,
 )
 
+/** 上线鉴权响应：服务端确认的本账号 userId + 消息组列表 */
+data class ImAuthResult(
+    val userId: Long,
+    val groups: List<ImGroupInfo>,
+)
+
 /** 拉取到的一条消息 */
 data class ImPulledMessage(
     val msgId: Long,
@@ -61,16 +67,24 @@ object ImApi {
         cuidGalaxy2: String,
         secKey: ByteArray,
     ): ByteArray {
+        val hasStoken = stoken.isNotEmpty()
         val device = JSONObject().apply {
-            put("cuid", cuid)
-            put("_client_version", ImConstants.CLIENT_VERSION)
-            put("_msg_status", "1")
-            put("cuid_galaxy2", cuidGalaxy2)
             put("_client_type", "2")
-            put("timestamp", System.currentTimeMillis().toString())
+            put("_client_version", ImConstants.CLIENT_VERSION)
+            if (hasStoken) {
+                put("cuid", cuid)
+                put("_msg_status", "1")
+                put("cuid_galaxy2", cuidGalaxy2)
+                put("timestamp", System.currentTimeMillis().toString())
+            }
+        }
+        val outerCuid = if (hasStoken) {
+            "$cuid|${ImConstants.CUID_APP_ID}${ImConstants.CLIENT_VERSION}"
+        } else {
+            "-|${ImConstants.CUID_APP_ID}${ImConstants.CLIENT_VERSION}"
         }
         val req = UpdateClientInfoReqIdl(
-            cuid = "$cuid|${ImConstants.CUID_APP_ID}${ImConstants.CLIENT_VERSION}",
+            cuid = outerCuid,
             data_ = UpdateClientInfoReqIdl.DataReq(
                 bduss = bduss,
                 device = device.toString(),
@@ -81,13 +95,20 @@ object ImApi {
         return req.encode()
     }
 
-    /** 解析鉴权响应，返回消息组列表（错误时抛 [ImException]） */
-    fun parseUpdateClientInfo(body: ByteArray): List<ImGroupInfo> {
+    /** 解析鉴权响应，返回本账号 userId 与消息组列表（错误或账号不可用时抛 [ImException]） */
+    fun parseUpdateClientInfo(body: ByteArray): ImAuthResult {
         val res = UpdateClientInfoResIdl.ADAPTER.decode(body)
         checkError(res.error)
-        return res.data_?.groupInfo.orEmpty().map {
+        val data = res.data_
+        val userId = data?.userInfo?.userId ?: 0L
+        val available = data?.isUserAvailable ?: 0L
+        if (userId > 0L && available != 0L && available != userId) {
+            throw ImException(-1L, "IM 账号状态异常（isUserAvailable=$available, userId=$userId）")
+        }
+        val groups = data?.groupInfo.orEmpty().map {
             ImGroupInfo(groupId = it.groupId, groupType = it.groupType, lastMsgId = it.lastMsgId)
         }
+        return ImAuthResult(userId = userId, groups = groups)
     }
 
     // ── CMD 202003 拉取消息 ───────────────────────────────────────

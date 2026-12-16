@@ -28,10 +28,9 @@ object ImCrypto {
             "2qwcmFsXcCcgvUXJBa9k6zP8dDQ3csCM2QNT+CQAOxthjtp/TFWaD7MzOdsIYb3T" +
             "HwIDAQAB"
 
-    private val rsaCipher: Cipher by lazy {
+    private val rsaPublicKey by lazy {
         val der = Base64.decode(RSA_PUBLIC_KEY_BASE64, Base64.NO_WRAP)
-        val publicKey = KeyFactory.getInstance("RSA").generatePublic(X509EncodedKeySpec(der))
-        Cipher.getInstance("RSA/ECB/PKCS1Padding").apply { init(Cipher.ENCRYPT_MODE, publicKey) }
+        KeyFactory.getInstance("RSA").generatePublic(X509EncodedKeySpec(der))
     }
 
     private val secureRandom = SecureRandom()
@@ -90,6 +89,10 @@ object ImCrypto {
         return cipher.doFinal(data)
     }
 
-    /** RSA/PKCS1v15 加密会话随机密钥（鉴权包 secretKey 字段） */
-    fun wrapSecKey(secKey: ByteArray): ByteArray = rsaCipher.doFinal(secKey)
+    /** RSA/PKCS1v15 加密会话随机密钥（鉴权包 secretKey 字段）；每次创建局部 Cipher 保证线程安全 */
+    fun wrapSecKey(secKey: ByteArray): ByteArray {
+        val cipher = Cipher.getInstance("RSA/ECB/PKCS1Padding")
+        cipher.init(Cipher.ENCRYPT_MODE, rsaPublicKey)
+        return cipher.doFinal(secKey)
+    }
 }

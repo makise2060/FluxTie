@@ -15,6 +15,9 @@ interface ImMessageDao {
     @Query("SELECT * FROM im_message WHERE uid = :uid AND peerUid = :peerUid ORDER BY createTime DESC, msgId DESC LIMIT 1")
     suspend fun getLatestByPeer(uid: String, peerUid: Long): ImMessage?
 
+    @Query("SELECT MAX(msgId) FROM im_message WHERE uid = :uid AND groupId = :groupId")
+    suspend fun getMaxMsgIdByGroup(uid: String, groupId: Long): Long?
+
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun insertAll(messages: List<ImMessage>): List<Long>
 

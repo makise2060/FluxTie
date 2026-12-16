@@ -1,5 +1,6 @@
 package com.huanchengfly.tieba.post.im
 
+import android.content.Context
 import android.util.Log
 import com.huanchengfly.tieba.post.App
 import com.huanchengfly.tieba.post.arch.GlobalEvent
@@ -47,10 +48,14 @@ sealed interface ImStatus {
  */
 object ImManager {
     private const val TAG = "ImManager"
+    private const val PREF_IM_CURSORS = "im_cursors"
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val connection = ImConnection(scope)
     private val networkStatus by lazy { NetworkStatus(App.INSTANCE) }
+    private val cursorPrefs by lazy {
+        App.INSTANCE.getSharedPreferences(PREF_IM_CURSORS, Context.MODE_PRIVATE)
+    }
 
     private val _imStatus = MutableStateFlow<ImStatus>(ImStatus.Idle)
     val imStatus: StateFlow<ImStatus> = _imStatus.asStateFlow()
@@ -61,6 +66,12 @@ object ImManager {
 
     /** 消息组本地拉取游标：groupId → 已拉取的最大 msgId */
     private val gid2LastMsgId = ConcurrentHashMap<Long, Long>()
+
+    /** 每个对端最近一次发送使用的 recordId，保证短时间连发单调递增不撞号 */
+    private val peer2LocalMsgId = ConcurrentHashMap<Long, Long>()
+
+    @Volatile
+    private var currentAccount: Account? = null
 
     /** 本账号数字 uid */
     @Volatile
@@ -115,26 +126,36 @@ object ImManager {
     /** 登录/切号后调用；同账号重复调用幂等 */
     fun start(account: Account) {
         if (accountUid == account.uid && monitorJob?.isActive == true) return
-        if (account.sToken.isEmpty()) {
-            Log.w(TAG, "账号缺少 STOKEN，私信长连接不可用")
-            _imStatus.value = ImStatus.Error(IllegalStateException("账号缺少 STOKEN"))
+        if (account.bduss.isEmpty()) {
+            Log.w(TAG, "账号缺少 BDUSS，私信长连接不可用")
+            _imStatus.value = ImStatus.Error(IllegalStateException("账号登录态无效"))
             return
         }
         stop()
+        currentAccount = account
         accountUid = account.uid
         myUid = account.uid.toLongOrNull() ?: 0L
         monitorJob = scope.launch { monitorLoop(account) }
+    }
+
+    /** 主动触发重连（UI 手动重试 / 下拉刷新在断连态时调用） */
+    fun reconnect() {
+        val account = currentAccount ?: AccountUtil.getLoginInfo() ?: return
+        stop()
+        start(account)
     }
 
     /** 主动停止：同时断开旧连接，唤醒可能正在等待网络恢复的保活循环 */
     fun stop() {
         monitorJob?.cancel()
         monitorJob = null
+        currentAccount = null
         accountUid = ""
         myUid = 0L
         connection.close()
         privGid = 0L
         gid2LastMsgId.clear()
+        peer2LocalMsgId.clear()
         _imStatus.value = ImStatus.Idle
     }
 
@@ -174,7 +195,20 @@ object ImManager {
         }
     }
 
-    /** CMD 1001 上线鉴权：上报密钥换取消息组列表，初始化游标与会话 */
+    private fun cursorKey(uid: String, gid: Long): String = "${uid}_$gid"
+
+    private fun loadSavedCursor(uid: String, gid: Long): Long =
+        cursorPrefs.getLong(cursorKey(uid, gid), 0L)
+
+    private fun saveCursor(uid: String, gid: Long, msgId: Long) {
+        if (uid.isEmpty() || gid <= 0L || msgId <= 0L) return
+        val key = cursorKey(uid, gid)
+        if (msgId > cursorPrefs.getLong(key, 0L)) {
+            cursorPrefs.edit().putLong(key, msgId).apply()
+        }
+    }
+
+    /** CMD 1001 上线鉴权：上报密钥换取消息组列表，初始化游标并自动补拉离线/历史消息 */
     private suspend fun auth(account: Account) {
         val secKey = connection.newSessionKey()
         val body = connection.request(
@@ -189,10 +223,43 @@ object ImManager {
             ),
             encrypt = false,
         )
-        val groups = ImApi.parseUpdateClientInfo(body)
+        val authResult = ImApi.parseUpdateClientInfo(body)
+        if (authResult.userId > 0L) {
+            myUid = authResult.userId
+        }
+        val groups = authResult.groups
         privGid = groups.firstOrNull { it.groupType == ImConstants.GROUP_TYPE_PRIVATE_MSG }?.groupId ?: 0L
-        groups.forEach { gid2LastMsgId[it.groupId] = it.lastMsgId }
-        Log.i(TAG, "IM 鉴权成功：privGid=$privGid, groups=${groups.size}")
+
+        val gidsToPull = mutableListOf<Pair<Long, Long>>()
+        for (group in groups) {
+            val savedCursor = loadSavedCursor(account.uid, group.groupId)
+            val dbMaxMsgId = DatabaseUtil.getMaxImMsgIdByGroup(account.uid, group.groupId) ?: 0L
+            val localCursor = maxOf(savedCursor, dbMaxMsgId)
+            if (group.groupType == ImConstants.GROUP_TYPE_PRIVATE_MSG && group.lastMsgId > localCursor) {
+                // 保留本地游标，立即拉取离线或首次同步窗口消息，而不是直接覆盖跳过
+                gid2LastMsgId[group.groupId] = localCursor
+                gidsToPull += group.groupId to group.lastMsgId
+            } else {
+                val effective = maxOf(localCursor, group.lastMsgId)
+                gid2LastMsgId[group.groupId] = effective
+                saveCursor(account.uid, group.groupId, effective)
+            }
+        }
+        Log.i(TAG, "IM 鉴权成功：myUid=$myUid, privGid=$privGid, groups=${groups.size}, pendingPull=${gidsToPull.size}")
+
+        if (gidsToPull.isNotEmpty()) {
+            runCatching {
+                pullMessages(gidsToPull.map { it.first })
+            }.onFailure {
+                Log.w(TAG, "鉴权后初始增量拉取失败", it)
+            }
+            // 拉取完成后若服务端最新 lastMsgId 更高（例如窗口外旧消息），推进游标避免每次重启重复拉空
+            for ((gid, serverLastMsgId) in gidsToPull) {
+                val merged = maxOf(gid2LastMsgId[gid] ?: 0L, serverLastMsgId)
+                gid2LastMsgId[gid] = merged
+                saveCursor(account.uid, gid, merged)
+            }
+        }
     }
 
     /** 服务端推送（CMD 202006）：按 groupType 过滤私信推送并触发增量拉取 */
@@ -208,6 +275,9 @@ object ImManager {
             .map { it.first }
             .distinct()
         if (gids.isEmpty()) return
+        if (privGid == 0L) {
+            privGid = gids.first()
+        }
         runCatching { pullMessages(gids) }
             .onFailure { Log.w(TAG, "推送拉取失败", it) }
     }
@@ -266,15 +336,18 @@ object ImManager {
                             )
                         )
                         val isNew = inserted.any { it != -1L }
+                        val peerNameFromMsg = if (isMine) "" else msg.fromName
+                        val peerPortraitFromMsg = if (isMine) "" else msg.fromPortrait
                         DatabaseUtil.getImSession(accountUid, peerUid)?.let { session ->
+                            val isNewerOrSame = msg.msgId >= session.lastMsgId
                             DatabaseUtil.upsertImSession(
                                 session.copy(
-                                    peerName = msg.fromName.ifEmpty { session.peerName },
-                                    peerPortrait = msg.fromPortrait.ifEmpty { session.peerPortrait },
+                                    peerName = peerNameFromMsg.ifEmpty { session.peerName },
+                                    peerPortrait = peerPortraitFromMsg.ifEmpty { session.peerPortrait },
                                     lastMsgId = maxOf(session.lastMsgId, msg.msgId),
                                     lastMsgTime = maxOf(session.lastMsgTime, msg.createTime),
-                                    lastMsgPreview = msg.content,
-                                    lastMsgFromMe = isMine,
+                                    lastMsgPreview = if (isNewerOrSame) msg.content else session.lastMsgPreview,
+                                    lastMsgFromMe = if (isNewerOrSame) isMine else session.lastMsgFromMe,
                                     unreadCount = if (isMine || !isNew) session.unreadCount else session.unreadCount + 1,
                                 )
                             )
@@ -282,8 +355,8 @@ object ImManager {
                             ImSession(
                                 uid = accountUid,
                                 peerUid = peerUid,
-                                peerName = msg.fromName,
-                                peerPortrait = msg.fromPortrait,
+                                peerName = peerNameFromMsg,
+                                peerPortrait = peerPortraitFromMsg,
                                 lastMsgId = msg.msgId,
                                 lastMsgTime = msg.createTime,
                                 lastMsgPreview = msg.content,
@@ -299,6 +372,7 @@ object ImManager {
                 }
             }
             gid2LastMsgId[gid] = maxMsgId
+            saveCursor(accountUid, gid, maxMsgId)
         }
     }
 
@@ -308,7 +382,9 @@ object ImManager {
     suspend fun sendMessage(toUid: Long, content: String): Long {
         check(_imStatus.value == ImStatus.Ready) { "私信服务未连接" }
         check(privGid > 0L) { "私信会话未初始化" }
-        val recordId = (gid2LastMsgId[privGid] ?: 0L) * 100 + 1
+        val baseMsgId = gid2LastMsgId[privGid] ?: 0L
+        val recordId = maxOf(peer2LocalMsgId[toUid] ?: 0L, baseMsgId * 100) + 1
+        peer2LocalMsgId[toUid] = recordId
         val body = connection.request(
             ImConstants.CMD_COMMIT_PERSONAL_MSG,
             ImApi.buildCommitPersonalMsg(toUid, content, recordId),
@@ -320,7 +396,9 @@ object ImManager {
             Log.w(TAG, "发送成功但未返回 msgId，跳过本地落库")
             return msgId
         }
-        gid2LastMsgId[privGid] = maxOf(gid2LastMsgId[privGid] ?: 0L, msgId)
+        val nextCursor = maxOf(gid2LastMsgId[privGid] ?: 0L, msgId)
+        gid2LastMsgId[privGid] = nextCursor
+        saveCursor(accountUid, privGid, nextCursor)
         // 本地落库（乐观）：响应成功即视为已发出
         DatabaseUtil.insertImMessages(
             listOf(

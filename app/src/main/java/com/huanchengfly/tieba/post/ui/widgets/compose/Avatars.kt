@@ -28,8 +28,10 @@ import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.github.panpf.sketch.compose.AsyncImage
+import com.github.panpf.sketch.compose.rememberAsyncImageState
 import com.github.panpf.sketch.fetch.newResourceUri
 import com.github.panpf.sketch.request.DisplayRequest
+import com.github.panpf.sketch.request.DisplayResult
 import com.google.accompanist.drawablepainter.rememberDrawablePainter
 
 object Sizes {
@@ -130,22 +132,30 @@ fun Avatar(
     modifier: Modifier = Modifier,
     shape: Shape = CircleShape,
 ) {
+    val imageState = rememberAsyncImageState()
+    val isLoaded = imageState.result is DisplayResult.Success
     Box(
         modifier = modifier
             .clip(shape)
-            .background(MaterialTheme.colors.onSurface.copy(alpha = 0.08f)),
+            .then(
+                if (!isLoaded) Modifier.background(MaterialTheme.colors.onSurface.copy(alpha = 0.08f))
+                else Modifier
+            ),
         contentAlignment = Alignment.Center
     ) {
-        Icon(
-            imageVector = Icons.Rounded.Person,
-            contentDescription = null,
-            tint = MaterialTheme.colors.onSurface.copy(alpha = 0.32f),
-            modifier = Modifier.fillMaxSize(0.55f)
-        )
+        if (!isLoaded) {
+            Icon(
+                imageVector = Icons.Rounded.Person,
+                contentDescription = null,
+                tint = MaterialTheme.colors.onSurface.copy(alpha = 0.32f),
+                modifier = Modifier.fillMaxSize(0.55f)
+            )
+        }
         AsyncImage(
             request = DisplayRequest(LocalContext.current, data) {
                 crossfade(durationMillis = 200)
             },
+            state = imageState,
             contentDescription = contentDescription,
             contentScale = ContentScale.Crop,
             modifier = Modifier.matchParentSize(),
@@ -160,23 +170,31 @@ fun Avatar(
     contentDescription: String?,
     modifier: Modifier = Modifier,
 ) {
+    val imageState = rememberAsyncImageState()
+    val isLoaded = imageState.result is DisplayResult.Success
     Box(
         modifier = modifier
             .size(size)
             .clip(CircleShape)
-            .background(MaterialTheme.colors.onSurface.copy(alpha = 0.08f)),
+            .then(
+                if (!isLoaded) Modifier.background(MaterialTheme.colors.onSurface.copy(alpha = 0.08f))
+                else Modifier
+            ),
         contentAlignment = Alignment.Center
     ) {
-        Icon(
-            imageVector = Icons.Rounded.Person,
-            contentDescription = null,
-            tint = MaterialTheme.colors.onSurface.copy(alpha = 0.32f),
-            modifier = Modifier.fillMaxSize(0.55f)
-        )
+        if (!isLoaded) {
+            Icon(
+                imageVector = Icons.Rounded.Person,
+                contentDescription = null,
+                tint = MaterialTheme.colors.onSurface.copy(alpha = 0.32f),
+                modifier = Modifier.fillMaxSize(0.55f)
+            )
+        }
         AsyncImage(
             request = DisplayRequest(LocalContext.current, newResourceUri(data)) {
                 crossfade(durationMillis = 200)
             },
+            state = imageState,
             contentDescription = contentDescription,
             contentScale = ContentScale.Crop,
             modifier = Modifier.matchParentSize(),

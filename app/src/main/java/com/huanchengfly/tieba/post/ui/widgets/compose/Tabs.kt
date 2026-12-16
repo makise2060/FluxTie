@@ -415,12 +415,13 @@ fun PagerTabIndicator(
         } else {
             currentTabLeft
         }
-        val animatedIndicatorOffset by animateDpAsState(targetValue = indicatorOffset)
+        // 直接紧跟 pagerState.currentPageOffsetFraction 与 tabPositions 计算结果，
+        // 避免再叠一层 spring 动画在 TabRow 宽度过渡（如动态页顶栏收起/展开）时发生错相甩出（issue #50）
         Box(
             Modifier
                 .fillMaxWidth()
                 .wrapContentSize(Alignment.BottomStart)
-                .offset(x = animatedIndicatorOffset, y = (-8).dp)
+                .offset(x = indicatorOffset, y = (-8).dp)
                 .width(16.dp)
                 .height(3.dp)
                 .clip(RoundedCornerShape(100))

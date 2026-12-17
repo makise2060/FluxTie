@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <!-- 1. 极光钴蓝到澄澈冰蓝对角渐变底 -->
+    <path android:pathData="M0,0 L108,0 L108,108 L0,108 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:startX="12"
+                android:startY="98"
+                android:endX="96"
+                android:endY="10"
+                android:type="linear">
+                <item android:color="#FF0A3080" android:offset="0.0" />
+                <item android:color="#FF1565C0" android:offset="0.52" />
+                <item android:color="#FF29B6F6" android:offset="1.0" />
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <!-- 2. 左上极光柔光光晕 -->
+    <path android:pathData="M0,0 L108,0 L108,108 L0,108 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:centerX="26"
+                android:centerY="22"
+                android:gradientRadius="52"
+                android:type="radial">
+                <item android:color="#664FC3F7" android:offset="0.0" />
+                <item android:color="#004FC3F7" android:offset="1.0" />
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <!-- 3. 灵动冰青流体光带 (Flux Wave) -->
+    <path
+        android:pathData="M -6,74 Q 28,54 54,58 T 114,34 L 114,56 Q 82,76 54,72 T -6,96 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:startX="8"
+                android:startY="76"
+                android:endX="100"
+                android:endY="42"
+                android:type="linear">
+                <item android:color="#0080D8FF" android:offset="0.0" />
+                <item android:color="#4080D8FF" android:offset="0.5" />
+                <item android:color="#0080D8FF" android:offset="1.0" />
+            </gradient>
+        </aapt:attr>
+    </path>
+</vector>

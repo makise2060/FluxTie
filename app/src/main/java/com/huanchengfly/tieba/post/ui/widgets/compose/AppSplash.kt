@@ -485,7 +485,7 @@ private fun DrawScope.drawSparkleStar(color: Color) {
 
 /**
  * 启动屏品牌图标：严格保持与系统 SplashScreen 规范（160dp 核心圆底）像素级一致。
- * 强制圆形裁剪（CircleShape）+ ic_launcher_new_background 品牌底色 + ic_launcher_new_foreground 矢量前景。
+ * 强制圆形裁剪（CircleShape）+ ic_launcher_new_background 极光蓝渐变背景 + ic_launcher_new_foreground 液态玻璃棱镜前景。
  * 彻底消除在 HyperOS / OneUI 等自适应桌面图标下，从系统启动屏圆形跳变为桌面圆角矩形（Squircle）的「圆角跳闪」。
  */
 @Composable
@@ -496,10 +496,14 @@ private fun SplashBrandIcon(
     Box(
         modifier = modifier
             .size(size)
-            .clip(CircleShape)
-            .background(colorResource(id = R.color.ic_launcher_new_background)),
+            .clip(CircleShape),
         contentAlignment = Alignment.Center
     ) {
+        Image(
+            painter = painterResource(id = R.drawable.ic_launcher_new_background),
+            contentDescription = null,
+            modifier = Modifier.fillMaxSize()
+        )
         Image(
             painter = painterResource(id = R.drawable.ic_launcher_new_foreground),
             contentDescription = null,

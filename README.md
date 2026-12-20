@@ -1,22 +1,23 @@
 <p align="center">
-  <img src="docs/images/logo.png?v=2.0.0" width="132" alt="FluxTie Logo" />
+  <img src="docs/images/logo.png?v=3.0.0" width="132" alt="FluxTie Logo" />
 </p>
 
 <h1 align="center">FluxTie</h1>
 
 <p align="center">
-  <strong>为兴趣而生</strong> —— 以液态玻璃与现代 Compose 重塑的第三方贴吧客户端
+  <strong>为兴趣而生</strong> —— 融合 Liquid Glass 与 Material 3 美学的现代第三方贴吧客户端
 </p>
 
 <p align="center">
-  <a href="https://github.com/makise2060/FluxTie/releases"><img src="https://img.shields.io/github/v/release/makise2060/FluxTie?color=1565c0&label=Release" alt="Release" /></a>
-  <a href="https://developer.android.com/studio/releases/platforms#6.0"><img src="https://img.shields.io/badge/Android-6.0%2B%20(API%2023%2B)-3ddc84?logo=android&logoColor=white" alt="Android" /></a>
-  <a href="https://kotlinlang.org"><img src="https://img.shields.io/badge/Kotlin-2.3-7f52ff?logo=kotlin&logoColor=white" alt="Kotlin" /></a>
-  <a href="https://developer.android.com/jetpack/compose"><img src="https://img.shields.io/badge/Jetpack%20Compose-MaterialKolor-29b6f6?logo=jetpackcompose&logoColor=white" alt="Jetpack Compose" /></a>
-  <a href="https://github.com/makise2060/FluxTie/blob/main/LICENSE"><img src="https://img.shields.io/badge/License-GPL--3.0-e53935?logo=gnu&logoColor=white" alt="License" /></a>
+  <a href="https://github.com/makise2060/FluxTie/releases"><img src="https://img.shields.io/github/v/release/makise2060/FluxTie?color=2563eb&label=Release" alt="Release" /></a>
+  <a href="https://developer.android.com/studio/releases/platforms#6.0"><img src="https://img.shields.io/badge/Android-6.0%2B%20(API%2023%2B)-14b8a6?logo=android&logoColor=white" alt="Android" /></a>
+  <a href="https://kotlinlang.org"><img src="https://img.shields.io/badge/Kotlin-2.3-8b5cf6?logo=kotlin&logoColor=white" alt="Kotlin" /></a>
+  <a href="https://developer.android.com/jetpack/compose"><img src="https://img.shields.io/badge/Jetpack%20Compose-MaterialKolor-0ea5e9?logo=jetpackcompose&logoColor=white" alt="Jetpack Compose" /></a>
+  <a href="https://github.com/makise2060/FluxTie/blob/main/LICENSE"><img src="https://img.shields.io/badge/License-GPL--3.0-f43f5e?logo=gnu&logoColor=white" alt="License" /></a>
 </p>
 
 <p align="center">
+  <a href="#图标体系与视觉语言">图标矩阵</a> •
   <a href="#核心特性">核心特性</a> •
   <a href="#界面预览">界面预览</a> •
   <a href="#相对原版的升级">升级对比</a> •
@@ -29,59 +30,76 @@
 > 本项目仅供学习交流，不用于商业用途；它不是百度或贴吧的官方客户端，相关商标与内容权利归其权利人所有。
 
 <p align="center">
-  <img src="docs/images/showcase_hero.png?v=2.0.0" alt="FluxTie 棱镜流光主视觉" />
+  <img src="docs/images/showcase_hero.png?v=3.0.0" alt="FluxTie Liquid Glass × Material 3 主视觉" />
 </p>
 
 ## 项目简介
 
-**FluxTie** fork 自 [HuanCheng65/TiebaLite](https://github.com/HuanCheng65/TiebaLite)，并以 [zzc10086/TiebaLite](https://github.com/zzc10086/TiebaLite) 的 `4.0-dev` 分支为基础持续深度重构。项目在保留贴吧客户端完整核心能力的同时，全面引入 **Jetpack Compose**、**MaterialKolor 动态色彩引擎**、**液态玻璃（Liquid Glass）交互语言**与现代 Android 工具链，带来更通透、轻盈、跟手的社区浏览体验。
+**FluxTie** fork 自 [HuanCheng65/TiebaLite](https://github.com/HuanCheng65/TiebaLite)，并以 [zzc10086/TiebaLite](https://github.com/zzc10086/TiebaLite) 的 `4.0-dev` 分支为基础持续深度重构。项目在完整保留贴吧客户端核心能力的基础上，以 **Jetpack Compose**、**MaterialKolor 动态色彩引擎**、**Liquid Glass 液态光学折射交互** 与现代 Android 工具链重新打磨视觉、动效与浏览体验。
 
-- **纯净直连**：无自建内容后端，帖子、图片与私信等业务数据直连官方接口。
+- **纯净直连**：无自建内容后端，帖子、图片与私信等业务数据由客户端直连官方接口。
 - **独立共存**：应用 ID 为 `com.makise.fluxtie`，可与官方贴吧客户端及原版 TiebaLite 和平共存（因包名独立，从原版迁移需重新登录并按需配置）。
-- **透明更新**：应用内更新基于 GitHub Releases，支持日志预览、进度条与忽略当前版本，绝不后台静默强装。
+- **透明更新**：应用内更新直连 GitHub Releases，支持更新日志预览、进度条与忽略当前版本，绝不后台静默强装。
+
+## 图标体系与视觉语言
+
+FluxTie 将 **Apple Liquid Glass 光学折射质感** 与 **Material 3 Expressive 多色阶美学** 深度融合，打造出 **双造型 × 三色阶 × 浅暗双态** 共 **12 款原生动态桌面图标**，并支持在「外观设置」中随时切换（同时兼容 Android 13+ 动态莫奈单色主题图标）：
+
+<p align="center">
+  <img src="docs/images/icon_matrix_showcase.png?v=3.0.0" alt="FluxTie 12 款双造型×三色阶×浅暗水晶图标矩阵" />
+</p>
+
+- **双造型自由切换**：
+  - **叠楼气泡帖（默认造型）**：三层微倾递进的液态玻璃叠卡 + 磨砂社区气泡主卡（内嵌圆润超椭圆头像与错落帖流胶囊），后层色彩透过厚玻璃泛出柔美光学折射。
+  - **棱镜折流（第二造型）**：由三色阶几何液态蓝晶模块构成的现代极简 `F` 棱镜，交叠处呈现清晰折光与底部双色焦散光晕。
+- **三套 M3 多色阶融合主题**：
+  - **极光星云（默认）**：钴蓝 × 冰青 × 鸢尾紫，先锋通透；
+  - **破晓流金**：贴吧经典海蓝 × 天青 × 加精琥珀金，冷暖碰撞、活力明快；
+  - **冰川极昼**：皇室深蓝 × 电光青 × 翡翠薄荷，清冽纯净。
+- **浅色跟随 / 熏黑水晶暗色模式**：默认跟随系统深浅色自动切换，也可一键锁定「常驻暗色水晶」——摒弃空心线框，采用曜石黑丝绒底 + 熏黑蓝宝石透光厚水晶，配 1000ms 叠卡流光 AVD 与 Compose 启动层像素级无缝衔接。
 
 ## 核心特性
 
 <p align="center">
-  <img src="docs/images/feature_showcase.png?v=2.0.0" alt="FluxTie 核心特性" />
+  <img src="docs/images/feature_showcase.png?v=3.0.0" alt="FluxTie 核心特性" />
 </p>
 
-- **棱镜流光新标与双阶段启动**：全新「棱镜流光」液态玻璃图标体系（含自适应前景、单色主题与反色图标），搭配 1000ms 系统级 AVD 流体绽放动画与 Compose 启动层像素级无缝衔接，零跳闪呈现「为兴趣而生」。
-- **真悬浮液态玻璃底栏**：毛玻璃 Dock 悬浮于内容之上，支持按住拖拽、跟手缩放预览、就近切换与精细触感反馈；低版本 Android 自动优雅降级。
-- **MaterialKolor 种子配色引擎**：内置 14 套预置种子色、自由取色器、9 种配色风格、浅色 / 深色 / 深邃灰 / AMOLED 纯黑，并支持 Android 12+ 系统动态取色。
-- **热榜体系与吧内热门**：话题榜单列卡片与统一名次徽章（No.1 强调色、2/3 容器色对、4+ 中性），话题详情大图 Hero 头卡随滚动收成粘性条；服务端下发热门分区的吧自动呈现「热门」栏，吧规与置顶可折叠成一行把首屏留给帖子。
-- **个人表情包云端同步**：收藏与 DIY 表情支持云端同步，在编辑器、帖子和评论区原生流畅渲染，支持长按高清预览。
-- **应用内更新与设置搜索**：检查更新、更新日志、下载进度、取消、系统安装与「忽略当前版本」一站式完成，支持检查频率与已下载安装包复用；设置项支持中文 / 拼音 / 首字母极速检索并直达目标分组。
-- **现代图片与消息直达**：全面采用 Sketch 图片加载与 ZoomImage 大图预览，保留缩略图占位与流畅过渡；点击消息通知直达「消息」页，冷启动亦不回跳起始页。
+- **双阶段叠卡流光启动**：1000ms 系统级 AVD（三层玻璃错落扇形展开 → 头像弹出 → 帖流胶囊延展）与 Compose 启动覆盖层 1:1 同位交接，零跳闪呈现「为兴趣而生」极光流光徽章。
+- **真悬浮液态玻璃底栏**：基于 `LayerBackdrop` 与胶囊 SDF 法线位移折射、边缘微色散及重力双峰高光打造的毛玻璃 Dock，支持按住跨槽橡皮筋拖拽与触感反馈；低版本 Android 自动优雅降级。
+- **MaterialKolor 种子配色引擎**：14 套预置种子色、HCT 自由取色器、9 种配色变体风格，完整支持浅色、深色、深邃灰、AMOLED 纯黑与 Android 12+ 系统壁纸动态取色。
+- **热榜体系与吧内热门**：话题榜单列卡片与分级名次徽章（No.1 强调色、2/3 容器色对、4+ 中性），话题详情大图 Hero 头卡随滚动收成粘性顶栏；服务端下发热门分区的吧自动多一栏「热门」，吧规与置顶可折叠成一行把首屏让给帖子。
+- **个人表情包云端同步**：收藏与 DIY 表情支持云端漫游同步，可在编辑器、帖子和楼中楼评论区原生渲染，支持长按放大预览。
+- **应用内更新与设置搜索**：GitHub Releases 检查、日志预览、下载进度、取消、系统安装、检查频率与已下载安装包复用直装一站式完成；设置项支持中文 / 全拼 / 首字母极速检索并直达分组。
+- **现代图片链路与消息直达**：全站以 Sketch 加载图片、ZoomImage 承载大图手势预览，保留缩略图占位与流畅过渡；点消息通知直接进入「消息」页，冷启动亦不回跳起始页。
 
 ## 界面预览
 
 <div align="center">
 
-| 棱镜流光启动屏 | 动态信息流 | 沉浸式帖子页 |
+| 极光星云启动屏 | 动态信息流 | 沉浸式帖子页 |
 | :---: | :---: | :---: |
-| <img src="docs/images/preview_splash.png?v=2.0.0" width="240" alt="棱镜流光启动屏" /> | <img src="docs/images/preview_explore.png?v=2.0.0" width="240" alt="动态信息流" /> | <img src="docs/images/preview_thread.png?v=2.0.0" width="240" alt="沉浸式帖子页" /> |
-| **吧页信息流** | **外观与主题引擎** | **现代化设置主页** |
-| <img src="docs/images/preview_forum.png?v=2.0.0" width="240" alt="吧页信息流" /> | <img src="docs/images/preview_appearance.png?v=2.0.0" width="240" alt="外观与主题引擎" /> | <img src="docs/images/preview_settings.png?v=2.0.0" width="240" alt="现代化设置主页" /> |
+| <img src="docs/images/preview_splash.png?v=3.0.0" width="240" alt="极光星云启动屏" /> | <img src="docs/images/preview_explore.png?v=3.0.0" width="240" alt="动态信息流" /> | <img src="docs/images/preview_thread.png?v=3.0.0" width="240" alt="沉浸式帖子页" /> |
+| **吧页信息流** | **图标矩阵与外观设置** | **现代化设置主页** |
+| <img src="docs/images/preview_forum.png?v=3.0.0" width="240" alt="吧页信息流" /> | <img src="docs/images/preview_appearance.png?v=3.0.0" width="240" alt="图标矩阵与外观设置" /> | <img src="docs/images/preview_settings.png?v=3.0.0" width="240" alt="现代化设置主页" /> |
 
 </div>
 
 <p align="center">
-  <img src="docs/images/bento_grid_showcase.png?v=2.0.0" alt="FluxTie 设计与架构看板" />
+  <img src="docs/images/bento_grid_showcase.png?v=3.0.0" alt="FluxTie 设计美学与现代工程架构看板" />
 </p>
 
 ## 相对原版的升级
 
 | 维度 | 原版 TiebaLite | FluxTie |
 | --- | --- | --- |
-| 视觉与图标 | 既有 View/XML 风格与传统图标 | 全新「棱镜流光」液态玻璃图标体系与现代 Compose 页面 |
+| 图标与视觉 | 既有 View/XML 风格与传统图标 | Liquid Glass × M3 12 款双造型多色阶图标矩阵（含熏黑水晶暗色版） |
 | 主题系统 | 固定主题列表，部分调整不够即时 | MaterialKolor 种子色引擎，14 个预置色、9 种风格与实时预览 |
-| 深色体验 | 深色模式能力较基础 | 浅色、深色、深邃灰、AMOLED 纯黑及 Android 12+ 系统取色 |
-| 底部导航 | 传统贴底导航栏 | 可开关的悬浮液态玻璃 Dock，支持拖拽切换与触感反馈 |
-| 启动体验 | 静态图标与传统淡入 | 1000ms 系统级 AVD 流体动画 + Compose 启动层无缝衔接 |
+| 深色体验 | 深色模式能力较基础 | 浅色、深色、深邃灰、AMOLED 纯黑及 Android 12+ 系统动态取色 |
+| 底部导航 | 传统贴底导航栏 | 可开关的 SDF 透镜悬浮液态玻璃 Dock，支持拖拽切换与触感反馈 |
+| 启动体验 | 静态图标与传统淡入 | 1000ms 叠卡流光 AVD + Compose 启动层 1:1 零跳闪衔接 |
 | 图片体验 | 传统图片加载与查看 | Sketch 加载、缩略图占位、crossfade 与 ZoomImage 大图预览 |
 | 表情能力 | 基础表情与收藏 | 收藏 / DIY 云端同步、编辑器渲染、长按预览与帖子评论展示 |
-| 应用更新 | 以手动下载安装为主 | GitHub Releases 检查、下载、安装与版本忽略一站式体验 |
+| 应用更新 | 以手动下载安装为主 | GitHub Releases 检查、下载、安装、定时检查与版本忽略 |
 | 工具链 | AGP 8.13、Gradle 8.14、compileSdk 36 | AGP 9.4、Gradle 9.7、Kotlin 2.3、compileSdk / targetSdk 37 |
 | 应用共存 | `com.huanchengfly.tieba.post` | `com.makise.fluxtie`，可与原版和官方客户端共存 |
 
@@ -118,9 +136,9 @@ app/build/outputs/apk/debug/FluxTie-v{version}.apk
 
 - **语言与工具链**：Kotlin 2.3、AGP 9.4、Gradle 9.7、compileSdk / targetSdk 37
 - **UI 与主题**：Jetpack Compose（Material 2 组件基座 + MaterialKolor 动态配色）
-- **架构与依赖注入**：手写 MVI、Hilt、KSP
+- **架构与依赖注入**：手写 MVI、Hilt、KSP、统一 `MotionTokens` 动效体系
 - **网络与协议**：Retrofit、OkHttp、Wire（Protobuf）
-- **持久化与序列化**：Room、DataStore、kotlinx.serialization
+- **持久化与序列化**：Room（v42）、DataStore、kotlinx.serialization
 - **图片链路**：Sketch、ZoomImage
 
 ## 开源边界与安全说明
@@ -133,7 +151,7 @@ app/build/outputs/apk/debug/FluxTie-v{version}.apk
 ## Linux.do 致谢
 
 <p align="center">
-  <img src="docs/images/linuxdo_thanks.png?v=2.0.0" alt="感谢 Linux.do 社区" />
+  <img src="docs/images/linuxdo_thanks.png?v=3.0.0" alt="感谢 Linux.do 社区" />
 </p>
 
 FluxTie 的开发与迭代离不开 [Linux.do](https://linux.do/) 社区。感谢分享搞机经验、讨论设计方向、试用开发版并反馈问题的每一位朋友；你们的真诚、友善、团结与专业，让这个项目得以持续完善。

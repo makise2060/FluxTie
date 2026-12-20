@@ -69,6 +69,7 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import android.app.Activity
 import android.content.ComponentName
 import android.content.pm.PackageManager
+import android.content.res.Configuration
 import android.graphics.Bitmap
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.border
@@ -411,74 +412,187 @@ fun CustomSettingsPage(
                 }
             }
 
-            // ── 应用图标（issue #12：新版/主题化/反色/旧版）
+            // ── 应用图标（双造型 × 三套 M3 液态玻璃色阶 × 浅暗双态 / 动态莫奈）
             item(key = "app_icon_label") {
                 SectionLabel(text = stringResource(id = R.string.settings_app_icon))
             }
             item(key = "app_icon") {
                 AppearanceCard {
+                    val haptic = LocalHapticFeedback.current
                     var selectedIcon by remember {
-                        mutableStateOf(context.appPreferences.appIcon)
+                        mutableStateOf(LauncherIcons.normalizeIcon(context.appPreferences.appIcon))
                     }
                     var useThemed by remember { mutableStateOf(context.appPreferences.useThemedIcon) }
-                    Row(
+                    val isDarkPinned = !useThemed && LauncherIcons.isDarkPinned(selectedIcon)
+                    val baseLightIcon = remember(selectedIcon) { LauncherIcons.toLightBase(selectedIcon) }
+
+                    Column(
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(16.dp),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                        IconOptionCard(
-                            label = stringResource(id = R.string.title_app_icon_new),
-                            componentClass = LauncherIcons.NEW_ICON,
-                            selected = selectedIcon == LauncherIcons.NEW_ICON && !useThemed,
-                            modifier = Modifier.weight(1f),
-                            onClick = {
-                                selectedIcon = LauncherIcons.NEW_ICON
-                                useThemed = false
-                                context.appPreferences.appIcon = LauncherIcons.NEW_ICON
-                                context.appPreferences.useThemedIcon = false
-                                AppIconUtil.setIcon(LauncherIcons.NEW_ICON, isThemed = false)
+                        // 顶部质感模式分段切换：浅色/跟随系统 | 常驻暗色水晶 | 动态莫奈
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(ExtendedTheme.colors.divider.copy(alpha = 0.25f))
+                                .padding(4.dp),
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            val modes = listOf(
+                                Triple(stringResource(id = R.string.icon_mode_auto), !useThemed && !isDarkPinned) {
+                                    val target = LauncherIcons.toLightBase(selectedIcon)
+                                    selectedIcon = target
+                                    useThemed = false
+                                    context.appPreferences.appIcon = target
+                                    context.appPreferences.useThemedIcon = false
+                                    AppIconUtil.setIcon(target, isThemed = false)
+                                },
+                                Triple(stringResource(id = R.string.icon_mode_dark), isDarkPinned) {
+                                    val target = LauncherIcons.toDarkPinned(selectedIcon)
+                                    selectedIcon = target
+                                    useThemed = false
+                                    context.appPreferences.appIcon = target
+                                    context.appPreferences.useThemedIcon = false
+                                    AppIconUtil.setIcon(target, isThemed = false)
+                                },
+                                Triple(stringResource(id = R.string.icon_mode_themed), useThemed) {
+                                    val target = LauncherIcons.toLightBase(selectedIcon)
+                                    selectedIcon = target
+                                    useThemed = true
+                                    context.appPreferences.appIcon = target
+                                    context.appPreferences.useThemedIcon = true
+                                    AppIconUtil.setIcon(target, isThemed = true)
+                                }
+                            )
+                            modes.forEach { (title, active, action) ->
+                                Box(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .clip(RoundedCornerShape(9.dp))
+                                        .background(
+                                            if (active) ExtendedTheme.colors.primary
+                                            else Color.Transparent
+                                        )
+                                        .clickable(
+                                            interactionSource = remember { MutableInteractionSource() },
+                                            indication = null,
+                                            onClick = {
+                                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                                action()
+                                            }
+                                        )
+                                        .padding(vertical = 8.dp, horizontal = 6.dp),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text(
+                                        text = title,
+                                        fontSize = 12.sp,
+                                        fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
+                                        color = if (active) ExtendedTheme.colors.onAccent else ExtendedTheme.colors.textSecondary,
+                                        maxLines = 1
+                                    )
+                                }
                             }
+                        }
+
+                        // 造型一：叠楼气泡帖（默认系列）
+                        Text(
+                            text = stringResource(id = R.string.icon_series_deck),
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = ExtendedTheme.colors.textSecondary
                         )
-                        IconOptionCard(
-                            label = stringResource(id = R.string.title_app_icon_themed),
-                            componentClass = LauncherIcons.NEW_ICON_THEMED,
-                            selected = selectedIcon == LauncherIcons.NEW_ICON && useThemed,
-                            modifier = Modifier.weight(1f),
-                            onClick = {
-                                selectedIcon = LauncherIcons.NEW_ICON
-                                useThemed = true
-                                context.appPreferences.appIcon = LauncherIcons.NEW_ICON
-                                context.appPreferences.useThemedIcon = true
-                                AppIconUtil.setIcon(LauncherIcons.NEW_ICON, isThemed = true)
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            val deckItems = listOf(
+                                R.string.icon_palette_aurora to LauncherIcons.NEW_ICON,
+                                R.string.icon_palette_horizon to LauncherIcons.DECK_HORIZON,
+                                R.string.icon_palette_glacier to LauncherIcons.DECK_GLACIER,
+                            )
+                            deckItems.forEach { (labelRes, lightComp) ->
+                                val shownComp = when {
+                                    useThemed -> LauncherIcons.NEW_ICON_THEMED
+                                    isDarkPinned -> LauncherIcons.toDarkPinned(lightComp)
+                                    else -> lightComp
+                                }
+                                val isSel = if (useThemed) {
+                                    baseLightIcon == lightComp
+                                } else {
+                                    selectedIcon == shownComp
+                                }
+                                IconOptionCard(
+                                    label = stringResource(id = labelRes),
+                                    componentClass = shownComp,
+                                    selected = isSel,
+                                    forceDayPreview = !isDarkPinned && !useThemed,
+                                    modifier = Modifier.weight(1f),
+                                    onClick = {
+                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                        val target = if (isDarkPinned) LauncherIcons.toDarkPinned(lightComp) else lightComp
+                                        selectedIcon = target
+                                        if (useThemed) {
+                                            useThemed = false
+                                            context.appPreferences.useThemedIcon = false
+                                        }
+                                        context.appPreferences.appIcon = target
+                                        AppIconUtil.setIcon(target, isThemed = false)
+                                    }
+                                )
                             }
+                        }
+
+                        // 造型二：棱镜折流（F 棱镜系列）
+                        Text(
+                            text = stringResource(id = R.string.icon_series_prism),
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = ExtendedTheme.colors.textSecondary
                         )
-                        IconOptionCard(
-                            label = stringResource(id = R.string.title_app_icon_invert),
-                            componentClass = LauncherIcons.NEW_ICON_INVERT,
-                            selected = selectedIcon == LauncherIcons.NEW_ICON_INVERT,
-                            modifier = Modifier.weight(1f),
-                            onClick = {
-                                selectedIcon = LauncherIcons.NEW_ICON_INVERT
-                                useThemed = false
-                                context.appPreferences.appIcon = LauncherIcons.NEW_ICON_INVERT
-                                context.appPreferences.useThemedIcon = false
-                                AppIconUtil.setIcon(LauncherIcons.NEW_ICON_INVERT, isThemed = false)
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            val prismItems = listOf(
+                                R.string.icon_palette_aurora to LauncherIcons.PRISM_AURORA,
+                                R.string.icon_palette_horizon to LauncherIcons.PRISM_HORIZON,
+                                R.string.icon_palette_glacier to LauncherIcons.PRISM_GLACIER,
+                            )
+                            prismItems.forEach { (labelRes, lightComp) ->
+                                val shownComp = when {
+                                    useThemed -> LauncherIcons.NEW_ICON_THEMED
+                                    isDarkPinned -> LauncherIcons.toDarkPinned(lightComp)
+                                    else -> lightComp
+                                }
+                                val isSel = if (useThemed) {
+                                    baseLightIcon == lightComp
+                                } else {
+                                    selectedIcon == shownComp
+                                }
+                                IconOptionCard(
+                                    label = stringResource(id = labelRes),
+                                    componentClass = shownComp,
+                                    selected = isSel,
+                                    forceDayPreview = !isDarkPinned && !useThemed,
+                                    modifier = Modifier.weight(1f),
+                                    onClick = {
+                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                        val target = if (isDarkPinned) LauncherIcons.toDarkPinned(lightComp) else lightComp
+                                        selectedIcon = target
+                                        if (useThemed) {
+                                            useThemed = false
+                                            context.appPreferences.useThemedIcon = false
+                                        }
+                                        context.appPreferences.appIcon = target
+                                        AppIconUtil.setIcon(target, isThemed = false)
+                                    }
+                                )
                             }
-                        )
-                        IconOptionCard(
-                            label = stringResource(id = R.string.title_app_icon_classic),
-                            componentClass = LauncherIcons.OLD_ICON,
-                            selected = selectedIcon == LauncherIcons.OLD_ICON,
-                            modifier = Modifier.weight(1f),
-                            onClick = {
-                                selectedIcon = LauncherIcons.OLD_ICON
-                                useThemed = false
-                                context.appPreferences.appIcon = LauncherIcons.OLD_ICON
-                                context.appPreferences.useThemedIcon = false
-                                AppIconUtil.setIcon(LauncherIcons.OLD_ICON, isThemed = false)
-                            }
-                        )
+                        }
                     }
                     Text(
                         text = stringResource(id = R.string.tip_app_icon_summary),
@@ -888,13 +1002,12 @@ private fun IconOptionCard(
     selected: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    forceDayPreview: Boolean = false,
 ) {
     val context = LocalContext.current
     val density = LocalDensity.current
-    // 图标预览不依赖 alias 的启用状态：被 setComponentEnabledSetting 禁用的组件
-    // 无法经 getActivityIcon 解析，需带 MATCH_DISABLED_COMPONENTS 取 ActivityInfo 后从资源加载。
-    val iconSizePx = remember(density) { with(density) { 56.dp.roundToPx() } }
-    val iconBitmap = remember(componentClass, iconSizePx) {
+    val iconSizePx = remember(density) { with(density) { 58.dp.roundToPx() } }
+    val iconBitmap = remember(componentClass, iconSizePx, forceDayPreview) {
         runCatching {
             val pm = context.packageManager
             val info = pm.getActivityInfo(
@@ -904,8 +1017,15 @@ private fun IconOptionCard(
             val drawableId = info.icon.takeIf { it != 0 }
                 ?: info.applicationInfo.icon.takeIf { it != 0 }
                 ?: return@runCatching null
-            val res = pm.getResourcesForApplication(info.applicationInfo)
-            ResourcesCompat.getDrawable(res, drawableId, context.theme)
+            val resContext = if (forceDayPreview) {
+                val dayCfg = Configuration(context.resources.configuration).apply {
+                    uiMode = (uiMode and Configuration.UI_MODE_NIGHT_MASK.inv()) or Configuration.UI_MODE_NIGHT_NO
+                }
+                context.createConfigurationContext(dayCfg)
+            } else {
+                context
+            }
+            ResourcesCompat.getDrawable(resContext.resources, drawableId, resContext.theme)
         }.getOrNull()?.toBitmap(iconSizePx, iconSizePx)
     }
     Column(

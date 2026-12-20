@@ -81,6 +81,7 @@ import com.huanchengfly.tieba.post.ui.widgets.compose.BackNavigationIcon
 import com.huanchengfly.tieba.post.ui.widgets.compose.ConfettiBurst
 import com.huanchengfly.tieba.post.ui.widgets.compose.MyScaffold
 import com.huanchengfly.tieba.post.ui.widgets.compose.TitleCentredToolbar
+import com.huanchengfly.tieba.post.utils.LauncherIcons
 import com.huanchengfly.tieba.post.utils.appPreferences
 import com.huanchengfly.tieba.post.utils.launchUrl
 import com.ramcosta.composedestinations.annotation.Destination
@@ -204,9 +205,15 @@ fun AboutPage(
                             )
                             .padding(vertical = 32.dp)
                     ) {
+                        val activeIconRes = remember {
+                            LauncherIcons.getRoundMipmapRes(
+                                context.appPreferences.appIcon,
+                                context.appPreferences.useThemedIcon
+                            )
+                        }
                         Image(
                             painter = rememberDrawablePainter(
-                                drawable = context.getDrawable(R.mipmap.ic_launcher_new_round)
+                                drawable = context.getDrawable(activeIconRes)
                             ),
                             contentDescription = null,
                             modifier = Modifier

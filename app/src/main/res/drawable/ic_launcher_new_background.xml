@@ -6,49 +6,45 @@
     android:viewportWidth="108"
     android:viewportHeight="108">
 
-    <!-- 1. 极光钴蓝到澄澈冰蓝对角渐变底 -->
-    <path android:pathData="M0,0 L108,0 L108,108 L0,108 Z">
+    <path android:pathData="M 0,0 L 108,0 L 108,108 L 0,108 Z">
         <aapt:attr name="android:fillColor">
             <gradient
                 android:startX="12"
-                android:startY="98"
+                android:startY="4"
                 android:endX="96"
-                android:endY="10"
+                android:endY="104"
                 android:type="linear">
-                <item android:color="#FF0A3080" android:offset="0.0" />
-                <item android:color="#FF1565C0" android:offset="0.52" />
-                <item android:color="#FF29B6F6" android:offset="1.0" />
+                <item android:color="#FF1D4ED8" android:offset="0.0" />
+                <item android:color="#FF2563EB" android:offset="0.52" />
+                <item android:color="#FF312E81" android:offset="1.0" />
             </gradient>
         </aapt:attr>
     </path>
-
-    <!-- 2. 左上极光柔光光晕 -->
-    <path android:pathData="M0,0 L108,0 L108,108 L0,108 Z">
+    <path android:pathData="M 0,0 L 108,0 L 108,108 L 0,108 Z">
         <aapt:attr name="android:fillColor">
             <gradient
-                android:centerX="26"
-                android:centerY="22"
-                android:gradientRadius="52"
+                android:centerX="32.09"
+                android:centerY="30.52"
+                android:gradientRadius="41.24"
                 android:type="radial">
-                <item android:color="#664FC3F7" android:offset="0.0" />
-                <item android:color="#004FC3F7" android:offset="1.0" />
+                <item android:color="#8E22D3EE" android:offset="0.0" />
+                <item android:color="#5722D3EE" android:offset="0.38" />
+                <item android:color="#1C22D3EE" android:offset="0.72" />
+                <item android:color="#0022D3EE" android:offset="1.0" />
             </gradient>
         </aapt:attr>
     </path>
-
-    <!-- 3. 灵动冰青流体光带 (Flux Wave) -->
-    <path
-        android:pathData="M -6,74 Q 28,54 54,58 T 114,34 L 114,56 Q 82,76 54,72 T -6,96 Z">
+    <path android:pathData="M 0,0 L 108,0 L 108,108 L 0,108 Z">
         <aapt:attr name="android:fillColor">
             <gradient
-                android:startX="8"
-                android:startY="76"
-                android:endX="100"
-                android:endY="42"
-                android:type="linear">
-                <item android:color="#0080D8FF" android:offset="0.0" />
-                <item android:color="#4080D8FF" android:offset="0.5" />
-                <item android:color="#0080D8FF" android:offset="1.0" />
+                android:centerX="75.91"
+                android:centerY="75.91"
+                android:gradientRadius="43.67"
+                android:type="radial">
+                <item android:color="#81A855F7" android:offset="0.0" />
+                <item android:color="#4FA855F7" android:offset="0.38" />
+                <item android:color="#1AA855F7" android:offset="0.72" />
+                <item android:color="#00A855F7" android:offset="1.0" />
             </gradient>
         </aapt:attr>
     </path>

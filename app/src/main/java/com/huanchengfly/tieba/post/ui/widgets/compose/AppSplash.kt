@@ -64,6 +64,7 @@ import androidx.compose.ui.unit.sp
 import com.huanchengfly.tieba.post.BuildConfig
 import com.huanchengfly.tieba.post.R
 import com.huanchengfly.tieba.post.ui.common.anim.MotionTokens
+import com.huanchengfly.tieba.post.utils.LauncherIcons
 import com.huanchengfly.tieba.post.utils.StartupMetrics
 import com.huanchengfly.tieba.post.utils.appPreferences
 import androidx.core.graphics.drawable.toBitmap
@@ -366,31 +367,31 @@ private fun LiquidSloganBadge(
         label = "pulseScale"
     )
 
-    // 方案 C 核心流体色系
-    val skyBlue = Color(0xFF42A5F5)    // 冰川天蓝
-    val deepBlue = Color(0xFF1565C0)   // 贴吧经典深蓝
-    val amberGold = Color(0xFFFFB300)  // 加精琥珀星石
+    // 极光星云（Aurora Nebula）M3 × 液态玻璃三色阶（适配深浅色模式）
+    val isNight = ExtendedTheme.colors.isNightMode
+    val cobaltBlue = if (isNight) Color(0xFF60A5FA) else Color(0xFF2563EB)
+    val skyBlue = if (isNight) Color(0xFF38BDF8) else Color(0xFF06B6D4)
+    val irisViolet = if (isNight) Color(0xFFC084FC) else Color(0xFF8B5CF6)
 
     val animatedTextColor = run {
         val palette = listOf(
-            deepBlue,
-            Color(0xFF1E88E5),
+            cobaltBlue,
             skyBlue,
-            Color(0xFF1E88E5),
-            deepBlue
+            irisViolet,
+            skyBlue,
+            cobaltBlue
         )
         val t = colorPhase * (palette.size - 1)
         val index = t.toInt().coerceIn(0, palette.size - 2)
         lerpColor(palette[index], palette[index + 1], t - index)
     }
 
-    // 流光 Brush：随 shimmerOffset 动态滑动的水波折射光泽
-    // 胶囊外壳流光边框
+    // 胶囊外壳极光流光边框
     val borderBrush = Brush.horizontalGradient(
         colors = listOf(
-            skyBlue.copy(alpha = 0.40f),
-            amberGold.copy(alpha = 0.55f),
-            deepBlue.copy(alpha = 0.35f)
+            skyBlue.copy(alpha = 0.48f),
+            irisViolet.copy(alpha = 0.56f),
+            cobaltBlue.copy(alpha = 0.42f)
         ),
         startX = shimmerOffset * 180f,
         endX = (shimmerOffset + 1.2f) * 180f
@@ -409,14 +410,14 @@ private fun LiquidSloganBadge(
                 alpha = currentAlpha
             }
             .clip(RoundedCornerShape(18.dp))
-            .background(skyBlue.copy(alpha = 0.08f * expansionProgress))
+            .background(cobaltBlue.copy(alpha = (if (isNight) 0.14f else 0.08f) * expansionProgress))
             .border(
                 border = BorderStroke(1.dp, borderBrush),
                 shape = RoundedCornerShape(18.dp)
             )
             .padding(horizontal = 14.dp, vertical = 6.dp)
     ) {
-        // 左侧加精琥珀微星
+        // 左侧鸢尾紫微星
         Canvas(
             modifier = Modifier
                 .size(11.dp)
@@ -425,7 +426,7 @@ private fun LiquidSloganBadge(
                     scaleY = pulseScale * expansionProgress
                 }
         ) {
-            drawSparkleStar(color = amberGold)
+            drawSparkleStar(color = irisViolet)
         }
 
         Spacer(modifier = Modifier.width(8.dp))
@@ -484,15 +485,18 @@ private fun DrawScope.drawSparkleStar(color: Color) {
 }
 
 /**
- * 启动屏品牌图标：严格保持与系统 SplashScreen 规范（160dp 核心圆底）像素级一致。
- * 强制圆形裁剪（CircleShape）+ ic_launcher_new_background 极光蓝渐变背景 + ic_launcher_new_foreground 液态玻璃棱镜前景。
- * 彻底消除在 HyperOS / OneUI 等自适应桌面图标下，从系统启动屏圆形跳变为桌面圆角矩形（Squircle）的「圆角跳闪」。
+ * 启动屏品牌图标：严格保持与 Android 12+ 系统 SplashScreen（240dp 容器中心 72/108 = 160dp 可视圆）1:1 亚像素级同位。
+ * 在 160dp CircleShape 内将 108dp 自适应矢量放大 1.5x（108 / 72），并跟随用户当前选定的图标风格与深浅色模式无缝交接。
  */
 @Composable
 private fun SplashBrandIcon(
     modifier: Modifier = Modifier,
     size: Dp = 160.dp
 ) {
+    val context = LocalContext.current
+    val (bgRes, fgRes) = remember {
+        LauncherIcons.getSplashVectorPair(context.appPreferences.appIcon)
+    }
     Box(
         modifier = modifier
             .size(size)
@@ -500,14 +504,24 @@ private fun SplashBrandIcon(
         contentAlignment = Alignment.Center
     ) {
         Image(
-            painter = painterResource(id = R.drawable.ic_launcher_new_background),
+            painter = painterResource(id = bgRes),
             contentDescription = null,
-            modifier = Modifier.fillMaxSize()
+            modifier = Modifier
+                .fillMaxSize()
+                .graphicsLayer {
+                    scaleX = 1.5f
+                    scaleY = 1.5f
+                }
         )
         Image(
-            painter = painterResource(id = R.drawable.ic_launcher_new_foreground),
+            painter = painterResource(id = fgRes),
             contentDescription = null,
-            modifier = Modifier.fillMaxSize()
+            modifier = Modifier
+                .fillMaxSize()
+                .graphicsLayer {
+                    scaleX = 1.5f
+                    scaleY = 1.5f
+                }
         )
     }
 }

@@ -1,0 +1,184 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <!-- 1. Back Card 1: M3 Tertiary Expressive Glass (+5 deg) -->
+    <group
+        android:pivotX="56.35"
+        android:pivotY="38.35"
+        android:rotation="5">
+        <path
+            android:pathData="M 46.57,27.78 L 64.56,27.78 A 8.22,8.22 0 0,1 72.78,36.0 L 72.78,41.48 A 8.22,8.22 0 0,1 64.56,49.7 L 46.57,49.7 A 8.22,8.22 0 0,1 38.35,41.48 L 38.35,36.0 A 8.22,8.22 0 0,1 46.57,27.78 Z"
+            android:strokeWidth="0.85"
+            android:strokeColor="#ADFFFFFF">
+            <aapt:attr name="android:fillColor">
+                <gradient
+                    android:startX="38.35"
+                    android:startY="27.78"
+                    android:endX="72.78"
+                    android:endY="49.7"
+                    android:type="linear">
+                    <item android:color="#EB2DD4BF" android:offset="0.0" />
+                    <item android:color="#EB0D9488" android:offset="1.0" />
+                </gradient>
+            </aapt:attr>
+        </path>
+    </group>
+
+    <!-- 2. Mid Card 2: M3 Secondary Cyan-Azure Glass (-3.5 deg) -->
+    <group
+        android:pivotX="52.43"
+        android:pivotY="46.17"
+        android:rotation="-3.5">
+        <path
+            android:pathData="M 42.65,34.83 L 64.57,34.83 A 9.78,9.78 0 0,1 74.35,44.61 L 74.35,50.87 A 9.78,9.78 0 0,1 64.57,60.65 L 42.65,60.65 A 9.78,9.78 0 0,1 32.87,50.87 L 32.87,44.61 A 9.78,9.78 0 0,1 42.65,34.83 Z"
+            android:strokeWidth="0.9"
+            android:strokeColor="#C7FFFFFF">
+            <aapt:attr name="android:fillColor">
+                <gradient
+                    android:startX="32.87"
+                    android:startY="34.83"
+                    android:endX="74.35"
+                    android:endY="60.65"
+                    android:type="linear">
+                    <item android:color="#E638BDF8" android:offset="0.0" />
+                    <item android:color="#E62563EB" android:offset="1.0" />
+                </gradient>
+            </aapt:attr>
+        </path>
+    </group>
+
+    <!-- 3. Soft Layered Ambient Elevation Shadow under Hero Bubble -->
+    <path android:fillColor="#2E020817" android:pathData="M 41.09,46.96 L 66.91,46.96 A 12.13,12.13 0 0,1 79.04,59.09 L 79.04,76.69 A 3.29,3.29 0 0,1 75.75,79.98 L 41.09,79.98 A 12.13,12.13 0 0,1 28.96,67.85 L 28.96,59.09 A 12.13,12.13 0 0,1 41.09,46.96 Z" />
+    <path android:fillColor="#52020817" android:pathData="M 41.09,45.55 L 66.91,45.55 A 12.13,12.13 0 0,1 79.04,57.68 L 79.04,75.28 A 3.29,3.29 0 0,1 75.75,78.57 L 41.09,78.57 A 12.13,12.13 0 0,1 28.96,66.44 L 28.96,57.68 A 12.13,12.13 0 0,1 41.09,45.55 Z" />
+
+    <!-- 4. Front Hero Liquid Glass Speech-Bubble Card -->
+    <path android:pathData="M 41.09,43.83 L 66.91,43.83 A 12.13,12.13 0 0,1 79.04,55.96 L 79.04,73.56 A 3.29,3.29 0 0,1 75.75,76.85 L 41.09,76.85 A 12.13,12.13 0 0,1 28.96,64.72 L 28.96,55.96 A 12.13,12.13 0 0,1 41.09,43.83 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:startX="33.65"
+                android:startY="43.83"
+                android:endX="75.91"
+                android:endY="76.7"
+                android:type="linear">
+                <item android:color="#9938BDF8" android:offset="0.0" />
+                <item android:color="#D61E3A8A" android:offset="0.46" />
+                <item android:color="#ED0C1426" android:offset="1.0" />
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <!-- 5. Clipped Optical Color Refraction & Top Cushion Lip inside Hero Bubble -->
+    <group>
+        <clip-path android:pathData="M 41.09,43.83 L 66.91,43.83 A 12.13,12.13 0 0,1 79.04,55.96 L 79.04,73.56 A 3.29,3.29 0 0,1 75.75,76.85 L 41.09,76.85 A 12.13,12.13 0 0,1 28.96,64.72 L 28.96,55.96 A 12.13,12.13 0 0,1 41.09,43.83 Z" />
+    <path android:pathData="M 0,0 L 108,0 L 108,108 L 0,108 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:centerX="63.39"
+                android:centerY="43.04"
+                android:gradientRadius="20.62"
+                android:type="radial">
+                <item android:color="#6E2DD4BF" android:offset="0.0" />
+                <item android:color="#432DD4BF" android:offset="0.38" />
+                <item android:color="#162DD4BF" android:offset="0.72" />
+                <item android:color="#002DD4BF" android:offset="1.0" />
+            </gradient>
+        </aapt:attr>
+    </path>
+    <path android:pathData="M 0,0 L 108,0 L 108,108 L 0,108 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:centerX="43.04"
+                android:centerY="46.17"
+                android:gradientRadius="23.05"
+                android:type="radial">
+                <item android:color="#6E38BDF8" android:offset="0.0" />
+                <item android:color="#4338BDF8" android:offset="0.38" />
+                <item android:color="#1638BDF8" android:offset="0.72" />
+                <item android:color="#0038BDF8" android:offset="1.0" />
+            </gradient>
+        </aapt:attr>
+    </path>
+        <path
+            android:pathData="M 30.52,43.83 L 77.48,43.83 L 77.48,48.52 L 30.52,48.52 Z">
+            <aapt:attr name="android:fillColor">
+                <gradient
+                    android:startX="54"
+                    android:startY="43.83"
+                    android:endX="54"
+                    android:endY="48.52"
+                    android:type="linear">
+                    <item android:color="#57FFFFFF" android:offset="0.0" />
+                    <item android:color="#00FFFFFF" android:offset="1.0" />
+                </gradient>
+            </aapt:attr>
+        </path>
+    </group>
+
+    <!-- 6. Dual-Peak Liquid Glass Specular Rim -->
+    <path
+        android:pathData="M 41.09,43.83 L 66.91,43.83 A 12.13,12.13 0 0,1 79.04,55.96 L 79.04,73.56 A 3.29,3.29 0 0,1 75.75,76.85 L 41.09,76.85 A 12.13,12.13 0 0,1 28.96,64.72 L 28.96,55.96 A 12.13,12.13 0 0,1 41.09,43.83 Z"
+        android:strokeWidth="1.08"
+        android:fillColor="#00000000">
+        <aapt:attr name="android:strokeColor">
+            <gradient
+                android:startX="30.52"
+                android:startY="43.83"
+                android:endX="79.04"
+                android:endY="76.7"
+                android:type="linear">
+                <item android:color="#EBFFFFFF" android:offset="0.0" />
+                <item android:color="#427DD3FC" android:offset="0.44" />
+                <item android:color="#C22DD4BF" android:offset="1.0" />
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <!-- 7. Expressive M3 Squircle Avatar + Thread Bars -->
+    <path
+        android:pathData="M 38.43,55.17 L 41.4,55.17 A 3.6,3.6 0 0,1 45.0,58.77 L 45.0,61.75 A 3.6,3.6 0 0,1 41.4,65.35 L 38.43,65.35 A 3.6,3.6 0 0,1 34.83,61.75 L 34.83,58.77 A 3.6,3.6 0 0,1 38.43,55.17 Z"
+        android:strokeWidth="0.65"
+        android:strokeColor="#7AFFFFFF">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:startX="34.83"
+                android:startY="55.17"
+                android:endX="45.0"
+                android:endY="65.35"
+                android:type="linear">
+                <item android:color="#FF5EEAD4" android:offset="0.0" />
+                <item android:color="#FF14B8A6" android:offset="1.0" />
+            </gradient>
+        </aapt:attr>
+    </path>
+    <path android:pathData="M 50.71,55.41 L 67.85,55.41 A 2.19,2.19 0 0,1 70.04,57.6 L 70.04,57.6 A 2.19,2.19 0 0,1 67.85,59.79 L 50.71,59.79 A 2.19,2.19 0 0,1 48.52,57.6 L 48.52,57.6 A 2.19,2.19 0 0,1 50.71,55.41 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:startX="48.52"
+                android:startY="57.13"
+                android:endX="70.04"
+                android:endY="57.13"
+                android:type="linear">
+                <item android:color="#FFFFFFFF" android:offset="0.0" />
+                <item android:color="#FFECFEFF" android:offset="1.0" />
+            </gradient>
+        </aapt:attr>
+    </path>
+    <path android:pathData="M 50.48,62.77 L 61.04,62.77 A 1.96,1.96 0 0,1 63.0,64.73 L 63.0,64.72 A 1.96,1.96 0 0,1 61.04,66.68 L 50.48,66.68 A 1.96,1.96 0 0,1 48.52,64.72 L 48.52,64.73 A 1.96,1.96 0 0,1 50.48,62.77 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:startX="48.52"
+                android:startY="64.72"
+                android:endX="63.0"
+                android:endY="64.72"
+                android:type="linear">
+                <item android:color="#EB7DD3FC" android:offset="0.0" />
+                <item android:color="#EB5EEAD4" android:offset="1.0" />
+            </gradient>
+        </aapt:attr>
+    </path>
+</vector>

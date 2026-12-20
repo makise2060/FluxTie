@@ -135,6 +135,26 @@
             android:resizeableActivity="true"
             android:theme="@style/Theme.Splash"
             android:windowSoftInputMode="adjustResize">
+            <intent-filter android:autoVerify="false">
+                <data android:scheme="http" />
+                <data android:scheme="https" />
+                <data android:host="tieba.baidu.com" />
+
+                <action android:name="android.intent.action.VIEW" />
+
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+            </intent-filter>
+        </activity>
+
+        <!-- 默认桌面图标别名：叠楼气泡帖 · 极光星云（与 MainActivityV2 解耦，切图标永不禁用宿主 Activity） -->
+        <activity-alias
+            android:name=".MainActivityIconDefault"
+            android:enabled="true"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_new"
+            android:roundIcon="@mipmap/ic_launcher_new_round"
+            android:targetActivity=".MainActivityV2">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
 
@@ -161,18 +181,7 @@
             <meta-data
                 android:name="android.app.shortcuts"
                 android:resource="@xml/shortcut_new" />
-
-            <intent-filter android:autoVerify="false">
-                <data android:scheme="http" />
-                <data android:scheme="https" />
-                <data android:host="tieba.baidu.com" />
-                
-                <action android:name="android.intent.action.VIEW" />
-
-                <category android:name="android.intent.category.DEFAULT" />
-                <category android:name="android.intent.category.BROWSABLE" />
-            </intent-filter>
-        </activity>
+        </activity-alias>
 
         <activity-alias
             android:name=".activities.MainActivity"
@@ -248,8 +257,8 @@
             android:name=".MainActivityIconInvert"
             android:enabled="false"
             android:exported="true"
-            android:icon="@mipmap/ic_launcher_new_invert"
-            android:roundIcon="@mipmap/ic_launcher_new_invert_round"
+            android:icon="@mipmap/ic_launcher_prism_aurora"
+            android:roundIcon="@mipmap/ic_launcher_prism_aurora_round"
             android:targetActivity=".MainActivityV2">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
@@ -277,6 +286,256 @@
             <meta-data
                 android:name="android.app.shortcuts"
                 android:resource="@xml/shortcut_new" />
+        </activity-alias>
+
+        <activity-alias
+            android:name=".MainActivityIconDeckHorizon"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_deck_horizon"
+            android:roundIcon="@mipmap/ic_launcher_deck_horizon_round"
+            android:targetActivity=".MainActivityV2">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:scheme="tblite" />
+            </intent-filter>
+            <intent-filter android:autoVerify="true">
+                <data android:host="unidispatch" android:scheme="com.baidu.tieba" />
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+            </intent-filter>
+            <meta-data android:name="android.app.shortcuts" android:resource="@xml/shortcut_new" />
+        </activity-alias>
+
+        <activity-alias
+            android:name=".MainActivityIconDeckGlacier"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_deck_glacier"
+            android:roundIcon="@mipmap/ic_launcher_deck_glacier_round"
+            android:targetActivity=".MainActivityV2">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:scheme="tblite" />
+            </intent-filter>
+            <intent-filter android:autoVerify="true">
+                <data android:host="unidispatch" android:scheme="com.baidu.tieba" />
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+            </intent-filter>
+            <meta-data android:name="android.app.shortcuts" android:resource="@xml/shortcut_new" />
+        </activity-alias>
+
+        <activity-alias
+            android:name=".MainActivityIconPrismHorizon"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_prism_horizon"
+            android:roundIcon="@mipmap/ic_launcher_prism_horizon_round"
+            android:targetActivity=".MainActivityV2">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:scheme="tblite" />
+            </intent-filter>
+            <intent-filter android:autoVerify="true">
+                <data android:host="unidispatch" android:scheme="com.baidu.tieba" />
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+            </intent-filter>
+            <meta-data android:name="android.app.shortcuts" android:resource="@xml/shortcut_new" />
+        </activity-alias>
+
+        <activity-alias
+            android:name=".MainActivityIconPrismGlacier"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_prism_glacier"
+            android:roundIcon="@mipmap/ic_launcher_prism_glacier_round"
+            android:targetActivity=".MainActivityV2">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:scheme="tblite" />
+            </intent-filter>
+            <intent-filter android:autoVerify="true">
+                <data android:host="unidispatch" android:scheme="com.baidu.tieba" />
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+            </intent-filter>
+            <meta-data android:name="android.app.shortcuts" android:resource="@xml/shortcut_new" />
+        </activity-alias>
+
+        <activity-alias
+            android:name=".MainActivityIconDeckAuroraDark"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_deck_aurora_dark"
+            android:roundIcon="@mipmap/ic_launcher_deck_aurora_dark_round"
+            android:targetActivity=".MainActivityV2">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:scheme="tblite" />
+            </intent-filter>
+            <intent-filter android:autoVerify="true">
+                <data android:host="unidispatch" android:scheme="com.baidu.tieba" />
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+            </intent-filter>
+            <meta-data android:name="android.app.shortcuts" android:resource="@xml/shortcut_new" />
+        </activity-alias>
+
+        <activity-alias
+            android:name=".MainActivityIconDeckHorizonDark"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_deck_horizon_dark"
+            android:roundIcon="@mipmap/ic_launcher_deck_horizon_dark_round"
+            android:targetActivity=".MainActivityV2">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:scheme="tblite" />
+            </intent-filter>
+            <intent-filter android:autoVerify="true">
+                <data android:host="unidispatch" android:scheme="com.baidu.tieba" />
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+            </intent-filter>
+            <meta-data android:name="android.app.shortcuts" android:resource="@xml/shortcut_new" />
+        </activity-alias>
+
+        <activity-alias
+            android:name=".MainActivityIconDeckGlacierDark"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_deck_glacier_dark"
+            android:roundIcon="@mipmap/ic_launcher_deck_glacier_dark_round"
+            android:targetActivity=".MainActivityV2">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:scheme="tblite" />
+            </intent-filter>
+            <intent-filter android:autoVerify="true">
+                <data android:host="unidispatch" android:scheme="com.baidu.tieba" />
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+            </intent-filter>
+            <meta-data android:name="android.app.shortcuts" android:resource="@xml/shortcut_new" />
+        </activity-alias>
+
+        <activity-alias
+            android:name=".MainActivityIconPrismAuroraDark"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_prism_aurora_dark"
+            android:roundIcon="@mipmap/ic_launcher_prism_aurora_dark_round"
+            android:targetActivity=".MainActivityV2">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:scheme="tblite" />
+            </intent-filter>
+            <intent-filter android:autoVerify="true">
+                <data android:host="unidispatch" android:scheme="com.baidu.tieba" />
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+            </intent-filter>
+            <meta-data android:name="android.app.shortcuts" android:resource="@xml/shortcut_new" />
+        </activity-alias>
+
+        <activity-alias
+            android:name=".MainActivityIconPrismHorizonDark"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_prism_horizon_dark"
+            android:roundIcon="@mipmap/ic_launcher_prism_horizon_dark_round"
+            android:targetActivity=".MainActivityV2">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:scheme="tblite" />
+            </intent-filter>
+            <intent-filter android:autoVerify="true">
+                <data android:host="unidispatch" android:scheme="com.baidu.tieba" />
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+            </intent-filter>
+            <meta-data android:name="android.app.shortcuts" android:resource="@xml/shortcut_new" />
+        </activity-alias>
+
+        <activity-alias
+            android:name=".MainActivityIconPrismGlacierDark"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_prism_glacier_dark"
+            android:roundIcon="@mipmap/ic_launcher_prism_glacier_dark_round"
+            android:targetActivity=".MainActivityV2">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:scheme="tblite" />
+            </intent-filter>
+            <intent-filter android:autoVerify="true">
+                <data android:host="unidispatch" android:scheme="com.baidu.tieba" />
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+            </intent-filter>
+            <meta-data android:name="android.app.shortcuts" android:resource="@xml/shortcut_new" />
         </activity-alias>
         <activity-alias
             android:name=".MainActivityIconOld"

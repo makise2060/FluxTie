@@ -1,0 +1,391 @@
+<?xml version="1.0" encoding="utf-8"?>
+<animated-vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt">
+    <aapt:attr name="android:drawable">
+        <vector
+            android:width="160dp"
+            android:height="160dp"
+            android:viewportWidth="108"
+            android:viewportHeight="108">
+
+            <!-- 1. Full Aurora Nebula / Obsidian Stage (Zero-flash anchor) -->
+            <path android:pathData="M 0,0 L 108,0 L 108,108 L 0,108 Z">
+                <aapt:attr name="android:fillColor">
+                    <gradient
+                        android:startX="12"
+                        android:startY="4"
+                        android:endX="96"
+                        android:endY="104"
+                        android:type="linear">
+                        <item android:color="#FF141826" android:offset="0.0" />
+                        <item android:color="#FF0B0E17" android:offset="0.52" />
+                        <item android:color="#FF07090F" android:offset="1.0" />
+                    </gradient>
+                </aapt:attr>
+            </path>
+    <path android:pathData="M 0,0 L 108,0 L 108,108 L 0,108 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:centerX="32.09"
+                android:centerY="30.52"
+                android:gradientRadius="41.24"
+                android:type="radial">
+                <item android:color="#6A2563EB" android:offset="0.0" />
+                <item android:color="#412563EB" android:offset="0.38" />
+                <item android:color="#152563EB" android:offset="0.72" />
+                <item android:color="#002563EB" android:offset="1.0" />
+            </gradient>
+        </aapt:attr>
+    </path>
+    <path android:pathData="M 0,0 L 108,0 L 108,108 L 0,108 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:centerX="75.91"
+                android:centerY="75.91"
+                android:gradientRadius="43.67"
+                android:type="radial">
+                <item android:color="#609333EA" android:offset="0.0" />
+                <item android:color="#3B9333EA" android:offset="0.38" />
+                <item android:color="#139333EA" android:offset="0.72" />
+                <item android:color="#009333EA" android:offset="1.0" />
+            </gradient>
+        </aapt:attr>
+    </path>
+
+            <!-- 2. Back Card 1: M3 Tertiary Iris Violet Glass -->
+            <group
+                android:name="c1_group"
+                android:pivotX="56.35"
+                android:pivotY="38.35"
+                android:rotation="-6"
+                android:scaleX="0.65"
+                android:scaleY="0.65"
+                android:translateY="14">
+                <path
+                    android:name="c1_path"
+                    android:fillAlpha="0.0"
+                    android:strokeAlpha="0.0"
+                    android:pathData="M 46.57,27.78 L 64.56,27.78 A 8.22,8.22 0 0,1 72.78,36.0 L 72.78,41.48 A 8.22,8.22 0 0,1 64.56,49.7 L 46.57,49.7 A 8.22,8.22 0 0,1 38.35,41.48 L 38.35,36.0 A 8.22,8.22 0 0,1 46.57,27.78 Z"
+                    android:strokeWidth="0.85"
+                    android:strokeColor="#ADFFFFFF">
+                    <aapt:attr name="android:fillColor">
+                        <gradient
+                            android:startX="38.35"
+                            android:startY="27.78"
+                            android:endX="72.78"
+                            android:endY="49.7"
+                            android:type="linear">
+                            <item android:color="#EBC084FC" android:offset="0.0" />
+                            <item android:color="#EB7C3AED" android:offset="1.0" />
+                        </gradient>
+                    </aapt:attr>
+                </path>
+            </group>
+
+            <!-- 3. Mid Card 2: M3 Secondary Glacier Cyan Glass -->
+            <group
+                android:name="c2_group"
+                android:pivotX="52.43"
+                android:pivotY="46.17"
+                android:rotation="5"
+                android:scaleX="0.70"
+                android:scaleY="0.70"
+                android:translateY="12">
+                <path
+                    android:name="c2_path"
+                    android:fillAlpha="0.0"
+                    android:strokeAlpha="0.0"
+                    android:pathData="M 42.65,34.83 L 64.57,34.83 A 9.78,9.78 0 0,1 74.35,44.61 L 74.35,50.87 A 9.78,9.78 0 0,1 64.57,60.65 L 42.65,60.65 A 9.78,9.78 0 0,1 32.87,50.87 L 32.87,44.61 A 9.78,9.78 0 0,1 42.65,34.83 Z"
+                    android:strokeWidth="0.9"
+                    android:strokeColor="#C7FFFFFF">
+                    <aapt:attr name="android:fillColor">
+                        <gradient
+                            android:startX="32.87"
+                            android:startY="34.83"
+                            android:endX="74.35"
+                            android:endY="60.65"
+                            android:type="linear">
+                            <item android:color="#E638BDF8" android:offset="0.0" />
+                            <item android:color="#E62563EB" android:offset="1.0" />
+                        </gradient>
+                    </aapt:attr>
+                </path>
+            </group>
+
+            <!-- 4. Hero Frosted Liquid Glass Forum Bubble -->
+            <group
+                android:name="hero_group"
+                android:pivotX="54"
+                android:pivotY="60.26"
+                android:scaleX="0.76"
+                android:scaleY="0.76"
+                android:translateY="10">
+                <path android:name="hero_sh2" android:fillAlpha="0.0" android:fillColor="#2E020817" android:pathData="M 41.09,46.96 L 66.91,46.96 A 12.13,12.13 0 0,1 79.04,59.09 L 79.04,76.69 A 3.29,3.29 0 0,1 75.75,79.98 L 41.09,79.98 A 12.13,12.13 0 0,1 28.96,67.85 L 28.96,59.09 A 12.13,12.13 0 0,1 41.09,46.96 Z" />
+                <path android:name="hero_sh1" android:fillAlpha="0.0" android:fillColor="#52020817" android:pathData="M 41.09,45.55 L 66.91,45.55 A 12.13,12.13 0 0,1 79.04,57.68 L 79.04,75.28 A 3.29,3.29 0 0,1 75.75,78.57 L 41.09,78.57 A 12.13,12.13 0 0,1 28.96,66.44 L 28.96,57.68 A 12.13,12.13 0 0,1 41.09,45.55 Z" />
+                <path android:name="hero_body" android:fillAlpha="0.0" android:pathData="M 41.09,43.83 L 66.91,43.83 A 12.13,12.13 0 0,1 79.04,55.96 L 79.04,73.56 A 3.29,3.29 0 0,1 75.75,76.85 L 41.09,76.85 A 12.13,12.13 0 0,1 28.96,64.72 L 28.96,55.96 A 12.13,12.13 0 0,1 41.09,43.83 Z">
+                    <aapt:attr name="android:fillColor">
+                        <gradient
+                            android:startX="33.65"
+                            android:startY="43.83"
+                            android:endX="75.91"
+                            android:endY="76.7"
+                            android:type="linear">
+                        <item android:color="#9960A5FA" android:offset="0.0" />
+                        <item android:color="#D61E3A8A" android:offset="0.46" />
+                        <item android:color="#ED0F172A" android:offset="1.0" />
+                        </gradient>
+                    </aapt:attr>
+                </path>
+                <group>
+                    <clip-path android:pathData="M 41.09,43.83 L 66.91,43.83 A 12.13,12.13 0 0,1 79.04,55.96 L 79.04,73.56 A 3.29,3.29 0 0,1 75.75,76.85 L 41.09,76.85 A 12.13,12.13 0 0,1 28.96,64.72 L 28.96,55.96 A 12.13,12.13 0 0,1 41.09,43.83 Z" />
+    <path android:pathData="M 0,0 L 108,0 L 108,108 L 0,108 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:centerX="63.39"
+                android:centerY="43.04"
+                android:gradientRadius="20.62"
+                android:type="radial">
+                <item android:color="#6EC084FC" android:offset="0.0" />
+                <item android:color="#43C084FC" android:offset="0.38" />
+                <item android:color="#16C084FC" android:offset="0.72" />
+                <item android:color="#00C084FC" android:offset="1.0" />
+            </gradient>
+        </aapt:attr>
+    </path>
+    <path android:pathData="M 0,0 L 108,0 L 108,108 L 0,108 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:centerX="43.04"
+                android:centerY="46.17"
+                android:gradientRadius="23.05"
+                android:type="radial">
+                <item android:color="#6E38BDF8" android:offset="0.0" />
+                <item android:color="#4338BDF8" android:offset="0.38" />
+                <item android:color="#1638BDF8" android:offset="0.72" />
+                <item android:color="#0038BDF8" android:offset="1.0" />
+            </gradient>
+        </aapt:attr>
+    </path>
+                    <path
+                        android:pathData="M 30.52,43.83 L 77.48,43.83 L 77.48,48.52 L 30.52,48.52 Z">
+                        <aapt:attr name="android:fillColor">
+                            <gradient
+                                android:startX="54"
+                                android:startY="43.83"
+                                android:endX="54"
+                                android:endY="48.52"
+                                android:type="linear">
+                                <item android:color="#57FFFFFF" android:offset="0.0" />
+                                <item android:color="#00FFFFFF" android:offset="1.0" />
+                            </gradient>
+                        </aapt:attr>
+                    </path>
+                </group>
+                <path
+                    android:name="hero_rim"
+                    android:strokeAlpha="0.0"
+                    android:pathData="M 41.09,43.83 L 66.91,43.83 A 12.13,12.13 0 0,1 79.04,55.96 L 79.04,73.56 A 3.29,3.29 0 0,1 75.75,76.85 L 41.09,76.85 A 12.13,12.13 0 0,1 28.96,64.72 L 28.96,55.96 A 12.13,12.13 0 0,1 41.09,43.83 Z"
+                    android:strokeWidth="1.08"
+                    android:fillColor="#00000000">
+                    <aapt:attr name="android:strokeColor">
+                        <gradient
+                            android:startX="30.52"
+                            android:startY="43.83"
+                            android:endX="79.04"
+                            android:endY="76.7"
+                            android:type="linear">
+                            <item android:color="#EBFFFFFF" android:offset="0.0" />
+                            <item android:color="#427DD3FC" android:offset="0.44" />
+                            <item android:color="#C2C084FC" android:offset="1.0" />
+                        </gradient>
+                    </aapt:attr>
+                </path>
+
+                <!-- 5. Squircle Avatar Pop -->
+                <group
+                    android:name="av_group"
+                    android:pivotX="39.91"
+                    android:pivotY="60.26"
+                    android:scaleX="0.0"
+                    android:scaleY="0.0">
+                    <path
+                        android:pathData="M 38.43,55.17 L 41.4,55.17 A 3.6,3.6 0 0,1 45.0,58.77 L 45.0,61.75 A 3.6,3.6 0 0,1 41.4,65.35 L 38.43,65.35 A 3.6,3.6 0 0,1 34.83,61.75 L 34.83,58.77 A 3.6,3.6 0 0,1 38.43,55.17 Z"
+                        android:strokeWidth="0.65"
+                        android:strokeColor="#7AFFFFFF">
+                        <aapt:attr name="android:fillColor">
+                            <gradient
+                                android:startX="34.83"
+                                android:startY="55.17"
+                                android:endX="45.0"
+                                android:endY="65.35"
+                                android:type="linear">
+                                <item android:color="#FFA78BFA" android:offset="0.0" />
+                                <item android:color="#FF38BDF8" android:offset="1.0" />
+                            </gradient>
+                        </aapt:attr>
+                    </path>
+                </group>
+
+                <!-- 6. Streaming Post Title & Reply Pills -->
+                <group
+                    android:name="b1_group"
+                    android:pivotX="48.52"
+                    android:pivotY="57.6"
+                    android:scaleX="0.0">
+                    <path android:pathData="M 50.71,55.41 L 67.85,55.41 A 2.19,2.19 0 0,1 70.04,57.6 L 70.04,57.6 A 2.19,2.19 0 0,1 67.85,59.79 L 50.71,59.79 A 2.19,2.19 0 0,1 48.52,57.6 L 48.52,57.6 A 2.19,2.19 0 0,1 50.71,55.41 Z">
+                        <aapt:attr name="android:fillColor">
+                            <gradient
+                                android:startX="48.52"
+                                android:startY="57.13"
+                                android:endX="70.04"
+                                android:endY="57.13"
+                                android:type="linear">
+                                <item android:color="#FFFFFFFF" android:offset="0.0" />
+                                <item android:color="#FFE0F2FE" android:offset="1.0" />
+                            </gradient>
+                        </aapt:attr>
+                    </path>
+                </group>
+                <group
+                    android:name="b2_group"
+                    android:pivotX="48.52"
+                    android:pivotY="64.72"
+                    android:scaleX="0.0">
+                    <path android:pathData="M 50.48,62.77 L 61.04,62.77 A 1.96,1.96 0 0,1 63.0,64.73 L 63.0,64.72 A 1.96,1.96 0 0,1 61.04,66.68 L 50.48,66.68 A 1.96,1.96 0 0,1 48.52,64.72 L 48.52,64.73 A 1.96,1.96 0 0,1 50.48,62.77 Z">
+                        <aapt:attr name="android:fillColor">
+                            <gradient
+                                android:startX="48.52"
+                                android:startY="64.72"
+                                android:endX="63.0"
+                                android:endY="64.72"
+                                android:type="linear">
+                                <item android:color="#EBC4B5FD" android:offset="0.0" />
+                                <item android:color="#EB7DD3FC" android:offset="1.0" />
+                            </gradient>
+                        </aapt:attr>
+                    </path>
+                </group>
+            </group>
+
+            <group android:name="time_marker" />
+        </vector>
+    </aapt:attr>
+
+    <!-- Card 1 Cascade & Expressive Fan (+5 deg) -->
+    <target android:name="c1_group">
+        <aapt:attr name="android:animation">
+            <set android:ordering="together">
+                <objectAnimator android:startOffset="30" android:duration="290" android:interpolator="@android:interpolator/fast_out_slow_in" android:propertyName="translateY" android:valueFrom="14.0" android:valueTo="-1.2" android:valueType="floatType" />
+                <objectAnimator android:startOffset="320" android:duration="160" android:interpolator="@android:interpolator/fast_out_slow_in" android:propertyName="translateY" android:valueFrom="-1.2" android:valueTo="0.0" android:valueType="floatType" />
+                <objectAnimator android:startOffset="30" android:duration="290" android:interpolator="@android:interpolator/fast_out_slow_in" android:propertyName="scaleX" android:valueFrom="0.65" android:valueTo="1.04" android:valueType="floatType" />
+                <objectAnimator android:startOffset="320" android:duration="160" android:interpolator="@android:interpolator/fast_out_slow_in" android:propertyName="scaleX" android:valueFrom="1.04" android:valueTo="1.00" android:valueType="floatType" />
+                <objectAnimator android:startOffset="30" android:duration="290" android:interpolator="@android:interpolator/fast_out_slow_in" android:propertyName="scaleY" android:valueFrom="0.65" android:valueTo="1.04" android:valueType="floatType" />
+                <objectAnimator android:startOffset="320" android:duration="160" android:interpolator="@android:interpolator/fast_out_slow_in" android:propertyName="scaleY" android:valueFrom="1.04" android:valueTo="1.00" android:valueType="floatType" />
+                <objectAnimator android:startOffset="30" android:duration="310" android:interpolator="@android:interpolator/fast_out_slow_in" android:propertyName="rotation" android:valueFrom="-6.0" android:valueTo="7.2" android:valueType="floatType" />
+                <objectAnimator android:startOffset="340" android:duration="160" android:interpolator="@android:interpolator/fast_out_slow_in" android:propertyName="rotation" android:valueFrom="7.2" android:valueTo="5.0" android:valueType="floatType" />
+            </set>
+        </aapt:attr>
+    </target>
+    <target android:name="c1_path">
+        <aapt:attr name="android:animation">
+            <set android:ordering="together">
+                <objectAnimator android:startOffset="30" android:duration="200" android:propertyName="fillAlpha" android:valueFrom="0.0" android:valueTo="1.0" android:valueType="floatType" />
+                <objectAnimator android:startOffset="30" android:duration="200" android:propertyName="strokeAlpha" android:valueFrom="0.0" android:valueTo="1.0" android:valueType="floatType" />
+            </set>
+        </aapt:attr>
+    </target>
+
+    <!-- Card 2 Counter-Fan (-3.5 deg) -->
+    <target android:name="c2_group">
+        <aapt:attr name="android:animation">
+            <set android:ordering="together">
+                <objectAnimator android:startOffset="90" android:duration="290" android:interpolator="@android:interpolator/fast_out_slow_in" android:propertyName="translateY" android:valueFrom="12.0" android:valueTo="-1.0" android:valueType="floatType" />
+                <objectAnimator android:startOffset="380" android:duration="160" android:interpolator="@android:interpolator/fast_out_slow_in" android:propertyName="translateY" android:valueFrom="-1.0" android:valueTo="0.0" android:valueType="floatType" />
+                <objectAnimator android:startOffset="90" android:duration="290" android:interpolator="@android:interpolator/fast_out_slow_in" android:propertyName="scaleX" android:valueFrom="0.70" android:valueTo="1.04" android:valueType="floatType" />
+                <objectAnimator android:startOffset="380" android:duration="160" android:interpolator="@android:interpolator/fast_out_slow_in" android:propertyName="scaleX" android:valueFrom="1.04" android:valueTo="1.00" android:valueType="floatType" />
+                <objectAnimator android:startOffset="90" android:duration="290" android:interpolator="@android:interpolator/fast_out_slow_in" android:propertyName="scaleY" android:valueFrom="0.70" android:valueTo="1.04" android:valueType="floatType" />
+                <objectAnimator android:startOffset="380" android:duration="160" android:interpolator="@android:interpolator/fast_out_slow_in" android:propertyName="scaleY" android:valueFrom="1.04" android:valueTo="1.00" android:valueType="floatType" />
+                <objectAnimator android:startOffset="90" android:duration="310" android:interpolator="@android:interpolator/fast_out_slow_in" android:propertyName="rotation" android:valueFrom="5.0" android:valueTo="-5.2" android:valueType="floatType" />
+                <objectAnimator android:startOffset="400" android:duration="160" android:interpolator="@android:interpolator/fast_out_slow_in" android:propertyName="rotation" android:valueFrom="-5.2" android:valueTo="-3.5" android:valueType="floatType" />
+            </set>
+        </aapt:attr>
+    </target>
+    <target android:name="c2_path">
+        <aapt:attr name="android:animation">
+            <set android:ordering="together">
+                <objectAnimator android:startOffset="90" android:duration="200" android:propertyName="fillAlpha" android:valueFrom="0.0" android:valueTo="1.0" android:valueType="floatType" />
+                <objectAnimator android:startOffset="90" android:duration="200" android:propertyName="strokeAlpha" android:valueFrom="0.0" android:valueTo="1.0" android:valueType="floatType" />
+            </set>
+        </aapt:attr>
+    </target>
+
+    <!-- Front Hero Frosted Glass Bubble Rise -->
+    <target android:name="hero_group">
+        <aapt:attr name="android:animation">
+            <set android:ordering="together">
+                <objectAnimator android:startOffset="160" android:duration="290" android:interpolator="@android:interpolator/fast_out_slow_in" android:propertyName="translateY" android:valueFrom="10.0" android:valueTo="-1.2" android:valueType="floatType" />
+                <objectAnimator android:startOffset="450" android:duration="160" android:interpolator="@android:interpolator/fast_out_slow_in" android:propertyName="translateY" android:valueFrom="-1.2" android:valueTo="0.0" android:valueType="floatType" />
+                <objectAnimator android:startOffset="160" android:duration="290" android:interpolator="@android:interpolator/fast_out_slow_in" android:propertyName="scaleX" android:valueFrom="0.76" android:valueTo="1.03" android:valueType="floatType" />
+                <objectAnimator android:startOffset="450" android:duration="160" android:interpolator="@android:interpolator/fast_out_slow_in" android:propertyName="scaleX" android:valueFrom="1.03" android:valueTo="1.00" android:valueType="floatType" />
+                <objectAnimator android:startOffset="160" android:duration="290" android:interpolator="@android:interpolator/fast_out_slow_in" android:propertyName="scaleY" android:valueFrom="0.76" android:valueTo="1.03" android:valueType="floatType" />
+                <objectAnimator android:startOffset="450" android:duration="160" android:interpolator="@android:interpolator/fast_out_slow_in" android:propertyName="scaleY" android:valueFrom="1.03" android:valueTo="1.00" android:valueType="floatType" />
+            </set>
+        </aapt:attr>
+    </target>
+    <target android:name="hero_body">
+        <aapt:attr name="android:animation">
+            <objectAnimator android:startOffset="160" android:duration="220" android:propertyName="fillAlpha" android:valueFrom="0.0" android:valueTo="1.0" android:valueType="floatType" />
+        </aapt:attr>
+    </target>
+    <target android:name="hero_rim">
+        <aapt:attr name="android:animation">
+            <objectAnimator android:startOffset="160" android:duration="220" android:propertyName="strokeAlpha" android:valueFrom="0.0" android:valueTo="1.0" android:valueType="floatType" />
+        </aapt:attr>
+    </target>
+    <target android:name="hero_sh1">
+        <aapt:attr name="android:animation">
+            <objectAnimator android:startOffset="180" android:duration="220" android:propertyName="fillAlpha" android:valueFrom="0.0" android:valueTo="1.0" android:valueType="floatType" />
+        </aapt:attr>
+    </target>
+    <target android:name="hero_sh2">
+        <aapt:attr name="android:animation">
+            <objectAnimator android:startOffset="180" android:duration="220" android:propertyName="fillAlpha" android:valueFrom="0.0" android:valueTo="1.0" android:valueType="floatType" />
+        </aapt:attr>
+    </target>
+
+    <!-- Squircle Avatar Pop -->
+    <target android:name="av_group">
+        <aapt:attr name="android:animation">
+            <set android:ordering="together">
+                <objectAnimator android:startOffset="340" android:duration="210" android:interpolator="@android:interpolator/fast_out_slow_in" android:propertyName="scaleX" android:valueFrom="0.0" android:valueTo="1.12" android:valueType="floatType" />
+                <objectAnimator android:startOffset="550" android:duration="130" android:interpolator="@android:interpolator/fast_out_slow_in" android:propertyName="scaleX" android:valueFrom="1.12" android:valueTo="1.00" android:valueType="floatType" />
+                <objectAnimator android:startOffset="340" android:duration="210" android:interpolator="@android:interpolator/fast_out_slow_in" android:propertyName="scaleY" android:valueFrom="0.0" android:valueTo="1.12" android:valueType="floatType" />
+                <objectAnimator android:startOffset="550" android:duration="130" android:interpolator="@android:interpolator/fast_out_slow_in" android:propertyName="scaleY" android:valueFrom="1.12" android:valueTo="1.00" android:valueType="floatType" />
+            </set>
+        </aapt:attr>
+    </target>
+
+    <!-- Thread Pills Stream Expand -->
+    <target android:name="b1_group">
+        <aapt:attr name="android:animation">
+            <set android:ordering="together">
+                <objectAnimator android:startOffset="410" android:duration="230" android:interpolator="@android:interpolator/fast_out_slow_in" android:propertyName="scaleX" android:valueFrom="0.0" android:valueTo="1.04" android:valueType="floatType" />
+                <objectAnimator android:startOffset="640" android:duration="120" android:interpolator="@android:interpolator/fast_out_slow_in" android:propertyName="scaleX" android:valueFrom="1.04" android:valueTo="1.00" android:valueType="floatType" />
+            </set>
+        </aapt:attr>
+    </target>
+    <target android:name="b2_group">
+        <aapt:attr name="android:animation">
+            <set android:ordering="together">
+                <objectAnimator android:startOffset="480" android:duration="240" android:interpolator="@android:interpolator/fast_out_slow_in" android:propertyName="scaleX" android:valueFrom="0.0" android:valueTo="1.04" android:valueType="floatType" />
+                <objectAnimator android:startOffset="720" android:duration="120" android:interpolator="@android:interpolator/fast_out_slow_in" android:propertyName="scaleX" android:valueFrom="1.04" android:valueTo="1.00" android:valueType="floatType" />
+            </set>
+        </aapt:attr>
+    </target>
+
+    <target android:name="time_marker">
+        <aapt:attr name="android:animation">
+            <objectAnimator android:duration="1000" android:propertyName="translateX" android:valueFrom="0.0" android:valueTo="1.0" android:valueType="floatType" />
+        </aapt:attr>
+    </target>
+</animated-vector>

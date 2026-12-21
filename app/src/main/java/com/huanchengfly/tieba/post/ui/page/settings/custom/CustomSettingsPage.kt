@@ -2,6 +2,8 @@ package com.huanchengfly.tieba.post.ui.page.settings.custom
 
 import android.os.Build
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -9,6 +11,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -45,10 +48,15 @@ import androidx.compose.material.icons.rounded.PhotoSizeSelectActual
 import androidx.compose.material.icons.rounded.Upcoming
 import androidx.compose.material.icons.rounded.ViewAgenda
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -76,10 +84,14 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.height
 import androidx.core.content.res.ResourcesCompat
 import androidx.core.graphics.drawable.toBitmap
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.material.icons.rounded.Animation
+import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Forum
+import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.SwapVert
 import androidx.compose.material.icons.rounded.ViewCompact
 import com.huanchengfly.tieba.post.ui.page.settings.components.settingsListContentPadding
@@ -94,6 +106,7 @@ import com.huanchengfly.tieba.post.ui.widgets.compose.debounceClickable
 import com.huanchengfly.tieba.post.goToActivity
 import com.huanchengfly.tieba.post.rememberPreferenceAsMutableState
 import com.huanchengfly.tieba.post.rememberPreferenceAsState
+import com.huanchengfly.tieba.post.ui.common.anim.MotionTokens
 import com.huanchengfly.tieba.post.ui.common.theme.compose.ExtendedTheme
 import com.huanchengfly.tieba.post.ui.page.settings.components.AppearanceCard
 import com.huanchengfly.tieba.post.ui.page.settings.components.CardDivider
@@ -103,10 +116,15 @@ import com.huanchengfly.tieba.post.ui.page.settings.components.SwitchSettingRow
 import com.huanchengfly.tieba.post.ui.page.settings.custom.components.ColorDotGrid
 import com.huanchengfly.tieba.post.ui.page.settings.custom.components.HctColorPickerDialog
 import com.huanchengfly.tieba.post.ui.widgets.compose.BackNavigationIcon
+import com.huanchengfly.tieba.post.ui.widgets.compose.FluxTieBrandIconCanvas
 import com.huanchengfly.tieba.post.ui.widgets.compose.MyScaffold
+import com.huanchengfly.tieba.post.ui.widgets.compose.Switch as FluxSwitch
 import com.huanchengfly.tieba.post.ui.widgets.compose.TitleCentredToolbar
 import com.huanchengfly.tieba.post.ui.widgets.compose.rememberDialogState
 import com.huanchengfly.tieba.post.utils.AppIconUtil
+import com.huanchengfly.tieba.post.utils.IconPalette
+import com.huanchengfly.tieba.post.utils.IconShape
+import com.huanchengfly.tieba.post.utils.IconSpec
 import com.huanchengfly.tieba.post.utils.LauncherIcons
 import com.huanchengfly.tieba.post.utils.appPreferences
 import com.huanchengfly.tieba.post.utils.ThemeUtil
@@ -412,62 +430,224 @@ fun CustomSettingsPage(
                 }
             }
 
-            // ── 应用图标（双造型 × 三套 M3 液态玻璃色阶 × 浅暗双态 / 动态莫奈）
+            // ── 应用图标（几何图形 / 液态文字 × 四色阶 × 常驻暗色水晶 + 实时启动动效预览）
             item(key = "app_icon_label") {
                 SectionLabel(text = stringResource(id = R.string.settings_app_icon))
             }
             item(key = "app_icon") {
                 AppearanceCard {
                     val haptic = LocalHapticFeedback.current
-                    var selectedIcon by remember {
-                        mutableStateOf(LauncherIcons.normalizeIcon(context.appPreferences.appIcon))
+                    val systemDark = isSystemInDarkTheme()
+                    var currentSpec by remember {
+                        mutableStateOf(
+                            LauncherIcons.resolveSpec(
+                                icon = context.appPreferences.appIcon,
+                                useThemed = context.appPreferences.useThemedIcon
+                            )
+                        )
                     }
-                    var useThemed by remember { mutableStateOf(context.appPreferences.useThemedIcon) }
-                    val isDarkPinned = !useThemed && LauncherIcons.isDarkPinned(selectedIcon)
-                    val baseLightIcon = remember(selectedIcon) { LauncherIcons.toLightBase(selectedIcon) }
+                    var appliedSpec by remember { mutableStateOf(currentSpec) }
+                    val latestSpec by rememberUpdatedState(currentSpec)
+                    val lifecycleOwner = LocalLifecycleOwner.current
+
+                    // 退出页面或退到后台时再提交 PackageManager 别名切换，
+                    // 避免在多步选造型/配色/暗色过程中被 Android 12+ 提前关闭当前页面
+                    DisposableEffect(lifecycleOwner) {
+                        val flushIfNeeded = {
+                            if (latestSpec != appliedSpec) {
+                                appliedSpec = latestSpec
+                                AppIconUtil.applySpec(latestSpec)
+                            }
+                        }
+                        val observer = LifecycleEventObserver { _, event ->
+                            if (event == Lifecycle.Event.ON_STOP) {
+                                flushIfNeeded()
+                            }
+                        }
+                        lifecycleOwner.lifecycle.addObserver(observer)
+                        onDispose {
+                            lifecycleOwner.lifecycle.removeObserver(observer)
+                            flushIfNeeded()
+                        }
+                    }
+
+                    var replayNonce by remember { mutableIntStateOf(0) }
+                    val previewIntro = remember { Animatable(1f) }
+                    LaunchedEffect(currentSpec, replayNonce) {
+                        if (replayNonce > 0) {
+                            previewIntro.snapTo(0f)
+                            previewIntro.animateTo(
+                                targetValue = 1f,
+                                animationSpec = tween(durationMillis = 580, easing = LinearEasing)
+                            )
+                        }
+                    }
+
+                    val applyNewSpec: (IconSpec) -> Unit = { newSpec ->
+                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        currentSpec = newSpec
+                        replayNonce += 1
+                        // 立即落盘偏好，桌面别名在退出页面/切后台时平滑生效
+                        context.appPreferences.appIcon = LauncherIcons.toComponent(newSpec)
+                        context.appPreferences.useThemedIcon = newSpec.palette == IconPalette.MONET
+                    }
+
+                    val isMonet = currentSpec.palette == IconPalette.MONET
+                    val previewIsDark = !isMonet && (currentSpec.pinnedDark || systemDark)
+                    val stageBg by animateColorAsState(
+                        targetValue = when {
+                            isMonet -> ExtendedTheme.colors.primary.copy(alpha = if (ExtendedTheme.colors.isNightMode) 0.16f else 0.10f)
+                            previewIsDark -> Color(0xFF0D111C)
+                            else -> Color(0xFFEEF3FB)
+                        },
+                        animationSpec = tween(durationMillis = MotionTokens.DurationNormal),
+                        label = "iconStageBg"
+                    )
+                    val stageTitleColor by animateColorAsState(
+                        targetValue = if (previewIsDark) Color(0xFFF8FAFC) else ExtendedTheme.colors.text,
+                        animationSpec = tween(durationMillis = MotionTokens.DurationNormal),
+                        label = "iconStageTitle"
+                    )
+                    val stageSubColor by animateColorAsState(
+                        targetValue = if (previewIsDark) Color(0xFF94A3B8) else ExtendedTheme.colors.textSecondary,
+                        animationSpec = tween(durationMillis = MotionTokens.DurationNormal),
+                        label = "iconStageSub"
+                    )
+
+                    val shapeTitle = stringResource(
+                        id = if (currentSpec.shape == IconShape.GEOMETRIC) {
+                            R.string.icon_shape_geometric
+                        } else {
+                            R.string.icon_shape_liquid_text
+                        }
+                    )
+                    val paletteTitle = stringResource(
+                        id = when (currentSpec.palette) {
+                            IconPalette.AURORA -> R.string.icon_palette_aurora
+                            IconPalette.HORIZON -> R.string.icon_palette_horizon
+                            IconPalette.GLACIER -> R.string.icon_palette_glacier
+                            IconPalette.MONET -> R.string.icon_palette_monet
+                        }
+                    )
+                    val modeTag = stringResource(
+                        id = when {
+                            isMonet -> R.string.icon_mode_themed
+                            currentSpec.pinnedDark -> R.string.icon_mode_dark
+                            else -> R.string.icon_mode_auto
+                        }
+                    )
 
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                        verticalArrangement = Arrangement.spacedBy(14.dp)
                     ) {
-                        // 顶部质感模式分段切换：浅色/跟随系统 | 常驻暗色水晶 | 动态莫奈
+                        // 1. 顶部实时动态预览舞台（点击大图标随时重播该图标专属启动动画）
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(18.dp))
+                                .background(stageBg)
+                                .border(
+                                    width = 1.dp,
+                                    color = if (previewIsDark) Color.White.copy(alpha = 0.08f)
+                                    else ExtendedTheme.colors.divider.copy(alpha = 0.45f),
+                                    shape = RoundedCornerShape(18.dp)
+                                )
+                                .clickable(
+                                    interactionSource = remember { MutableInteractionSource() },
+                                    indication = null,
+                                    onClick = {
+                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                        replayNonce += 1
+                                    }
+                                )
+                                .padding(horizontal = 16.dp, vertical = 14.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(16.dp)
+                        ) {
+                            FluxTieBrandIconCanvas(
+                                spec = currentSpec,
+                                isDark = previewIsDark,
+                                introProgress = previewIntro.value,
+                                shape = RoundedCornerShape(18.dp),
+                                modifier = Modifier
+                                    .size(72.dp)
+                                    .shadow(
+                                        elevation = if (previewIsDark) 10.dp else 6.dp,
+                                        shape = RoundedCornerShape(18.dp),
+                                        ambientColor = Color.Black.copy(alpha = 0.25f),
+                                        spotColor = Color.Black.copy(alpha = 0.28f)
+                                    )
+                            )
+                            Column(
+                                modifier = Modifier.weight(1f),
+                                verticalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                Text(
+                                    text = "$shapeTitle · $paletteTitle",
+                                    fontSize = 16.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = stageTitleColor,
+                                    maxLines = 1
+                                )
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .clip(RoundedCornerShape(999.dp))
+                                            .background(
+                                                if (previewIsDark) Color.White.copy(alpha = 0.12f)
+                                                else ExtendedTheme.colors.primary.copy(alpha = 0.12f)
+                                            )
+                                            .padding(horizontal = 8.dp, vertical = 3.dp)
+                                    ) {
+                                        Text(
+                                            text = modeTag,
+                                            fontSize = 11.sp,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = if (previewIsDark) Color(0xFF7DD3FC) else ExtendedTheme.colors.primary,
+                                            maxLines = 1
+                                        )
+                                    }
+                                }
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(3.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.PlayArrow,
+                                        contentDescription = null,
+                                        tint = stageSubColor,
+                                        modifier = Modifier.size(13.dp)
+                                    )
+                                    Text(
+                                        text = stringResource(id = R.string.icon_preview_replay_hint),
+                                        fontSize = 11.sp,
+                                        color = stageSubColor,
+                                        maxLines = 2
+                                    )
+                                }
+                            }
+                        }
+
+                        // 2. 造型两段式分段胶囊：几何图形 ｜ 液态文字
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .clip(RoundedCornerShape(12.dp))
-                                .background(ExtendedTheme.colors.divider.copy(alpha = 0.25f))
+                                .background(ExtendedTheme.colors.divider.copy(alpha = 0.24f))
                                 .padding(4.dp),
                             horizontalArrangement = Arrangement.spacedBy(4.dp)
                         ) {
-                            val modes = listOf(
-                                Triple(stringResource(id = R.string.icon_mode_auto), !useThemed && !isDarkPinned) {
-                                    val target = LauncherIcons.toLightBase(selectedIcon)
-                                    selectedIcon = target
-                                    useThemed = false
-                                    context.appPreferences.appIcon = target
-                                    context.appPreferences.useThemedIcon = false
-                                    AppIconUtil.setIcon(target, isThemed = false)
-                                },
-                                Triple(stringResource(id = R.string.icon_mode_dark), isDarkPinned) {
-                                    val target = LauncherIcons.toDarkPinned(selectedIcon)
-                                    selectedIcon = target
-                                    useThemed = false
-                                    context.appPreferences.appIcon = target
-                                    context.appPreferences.useThemedIcon = false
-                                    AppIconUtil.setIcon(target, isThemed = false)
-                                },
-                                Triple(stringResource(id = R.string.icon_mode_themed), useThemed) {
-                                    val target = LauncherIcons.toLightBase(selectedIcon)
-                                    selectedIcon = target
-                                    useThemed = true
-                                    context.appPreferences.appIcon = target
-                                    context.appPreferences.useThemedIcon = true
-                                    AppIconUtil.setIcon(target, isThemed = true)
-                                }
-                            )
-                            modes.forEach { (title, active, action) ->
+                            listOf(
+                                IconShape.GEOMETRIC to R.string.icon_shape_geometric,
+                                IconShape.LIQUID_TEXT to R.string.icon_shape_liquid_text,
+                            ).forEach { (shape, titleRes) ->
+                                val active = currentSpec.shape == shape
                                 Box(
                                     modifier = Modifier
                                         .weight(1f)
@@ -480,16 +660,17 @@ fun CustomSettingsPage(
                                             interactionSource = remember { MutableInteractionSource() },
                                             indication = null,
                                             onClick = {
-                                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                                action()
+                                                if (currentSpec.shape != shape) {
+                                                    applyNewSpec(currentSpec.copy(shape = shape))
+                                                }
                                             }
                                         )
-                                        .padding(vertical = 8.dp, horizontal = 6.dp),
+                                        .padding(vertical = 8.dp),
                                     contentAlignment = Alignment.Center
                                 ) {
                                     Text(
-                                        text = title,
-                                        fontSize = 12.sp,
+                                        text = stringResource(id = titleRes),
+                                        fontSize = 13.sp,
                                         fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
                                         color = if (active) ExtendedTheme.colors.onAccent else ExtendedTheme.colors.textSecondary,
                                         maxLines = 1
@@ -498,108 +679,85 @@ fun CustomSettingsPage(
                             }
                         }
 
-                        // 造型一：叠楼气泡帖（默认系列）
-                        Text(
-                            text = stringResource(id = R.string.icon_series_deck),
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = ExtendedTheme.colors.textSecondary
-                        )
+                        // 3. 四款配色矩阵（极光星云 / 破晓流金 / 冰川极昼 / 动态莫奈）—— 全满铺无白边
                         Row(
                             modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
-                            val deckItems = listOf(
-                                R.string.icon_palette_aurora to LauncherIcons.NEW_ICON,
-                                R.string.icon_palette_horizon to LauncherIcons.DECK_HORIZON,
-                                R.string.icon_palette_glacier to LauncherIcons.DECK_GLACIER,
-                            )
-                            deckItems.forEach { (labelRes, lightComp) ->
-                                val shownComp = when {
-                                    useThemed -> LauncherIcons.NEW_ICON_THEMED
-                                    isDarkPinned -> LauncherIcons.toDarkPinned(lightComp)
-                                    else -> lightComp
-                                }
-                                val isSel = if (useThemed) {
-                                    baseLightIcon == lightComp
-                                } else {
-                                    selectedIcon == shownComp
-                                }
-                                IconOptionCard(
-                                    label = stringResource(id = labelRes),
-                                    componentClass = shownComp,
-                                    selected = isSel,
-                                    forceDayPreview = !isDarkPinned && !useThemed,
-                                    modifier = Modifier.weight(1f),
-                                    onClick = {
-                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                        val target = if (isDarkPinned) LauncherIcons.toDarkPinned(lightComp) else lightComp
-                                        selectedIcon = target
-                                        if (useThemed) {
-                                            useThemed = false
-                                            context.appPreferences.useThemedIcon = false
-                                        }
-                                        context.appPreferences.appIcon = target
-                                        AppIconUtil.setIcon(target, isThemed = false)
-                                    }
+                            listOf(
+                                IconPalette.AURORA to R.string.icon_palette_aurora,
+                                IconPalette.HORIZON to R.string.icon_palette_horizon,
+                                IconPalette.GLACIER to R.string.icon_palette_glacier,
+                                IconPalette.MONET to R.string.icon_palette_monet,
+                            ).forEach { (palette, labelRes) ->
+                                val cardSpec = IconSpec(
+                                    shape = currentSpec.shape,
+                                    palette = palette,
+                                    pinnedDark = if (palette == IconPalette.MONET) false else currentSpec.pinnedDark
                                 )
-                            }
-                        }
-
-                        // 造型二：棱镜折流（F 棱镜系列）
-                        Text(
-                            text = stringResource(id = R.string.icon_series_prism),
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = ExtendedTheme.colors.textSecondary
-                        )
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(12.dp)
-                        ) {
-                            val prismItems = listOf(
-                                R.string.icon_palette_aurora to LauncherIcons.PRISM_AURORA,
-                                R.string.icon_palette_horizon to LauncherIcons.PRISM_HORIZON,
-                                R.string.icon_palette_glacier to LauncherIcons.PRISM_GLACIER,
-                            )
-                            prismItems.forEach { (labelRes, lightComp) ->
-                                val shownComp = when {
-                                    useThemed -> LauncherIcons.NEW_ICON_THEMED
-                                    isDarkPinned -> LauncherIcons.toDarkPinned(lightComp)
-                                    else -> lightComp
-                                }
-                                val isSel = if (useThemed) {
-                                    baseLightIcon == lightComp
-                                } else {
-                                    selectedIcon == shownComp
-                                }
+                                val cardDark = palette != IconPalette.MONET && (currentSpec.pinnedDark || systemDark)
                                 IconOptionCard(
                                     label = stringResource(id = labelRes),
-                                    componentClass = shownComp,
-                                    selected = isSel,
-                                    forceDayPreview = !isDarkPinned && !useThemed,
+                                    spec = cardSpec,
+                                    isDark = cardDark,
+                                    selected = currentSpec.palette == palette,
                                     modifier = Modifier.weight(1f),
-                                    onClick = {
-                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                        val target = if (isDarkPinned) LauncherIcons.toDarkPinned(lightComp) else lightComp
-                                        selectedIcon = target
-                                        if (useThemed) {
-                                            useThemed = false
-                                            context.appPreferences.useThemedIcon = false
-                                        }
-                                        context.appPreferences.appIcon = target
-                                        AppIconUtil.setIcon(target, isThemed = false)
-                                    }
+                                    onClick = { applyNewSpec(cardSpec) }
                                 )
                             }
                         }
                     }
-                    Text(
-                        text = stringResource(id = R.string.tip_app_icon_summary),
-                        style = MaterialTheme.typography.caption,
-                        color = ExtendedTheme.colors.textSecondary,
-                        modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 12.dp)
-                    )
+
+                    CardDivider()
+
+                    // 4. 底部清爽开关：常驻暗色水晶
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable(
+                                enabled = !isMonet,
+                                interactionSource = remember { MutableInteractionSource() },
+                                indication = null,
+                                onClick = {
+                                    applyNewSpec(currentSpec.copy(pinnedDark = !currentSpec.pinnedDark))
+                                }
+                            )
+                            .padding(horizontal = 16.dp, vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Icon(
+                            imageVector = if (isMonet) Icons.Rounded.AutoAwesome else Icons.Rounded.NightsStay,
+                            contentDescription = null,
+                            tint = if (isMonet) ExtendedTheme.colors.textSecondary.copy(alpha = 0.55f)
+                            else ExtendedTheme.colors.primary,
+                            modifier = Modifier.size(22.dp)
+                        )
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = stringResource(id = R.string.icon_mode_dark),
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.Medium,
+                                color = if (isMonet) ExtendedTheme.colors.textSecondary else ExtendedTheme.colors.text
+                            )
+                            Spacer(modifier = Modifier.height(2.dp))
+                            Text(
+                                text = stringResource(
+                                    id = if (isMonet) R.string.icon_pinned_dark_monet_hint
+                                    else R.string.icon_pinned_dark_summary
+                                ),
+                                fontSize = 12.sp,
+                                color = ExtendedTheme.colors.textSecondary
+                            )
+                        }
+                        FluxSwitch(
+                            checked = !isMonet && currentSpec.pinnedDark,
+                            enabled = !isMonet,
+                            onCheckedChange = { checked ->
+                                applyNewSpec(currentSpec.copy(pinnedDark = checked))
+                            }
+                        )
+                    }
                 }
             }
 
@@ -993,71 +1151,74 @@ private fun VariantCard(
 }
 
 /**
- * 应用图标选项卡：经 PackageManager 解析对应 launcher alias 的实际图标做预览。
+ * 应用图标选项卡：直接复用原生满铺圆角矢量绘制，杜绝系统 AdaptiveIcon 圆形裁切露白边。
  */
 @Composable
 private fun IconOptionCard(
     label: String,
-    componentClass: String,
+    spec: IconSpec,
+    isDark: Boolean,
     selected: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    forceDayPreview: Boolean = false,
 ) {
-    val context = LocalContext.current
-    val density = LocalDensity.current
-    val iconSizePx = remember(density) { with(density) { 58.dp.roundToPx() } }
-    val iconBitmap = remember(componentClass, iconSizePx, forceDayPreview) {
-        runCatching {
-            val pm = context.packageManager
-            val info = pm.getActivityInfo(
-                ComponentName(context, componentClass),
-                PackageManager.MATCH_DISABLED_COMPONENTS or PackageManager.GET_META_DATA
-            )
-            val drawableId = info.icon.takeIf { it != 0 }
-                ?: info.applicationInfo.icon.takeIf { it != 0 }
-                ?: return@runCatching null
-            val resContext = if (forceDayPreview) {
-                val dayCfg = Configuration(context.resources.configuration).apply {
-                    uiMode = (uiMode and Configuration.UI_MODE_NIGHT_MASK.inv()) or Configuration.UI_MODE_NIGHT_NO
-                }
-                context.createConfigurationContext(dayCfg)
-            } else {
-                context
-            }
-            ResourcesCompat.getDrawable(resContext.resources, drawableId, resContext.theme)
-        }.getOrNull()?.toBitmap(iconSizePx, iconSizePx)
-    }
+    val ringColor by animateColorAsState(
+        targetValue = if (selected) ExtendedTheme.colors.primary else Color.Transparent,
+        animationSpec = tween(durationMillis = MotionTokens.DurationFast),
+        label = "iconOptionRing"
+    )
     Column(
         modifier = modifier,
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Box(
             modifier = Modifier
-                .size(56.dp)
-                .clip(RoundedCornerShape(14.dp))
+                .size(62.dp)
+                .clip(RoundedCornerShape(17.dp))
                 .border(
-                    width = if (selected) 2.dp else 0.5.dp,
-                    color = if (selected) MaterialTheme.colors.primary
-                    else ExtendedTheme.colors.divider.copy(alpha = 0.6f),
-                    shape = RoundedCornerShape(14.dp)
+                    width = if (selected) 2.dp else 1.dp,
+                    color = if (selected) ringColor else ExtendedTheme.colors.divider.copy(alpha = 0.45f),
+                    shape = RoundedCornerShape(17.dp)
                 )
+                .padding(3.dp)
                 .debounceClickable(onClick = onClick),
             contentAlignment = Alignment.Center
         ) {
-            if (iconBitmap != null) {
-                Image(
-                    bitmap = iconBitmap.asImageBitmap(),
-                    contentDescription = label,
-                    modifier = Modifier.fillMaxSize()
-                )
+            FluxTieBrandIconCanvas(
+                spec = spec,
+                isDark = isDark,
+                introProgress = 1f,
+                shape = RoundedCornerShape(14.dp),
+                modifier = Modifier.fillMaxSize()
+            )
+            if (selected) {
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.BottomEnd)
+                        .padding(2.dp)
+                        .size(16.dp)
+                        .clip(CircleShape)
+                        .background(ExtendedTheme.colors.primary)
+                        .border(1.5.dp, ExtendedTheme.colors.card, CircleShape),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Check,
+                        contentDescription = stringResource(id = R.string.desc_checked),
+                        tint = ExtendedTheme.colors.onAccent,
+                        modifier = Modifier.size(10.dp)
+                    )
+                }
             }
         }
-        Spacer(modifier = Modifier.height(4.dp))
+        Spacer(modifier = Modifier.height(6.dp))
         Text(
             text = label,
-            style = MaterialTheme.typography.caption,
-            color = if (selected) MaterialTheme.colors.primary else ExtendedTheme.colors.textSecondary
+            fontSize = 11.5.sp,
+            fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
+            color = if (selected) ExtendedTheme.colors.primary else ExtendedTheme.colors.textSecondary,
+            maxLines = 1,
+            textAlign = TextAlign.Center
         )
     }
 }

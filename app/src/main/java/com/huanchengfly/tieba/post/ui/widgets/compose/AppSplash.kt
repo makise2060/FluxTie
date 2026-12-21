@@ -1,9 +1,7 @@
 package com.huanchengfly.tieba.post.ui.widgets.compose
 
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.CubicBezierEasing
-import androidx.compose.animation.core.keyframes
-import androidx.compose.animation.core.EaseInCubic
-import androidx.compose.animation.core.EaseOutCubic
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
@@ -12,14 +10,15 @@ import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.keyframes
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.updateTransition
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -32,9 +31,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.unit.Dp
 import androidx.compose.material.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -44,34 +40,45 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.RoundRect
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.graphics.drawscope.scale
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.huanchengfly.tieba.post.BuildConfig
 import com.huanchengfly.tieba.post.R
 import com.huanchengfly.tieba.post.ui.common.anim.MotionTokens
+import com.huanchengfly.tieba.post.ui.common.theme.compose.ExtendedTheme
+import com.huanchengfly.tieba.post.utils.IconPalette
+import com.huanchengfly.tieba.post.utils.IconShape
+import com.huanchengfly.tieba.post.utils.IconSpec
 import com.huanchengfly.tieba.post.utils.LauncherIcons
 import com.huanchengfly.tieba.post.utils.StartupMetrics
 import com.huanchengfly.tieba.post.utils.appPreferences
-import androidx.core.graphics.drawable.toBitmap
-import com.huanchengfly.tieba.post.ui.common.theme.compose.ExtendedTheme
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.launch
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
@@ -109,21 +116,55 @@ object SplashState {
     }
 }
 
-/** 启动屏字体:Roboto(Google Material 官方字体) */
 private val SplashFontFamily = FontFamily(
     Font(R.font.roboto_regular),
     Font(R.font.roboto_medium, FontWeight.Medium),
 )
 
-// 物理流体浮力阻尼曲线：起步推力充沛，末端极其舒缓柔美
+// 物理流体浮力阻尼曲线：起步推力充沛，末端舒缓柔和
 private val FluidBuoyancyEasing = CubicBezierEasing(0.18f, 1.0f, 0.22f, 1.0f)
 
+private data class BrandColorTokens(
+    val primary: Color,
+    val secondary: Color,
+    val tertiary: Color,
+)
+
+@Composable
+private fun rememberBrandColorTokens(spec: IconSpec, isDarkSurface: Boolean): BrandColorTokens {
+    val monetPrimary = colorResource(id = R.color.ic_launcher_new_themed_background)
+    val monetLight = colorResource(id = R.color.ic_launcher_new_themed_foreground_1)
+    return when (spec.palette) {
+        IconPalette.AURORA -> if (isDarkSurface) {
+            BrandColorTokens(Color(0xFF60A5FA), Color(0xFF38BDF8), Color(0xFFC084FC))
+        } else {
+            BrandColorTokens(Color(0xFF2563EB), Color(0xFF06B6D4), Color(0xFF8B5CF6))
+        }
+        IconPalette.HORIZON -> if (isDarkSurface) {
+            BrandColorTokens(Color(0xFF38BDF8), Color(0xFF60A5FA), Color(0xFFFBBF24))
+        } else {
+            BrandColorTokens(Color(0xFF1D4ED8), Color(0xFF0284C7), Color(0xFFF59E0B))
+        }
+        IconPalette.GLACIER -> if (isDarkSurface) {
+            BrandColorTokens(Color(0xFF38BDF8), Color(0xFF5EEAD4), Color(0xFF2DD4BF))
+        } else {
+            BrandColorTokens(Color(0xFF1D4ED8), Color(0xFF0284C7), Color(0xFF0D9488))
+        }
+        IconPalette.MONET -> BrandColorTokens(
+            primary = if (isDarkSurface) monetLight else monetPrimary,
+            secondary = lerpColor(monetPrimary, monetLight, 0.55f),
+            tertiary = monetLight,
+        )
+    }
+}
+
 /**
- * 应用内启动屏（方案 C 一镜到底流体编排终极版）：
- * 1. 物理同源锚定（0~100ms）：Logo 严格处于屏幕物理中心（160dp 满态），零偏差承接系统 SplashScreen 双水滴撞击碰撞终态。
- * 2. 流体浮力升腾（100~800ms）：Logo 伴随流体微摇摆（-2.2° -> +0.8° -> 0°）平滑升腾至 -142dp，等比收敛至 83dp 头部徽标。
- * 3. 品牌字间距舒展与徽章液态拉伸展开（320~860ms）：FluxTie 英文自 1.sp 优雅扩展至 3.5.sp；“为兴趣而生”专属流光徽章从中心水滴向两侧液态延展，留下 78dp 黄金留白。
- * 4. 极致退场：首页数据就绪后轻柔升腾淡出，底栏与帖子流迎面涌出。
+ * 应用内启动屏（完全同步当前所选图标造型与色阶的确定性双阶段编排）：
+ * 1. 系统启动窗零延迟交接后，按当前用户选中的 [IconSpec]（几何图形 / 液态文字 × 4 色阶 × 浅暗双态）
+ *    确定性播放 560ms 专属分层矢量展开动效；
+ * 2. 紧接着伴随流体浮力曲线平滑升腾至顶部徽标位，展开 FluxTie 品牌大标、同步图标三色阶的
+ *    「为兴趣而生」流光徽章与液态水球 Loading；
+ * 3. 首页数据就绪后轻柔上浮淡出，无闪烁、不随机、全造型严格同步。
  */
 @Composable
 fun AppSplashOverlay() {
@@ -135,64 +176,74 @@ fun AppSplashOverlay() {
         }
         return
     }
+
+    val activeSpec = remember {
+        LauncherIcons.resolveSpec(
+            icon = context.appPreferences.appIcon,
+            useThemed = context.appPreferences.useThemedIcon
+        )
+    }
+    val systemDark = isSystemInDarkTheme()
+    val effectiveIconDark = activeSpec.pinnedDark || (activeSpec.palette != IconPalette.MONET && systemDark)
+    val brandTokens = rememberBrandColorTokens(activeSpec, isDarkSurface = ExtendedTheme.colors.isNightMode)
+
     var visible by remember { mutableStateOf(true) }
     var isHeaderStage by remember { mutableStateOf(false) }
 
-    // 1. 一镜到底核心动效：Logo 伴随流体浮力曲线升腾（-142dp）并等比收敛至 83dp
+    // 阶段一：图标内部元素专属分层入场进度（0f -> 1f，580ms 确定性完整播放）
+    val iconIntro = remember { Animatable(0f) }
+
+    // 阶段二：一镜到底流体浮力升腾至头部徽标位
     val logoTranslateY by animateDpAsState(
-        targetValue = if (isHeaderStage) (-142).dp else 0.dp,
-        animationSpec = tween(durationMillis = 680, easing = FluidBuoyancyEasing),
+        targetValue = if (isHeaderStage) (-136).dp else 0.dp,
+        animationSpec = tween(durationMillis = 640, easing = FluidBuoyancyEasing),
         label = "logoTranslateY"
     )
     val logoScale by animateFloatAsState(
-        targetValue = if (isHeaderStage) 0.52f else 1.0f,
-        animationSpec = tween(durationMillis = 680, easing = FluidBuoyancyEasing),
+        targetValue = if (isHeaderStage) 0.56f else 1.0f,
+        animationSpec = tween(durationMillis = 640, easing = FluidBuoyancyEasing),
         label = "logoScale"
     )
-
-    // 水流浮力微摇摆动效：上浮时伴随轻微惯性后掠倾角，到位后柔和归正
     val logoRotation by animateFloatAsState(
         targetValue = if (isHeaderStage) 0.0f else 0.0f,
         animationSpec = keyframes {
-            durationMillis = 680
+            durationMillis = 640
             0.0f at 0
-            -2.4f at 220 with FluidBuoyancyEasing
-            0.8f at 480 with FluidBuoyancyEasing
-            0.0f at 680
+            -2.2f at 210
+            0.7f at 460
+            0.0f at 640
         },
         label = "logoRotation"
     )
 
-    // 2. 品牌大标 FluxTie 字间距优雅延展 (从凝聚 1.sp 展开到大气舒展的 3.5.sp)
+    // 品牌文字与流光徽章展开
     val brandLetterSpacing by animateFloatAsState(
         targetValue = if (isHeaderStage) 3.5f else 1.0f,
-        animationSpec = tween(durationMillis = 560, delayMillis = 200, easing = FluidBuoyancyEasing),
+        animationSpec = tween(durationMillis = 520, delayMillis = 160, easing = FluidBuoyancyEasing),
         label = "brandLetterSpacing"
     )
     val brandScale by animateFloatAsState(
-        targetValue = if (isHeaderStage) 1.0f else 0.88f,
-        animationSpec = tween(durationMillis = 560, delayMillis = 200, easing = FluidBuoyancyEasing),
+        targetValue = if (isHeaderStage) 1.0f else 0.90f,
+        animationSpec = tween(durationMillis = 520, delayMillis = 160, easing = FluidBuoyancyEasing),
         label = "brandScale"
     )
-
-    // 3. 专属流光徽章液态延展与文字浮现
     val contentRevealAlpha by animateFloatAsState(
         targetValue = if (isHeaderStage) 1.0f else 0.0f,
-        animationSpec = tween(durationMillis = 440, delayMillis = 240, easing = FluidBuoyancyEasing),
+        animationSpec = tween(durationMillis = 420, delayMillis = 180, easing = FluidBuoyancyEasing),
         label = "contentRevealAlpha"
     )
     val contentRevealSlide by animateDpAsState(
-        targetValue = if (isHeaderStage) 0.dp else 24.dp,
-        animationSpec = tween(durationMillis = 520, delayMillis = 220, easing = FluidBuoyancyEasing),
+        targetValue = if (isHeaderStage) 0.dp else 22.dp,
+        animationSpec = tween(durationMillis = 480, delayMillis = 180, easing = FluidBuoyancyEasing),
         label = "contentRevealSlide"
     )
     val badgeExpansion by animateFloatAsState(
         targetValue = if (isHeaderStage) 1.0f else 0.0f,
-        animationSpec = tween(durationMillis = 500, delayMillis = 280, easing = FluidBuoyancyEasing),
+        animationSpec = tween(durationMillis = 460, delayMillis = 220, easing = FluidBuoyancyEasing),
         label = "badgeExpansion"
     )
 
-    // 4. 整体退场过渡（开门交接）
+    // 整体退场过渡
     val transition = updateTransition(targetState = visible, label = "splashExit")
     val bgAlpha by transition.animateFloat(
         transitionSpec = { tween(durationMillis = MotionTokens.DurationSlow, easing = LinearEasing) },
@@ -213,29 +264,32 @@ fun AppSplashOverlay() {
 
     LaunchedEffect(Unit) {
         SplashState.reset()
-        // 1. 等待系统 SplashScreen 开始揭开交接（设置 3000ms 兜底避免极端无信号卡死）
+        // 等待系统启动窗交接（短超时兜底避免阻塞）
         val waitStart = System.currentTimeMillis()
-        while (!SplashState.systemSplashDismissed.value && (System.currentTimeMillis() - waitStart) < 3000L) {
-            delay(40)
+        while (!SplashState.systemSplashDismissed.value && (System.currentTimeMillis() - waitStart) < 1200L) {
+            delay(20)
         }
-        // 关闭启动屏动画时：系统启动屏揭开后直接退场，只保留交接遮罩作用（秒进主页）
         if (!context.appPreferences.splashAnimationEnabled) {
             visible = false
             SplashState.finished.value = true
             return@LaunchedEffect
         }
-        // 系统揭开透明遮罩后，在中心短暂稳定停留 100ms 确保视觉零顿挫，随后启动一镜到底升腾
-        delay(100)
-        isHeaderStage = true
-        val animStart = System.currentTimeMillis()
 
-        // 循环播放直到：加载完成且达到最短展示时长（1000ms 保证一镜到底完整呈现）；3s 超时兜底
-        val minDuration = 1000L
-        val timeout = 3000L
+        // 1. 完整确定性播放当前所选图标的专属分层展开动画（580ms）
+        iconIntro.animateTo(
+            targetValue = 1f,
+            animationSpec = tween(durationMillis = 580, easing = LinearEasing)
+        )
+
+        // 2. 图标优雅上浮，同步展开品牌大标与同色系流光徽章
+        isHeaderStage = true
+        val headerStart = System.currentTimeMillis()
+        val minHeaderDuration = 820L
+        val timeout = 2400L
         while (true) {
-            val elapsed = System.currentTimeMillis() - animStart
-            if ((SplashState.ready.value && elapsed >= minDuration) || elapsed >= timeout) break
-            delay(100)
+            val elapsed = System.currentTimeMillis() - headerStart
+            if ((SplashState.ready.value && elapsed >= minHeaderDuration) || elapsed >= timeout) break
+            delay(80)
         }
         visible = false
         SplashState.finished.value = true
@@ -249,7 +303,7 @@ fun AppSplashOverlay() {
                 .graphicsLayer { alpha = bgAlpha }
                 .background(splashBg)
         ) {
-            // 核心应用图标：初始 160dp 绝对居中，随着一镜到底上移至头部（-142dp），伴随微摇摆与等比缩放至 83dp
+            // 居中脉冲光晕 + 专属动态品牌图标
             Box(
                 modifier = Modifier
                     .align(Alignment.Center)
@@ -259,17 +313,48 @@ fun AppSplashOverlay() {
                         scaleY = logoScale * exitScale
                         rotationZ = logoRotation
                         alpha = exitAlpha
-                    }
+                    },
+                contentAlignment = Alignment.Center
             ) {
-                SplashBrandIcon(size = 160.dp)
+                // 柔和外圈极光脉冲波纹（随 introProgress 同步扩散淡出）
+                val haloProgress = iconIntro.value
+                val haloAlpha = (1f - haloProgress).coerceIn(0f, 1f) * 0.34f
+                if (haloAlpha > 0.01f) {
+                    Box(
+                        modifier = Modifier
+                            .size(160.dp)
+                            .graphicsLayer {
+                                val s = 0.96f + 0.36f * haloProgress
+                                scaleX = s
+                                scaleY = s
+                                alpha = haloAlpha
+                            }
+                            .clip(CircleShape)
+                            .border(
+                                width = 2.dp,
+                                brush = Brush.linearGradient(
+                                    listOf(brandTokens.secondary, brandTokens.tertiary)
+                                ),
+                                shape = CircleShape
+                            )
+                    )
+                }
+
+                FluxTieBrandIconCanvas(
+                    spec = activeSpec,
+                    isDark = effectiveIconDark,
+                    introProgress = iconIntro.value,
+                    shape = CircleShape,
+                    modifier = Modifier.size(160.dp)
+                )
             }
 
-            // 品牌文案与 Loading：在 Logo 上浮腾出充足空间后顺势跟随展开，与 Logo 底部保持足足 78dp 通透呼吸间距
+            // 品牌文案与液态水球 Loading
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 modifier = Modifier
                     .align(Alignment.Center)
-                    .offset(y = 52.dp)
+                    .offset(y = 54.dp)
                     .graphicsLayer {
                         translationY = (contentRevealSlide + exitTranslateY).toPx()
                         alpha = contentRevealAlpha * exitAlpha
@@ -277,7 +362,6 @@ fun AppSplashOverlay() {
                         scaleY = exitScale
                     }
             ) {
-                // 1. 品牌英文大标 (动态字间距舒展)
                 Text(
                     text = "FluxTie",
                     fontSize = 28.sp,
@@ -293,19 +377,17 @@ fun AppSplashOverlay() {
 
                 Spacer(modifier = Modifier.height(14.dp))
 
-                // 2. 核心专属特殊效果标语：“为兴趣而生”液态流光微胶囊徽章 (液态延展展开)
                 LiquidSloganBadge(
                     text = stringResource(id = R.string.splash_tagline),
+                    tokens = brandTokens,
                     expansionProgress = badgeExpansion
                 )
 
                 Spacer(modifier = Modifier.height(30.dp))
 
-                // 3. 液态水球 Loading
-                BlobLoading()
+                BlobLoading(accentColor = brandTokens.primary)
             }
 
-            // 底部版本号
             Text(
                 text = stringResource(id = R.string.summary_about_version, BuildConfig.VERSION_NAME),
                 fontSize = 13.sp,
@@ -321,20 +403,576 @@ fun AppSplashOverlay() {
 }
 
 /**
- * “为兴趣而生”专属液态流光徽章组件：
- * 1. 冰川天蓝、贴吧深蓝与加精琥珀星石三色液态流光渐变循环流动；
- * 2. 仿 iOS 27 液态玻璃微胶囊容器（极细微光流光边框 + 通透浅色冷底）；
- * 3. 伴随呼吸律动脉冲与两端星石微闪，呈现流动的社区生命力。
+ * FluxTie 全造型 × 全色阶 × 浅暗双态原生 Compose 矢量渲染与专属分层动画组件。
+ * 同时用于启动屏（160dp 圆形 1:1 动画）与外观设置页（满铺圆角无白边预览及实时动效演示）。
+ *
+ * @param spec 图标配置（几何图形 / 液态文字 × 极光星云 / 破晓流金 / 冰川极昼 / 动态莫奈 × 常驻暗色）
+ * @param isDark 是否渲染暗色熏黑水晶态（对 MONET 动态莫奈则由系统莫奈色板承载）
+ * @param introProgress 分层入场动画进度 [0f..1f]；传 1f 即完整静止态
+ * @param shape 容器裁切形状（启动屏传 CircleShape，设置页传 RoundedCornerShape(16.dp)，严丝合缝零白边）
+ */
+@Composable
+fun FluxTieBrandIconCanvas(
+    spec: IconSpec,
+    isDark: Boolean,
+    modifier: Modifier = Modifier,
+    introProgress: Float = 1f,
+    shape: Shape = RoundedCornerShape(16.dp),
+) {
+    val monetBg = colorResource(id = R.color.ic_launcher_new_themed_background)
+    val monetFg1 = colorResource(id = R.color.ic_launcher_new_themed_foreground_1)
+    val monetFg2 = colorResource(id = R.color.ic_launcher_new_themed_foreground_2)
+
+    Canvas(
+        modifier = modifier.clip(shape)
+    ) {
+        val progress = introProgress.coerceIn(0f, 1f)
+        when (spec.shape) {
+            IconShape.GEOMETRIC -> drawGeometricIcon(
+                palette = spec.palette,
+                isDark = isDark,
+                progress = progress,
+                monetBg = monetBg,
+                monetFg1 = monetFg1,
+                monetFg2 = monetFg2,
+            )
+            IconShape.LIQUID_TEXT -> drawLiquidTextIcon(
+                palette = spec.palette,
+                isDark = isDark,
+                progress = progress,
+                monetBg = monetBg,
+                monetFg1 = monetFg1,
+                monetFg2 = monetFg2,
+            )
+        }
+    }
+}
+
+private fun segProgress(p: Float, start: Float, end: Float): Float {
+    val raw = ((p - start) / (end - start)).coerceIn(0f, 1f)
+    return FastOutSlowInEasing.transform(raw)
+}
+
+private fun overshootProgress(p: Float, start: Float, end: Float): Float {
+    val t = ((p - start) / (end - start)).coerceIn(0f, 1f)
+    if (t <= 0f) return 0f
+    if (t >= 1f) return 1f
+    val c1 = 1.45f
+    val c3 = c1 + 1f
+    val u = t - 1f
+    return 1f + c3 * u * u * u + c1 * u * u
+}
+
+/**
+ * 造型一：几何图形（叠楼气泡帖 6A）—— 100% 还原 Liquid Glass × M3 多色阶与分层展开动画
+ */
+private fun DrawScope.drawGeometricIcon(
+    palette: IconPalette,
+    isDark: Boolean,
+    progress: Float,
+    monetBg: Color,
+    monetFg1: Color,
+    monetFg2: Color,
+) {
+    // 将 [4..96] 的 92×92 视觉区域满铺映射到 Canvas 宽高
+    val s = size.minDimension / 92f
+    fun x(v: Float) = (v - 4f) * s
+    fun y(v: Float) = (v - 4f) * s
+    fun d(v: Float) = v * s
+
+    val isMonet = palette == IconPalette.MONET
+    val darkStyle = !isMonet && isDark
+
+    // 1. 背景渐变与双极光球
+    val bgColors = when {
+        isMonet -> listOf(lerpColor(monetBg, Color.White, 0.14f), monetBg, lerpColor(monetBg, Color.Black, 0.16f))
+        darkStyle -> when (palette) {
+            IconPalette.AURORA -> listOf(Color(0xFF141826), Color(0xFF0B0E17), Color(0xFF07090F))
+            IconPalette.HORIZON -> listOf(Color(0xFF141926), Color(0xFF0B0F18), Color(0xFF07090F))
+            else -> listOf(Color(0xFF111B27), Color(0xFF0A1018), Color(0xFF06090F))
+        }
+        else -> when (palette) {
+            IconPalette.AURORA -> listOf(Color(0xFF1D4ED8), Color(0xFF2563EB), Color(0xFF312E81))
+            IconPalette.HORIZON -> listOf(Color(0xFF0284C7), Color(0xFF1D4ED8), Color(0xFF1E3A8A))
+            else -> listOf(Color(0xFF0284C7), Color(0xFF1D4ED8), Color(0xFF1E3A8A))
+        }
+    }
+    drawRect(
+        brush = Brush.linearGradient(
+            colors = bgColors,
+            start = Offset(x(10f), y(0f)),
+            end = Offset(x(90f), y(100f))
+        )
+    )
+
+    val (orb1Color, orb1Alpha, orb2Color, orb2Alpha) = when {
+        isMonet -> Quadruple(monetFg1, 0.42f, Color.White, 0.16f)
+        darkStyle -> when (palette) {
+            IconPalette.AURORA -> Quadruple(Color(0xFF2563EB), 0.44f, Color(0xFF9333EA), 0.40f)
+            IconPalette.HORIZON -> Quadruple(Color(0xFF0284C7), 0.44f, Color(0xFFF59E0B), 0.24f)
+            else -> Quadruple(Color(0xFF0284C7), 0.44f, Color(0xFF0D9488), 0.36f)
+        }
+        else -> when (palette) {
+            IconPalette.AURORA -> Quadruple(Color(0xFF22D3EE), 0.56f, Color(0xFFA855F7), 0.50f)
+            IconPalette.HORIZON -> Quadruple(Color(0xFF38BDF8), 0.60f, Color(0xFF3B82F6), 0.40f)
+            else -> Quadruple(Color(0xFF2DD4BF), 0.54f, Color(0xFF38BDF8), 0.50f)
+        }
+    }
+    drawSoftOrb(Offset(x(22f), y(20f)), d(48f), orb1Color, orb1Alpha)
+    drawSoftOrb(Offset(x(78f), y(78f)), d(50f), orb2Color, orb2Alpha)
+
+    val (c1Start, c1End, c1Alpha) = when {
+        isMonet -> Triple(monetFg1, monetFg1, 0.52f)
+        palette == IconPalette.AURORA -> Triple(Color(0xFFC084FC), Color(if (darkStyle) 0xFF7C3AED else 0xFF8B5CF6), 0.90f)
+        palette == IconPalette.HORIZON -> Triple(Color(if (darkStyle) 0xFFFBBF24 else 0xFFFCD34D), Color(0xFFF97316), 0.93f)
+        else -> Triple(Color(if (darkStyle) 0xFF2DD4BF else 0xFF5EEAD4), Color(if (darkStyle) 0xFF0D9488 else 0xFF14B8A6), 0.92f)
+    }
+    val (c2Start, c2End, c2Alpha) = when {
+        isMonet -> Triple(monetFg1, monetFg1, 0.78f)
+        palette == IconPalette.AURORA -> Triple(Color(if (darkStyle) 0xFF38BDF8 else 0xFF67E8F9), Color(if (darkStyle) 0xFF2563EB else 0xFF38BDF8), if (darkStyle) 0.90f else 0.82f)
+        palette == IconPalette.HORIZON -> Triple(Color(if (darkStyle) 0xFF38BDF8 else 0xFF7DD3FC), Color(if (darkStyle) 0xFF2563EB else 0xFF38BDF8), if (darkStyle) 0.90f else 0.82f)
+        else -> Triple(Color(if (darkStyle) 0xFF38BDF8 else 0xFF7DD3FC), Color(if (darkStyle) 0xFF2563EB else 0xFF0EA5E9), if (darkStyle) 0.90f else 0.82f)
+    }
+
+    // 2. 后卡 1：错落上浮并旋转展开至 +5°
+    val p1 = segProgress(progress, 0.00f, 0.52f)
+    val o1 = overshootProgress(progress, 0.00f, 0.56f)
+    if (p1 > 0.01f) {
+        val dy = d(15f) * (1f - o1)
+        val rot = -6f + 11f * o1
+        val sc = 0.74f + 0.26f * o1
+        rotate(degrees = rot, pivot = Offset(x(53f), y(30f))) {
+            scale(scale = sc, pivot = Offset(x(53f), y(30f))) {
+                translate(top = dy) {
+                    drawRoundRect(
+                        brush = Brush.linearGradient(
+                            listOf(c1Start.copy(alpha = c1Alpha * p1), c1End.copy(alpha = c1Alpha * p1)),
+                            start = Offset(x(30f), y(16.5f)),
+                            end = Offset(x(74f), y(44.5f))
+                        ),
+                        topLeft = Offset(x(30f), y(16.5f)),
+                        size = Size(d(44f), d(28f)),
+                        cornerRadius = CornerRadius(d(10.5f), d(10.5f))
+                    )
+                    drawRoundRect(
+                        color = Color.White.copy(alpha = 0.65f * p1),
+                        topLeft = Offset(x(30f), y(16.5f)),
+                        size = Size(d(44f), d(28f)),
+                        cornerRadius = CornerRadius(d(10.5f), d(10.5f)),
+                        style = Stroke(width = d(1.0f))
+                    )
+                }
+            }
+        }
+    }
+
+    // 3. 中卡 2：反向扇入至 -3.5°
+    val p2 = segProgress(progress, 0.12f, 0.64f)
+    val o2 = overshootProgress(progress, 0.12f, 0.68f)
+    if (p2 > 0.01f) {
+        val dy = d(13f) * (1f - o2)
+        val rot = 5f - 8.5f * o2
+        val sc = 0.78f + 0.22f * o2
+        rotate(degrees = rot, pivot = Offset(x(48f), y(40f))) {
+            scale(scale = sc, pivot = Offset(x(48f), y(40f))) {
+                translate(top = dy) {
+                    drawRoundRect(
+                        brush = Brush.linearGradient(
+                            listOf(c2Start.copy(alpha = c2Alpha * p2), c2End.copy(alpha = c2Alpha * p2)),
+                            start = Offset(x(23f), y(25.5f)),
+                            end = Offset(x(76f), y(58.5f))
+                        ),
+                        topLeft = Offset(x(23f), y(25.5f)),
+                        size = Size(d(53f), d(33f)),
+                        cornerRadius = CornerRadius(d(12.5f), d(12.5f))
+                    )
+                    drawRoundRect(
+                        color = Color.White.copy(alpha = 0.75f * p2),
+                        topLeft = Offset(x(23f), y(25.5f)),
+                        size = Size(d(53f), d(33f)),
+                        cornerRadius = CornerRadius(d(12.5f), d(12.5f)),
+                        style = Stroke(width = d(1.1f))
+                    )
+                }
+            }
+        }
+    }
+
+    // 4. 前层磨砂液态玻璃社区气泡主卡
+    val p3 = segProgress(progress, 0.24f, 0.74f)
+    val o3 = overshootProgress(progress, 0.24f, 0.78f)
+    if (p3 > 0.01f) {
+        val dy = d(10f) * (1f - o3)
+        val sc = 0.82f + 0.18f * o3
+        val heroPath = buildForumBubblePath(
+            left = x(18f), top = y(37f), right = x(82f), bottom = y(79.2f),
+            bigR = d(15.5f), tailR = d(4.2f)
+        )
+        scale(scale = sc, pivot = Offset(x(50f), y(58f))) {
+            translate(top = dy) {
+                // 柔和环境投影
+                translate(top = d(3.2f)) {
+                    drawPath(heroPath, color = Color(0xFF020817).copy(alpha = (if (darkStyle) 0.36f else 0.18f) * p3))
+                }
+                // 玻璃本体填充
+                val heroColors = when {
+                    isMonet -> listOf(Color.White.copy(alpha = 0.96f * p3), Color.White.copy(alpha = 0.90f * p3))
+                    darkStyle -> when (palette) {
+                        IconPalette.AURORA -> listOf(Color(0xFF60A5FA).copy(alpha = 0.60f * p3), Color(0xFF1E3A8A).copy(alpha = 0.84f * p3), Color(0xFF0F172A).copy(alpha = 0.93f * p3))
+                        IconPalette.HORIZON -> listOf(Color(0xFF38BDF8).copy(alpha = 0.60f * p3), Color(0xFF1E40AF).copy(alpha = 0.84f * p3), Color(0xFF0F172A).copy(alpha = 0.93f * p3))
+                        else -> listOf(Color(0xFF38BDF8).copy(alpha = 0.60f * p3), Color(0xFF1E3A8A).copy(alpha = 0.84f * p3), Color(0xFF0C1426).copy(alpha = 0.93f * p3))
+                    }
+                    else -> listOf(
+                        Color.White.copy(alpha = 0.96f * p3),
+                        Color(0xFFF6FAFF).copy(alpha = 0.91f * p3),
+                        Color(0xFFE6F2FF).copy(alpha = 0.87f * p3)
+                    )
+                }
+                drawPath(
+                    path = heroPath,
+                    brush = Brush.linearGradient(
+                        colors = heroColors,
+                        start = Offset(x(24f), y(37f)),
+                        end = Offset(x(78f), y(79f))
+                    )
+                )
+
+                // 内部光学彩晕折射 + 顶部弧唇高光
+                clipPath(heroPath) {
+                    if (!isMonet) {
+                        val refrA = (if (darkStyle) 0.46f else 0.32f) * p3
+                        drawSoftOrb(Offset(x(62f), y(36f)), d(24f), c1Start, refrA)
+                        drawSoftOrb(Offset(x(36f), y(40f)), d(26f), c2Start, refrA)
+                    }
+                    drawRect(
+                        brush = Brush.verticalGradient(
+                            colors = listOf(Color.White.copy(alpha = (if (darkStyle) 0.34f else 0.56f) * p3), Color.Transparent),
+                            startY = y(37f),
+                            endY = y(43.5f)
+                        ),
+                        topLeft = Offset(x(18f), y(37f)),
+                        size = Size(d(64f), d(6.5f))
+                    )
+                }
+
+                // 双峰液态玻璃高光描边
+                drawPath(
+                    path = heroPath,
+                    brush = Brush.linearGradient(
+                        colors = listOf(
+                            Color.White.copy(alpha = (if (darkStyle) 0.92f else 0.98f) * p3),
+                            (if (darkStyle) Color(0xFF7DD3FC) else Color.White).copy(alpha = 0.26f * p3),
+                            (if (darkStyle) c1Start else c2Start).copy(alpha = 0.74f * p3),
+                        ),
+                        start = Offset(x(20f), y(37f)),
+                        end = Offset(x(82f), y(79f))
+                    ),
+                    style = Stroke(width = d(1.3f))
+                )
+
+                // 5. 超椭圆头像 Q 弹绽放
+                val avScale = overshootProgress(progress, 0.46f, 0.86f)
+                val (avStart, avEnd) = when {
+                    isMonet -> monetFg2 to monetFg2
+                    darkStyle -> when (palette) {
+                        IconPalette.AURORA -> Color(0xFFA78BFA) to Color(0xFF38BDF8)
+                        IconPalette.HORIZON -> Color(0xFFFCD34D) to Color(0xFFF97316)
+                        else -> Color(0xFF5EEAD4) to Color(0xFF14B8A6)
+                    }
+                    else -> when (palette) {
+                        IconPalette.AURORA -> Color(0xFF6366F1) to Color(0xFF2563EB)
+                        IconPalette.HORIZON -> Color(0xFFF59E0B) to Color(0xFFEA580C)
+                        else -> Color(0xFF0D9488) to Color(0xFF0284C7)
+                    }
+                }
+                if (avScale > 0.01f) {
+                    scale(scale = avScale, pivot = Offset(x(32f), y(58f))) {
+                        drawRoundRect(
+                            brush = Brush.linearGradient(listOf(avStart, avEnd), Offset(x(25.5f), y(51.5f)), Offset(x(38.5f), y(64.5f))),
+                            topLeft = Offset(x(25.5f), y(51.5f)),
+                            size = Size(d(13f), d(13f)),
+                            cornerRadius = CornerRadius(d(4.6f), d(4.6f))
+                        )
+                        drawRoundRect(
+                            color = Color.White.copy(alpha = 0.48f),
+                            topLeft = Offset(x(25.5f), y(51.5f)),
+                            size = Size(d(13f), d(13f)),
+                            cornerRadius = CornerRadius(d(4.6f), d(4.6f)),
+                            style = Stroke(width = d(0.8f))
+                        )
+                    }
+                }
+
+                // 6. 双行帖流胶囊自左向右流式伸展
+                val b1Prog = overshootProgress(progress, 0.56f, 0.92f).coerceIn(0f, 1.06f)
+                val b2Prog = overshootProgress(progress, 0.66f, 1.00f).coerceIn(0f, 1.06f)
+                val (b1Start, b1End) = when {
+                    isMonet -> monetFg2 to monetFg2
+                    darkStyle -> Color.White to Color(0xFFE0F2FE)
+                    else -> Color(0xFF1E3A8A) to Color(0xFF2563EB)
+                }
+                val (b2Start, b2End) = when {
+                    isMonet -> monetFg1 to monetFg1
+                    darkStyle -> when (palette) {
+                        IconPalette.AURORA -> Color(0xFFC4B5FD) to Color(0xFF7DD3FC)
+                        IconPalette.HORIZON -> Color(0xFF7DD3FC) to Color(0xFF38BDF8)
+                        else -> Color(0xFF7DD3FC) to Color(0xFF5EEAD4)
+                    }
+                    else -> when (palette) {
+                        IconPalette.AURORA -> Color(0xFF7C3AED) to Color(0xFF0EA5E9)
+                        IconPalette.HORIZON -> Color(0xFF0284C7) to Color(0xFF38BDF8)
+                        else -> Color(0xFF0891B2) to Color(0xFF14B8A6)
+                    }
+                }
+                if (b1Prog > 0.02f) {
+                    val w1 = d(27.5f) * b1Prog
+                    drawRoundRect(
+                        brush = Brush.horizontalGradient(listOf(b1Start, b1End), x(43f), x(43f) + w1),
+                        topLeft = Offset(x(43f), y(51.8f)),
+                        size = Size(w1, d(5.6f)),
+                        cornerRadius = CornerRadius(d(2.8f), d(2.8f))
+                    )
+                }
+                if (b2Prog > 0.02f) {
+                    val w2 = d(18.5f) * b2Prog
+                    drawRoundRect(
+                        brush = Brush.horizontalGradient(listOf(b2Start.copy(alpha = 0.92f), b2End.copy(alpha = 0.92f)), x(43f), x(43f) + w2),
+                        topLeft = Offset(x(43f), y(61.2f)),
+                        size = Size(w2, d(5.0f)),
+                        cornerRadius = CornerRadius(d(2.5f), d(2.5f))
+                    )
+                }
+            }
+        }
+    }
+}
+
+/**
+ * 造型二：液态文字（棱镜折流 F，方案 4）—— 100% 还原三色阶折光与分层滑入动画
+ */
+private fun DrawScope.drawLiquidTextIcon(
+    palette: IconPalette,
+    isDark: Boolean,
+    progress: Float,
+    monetBg: Color,
+    monetFg1: Color,
+    monetFg2: Color,
+) {
+    val s = size.minDimension / 92f
+    fun x(v: Float) = (v - 4f) * s
+    fun y(v: Float) = (v - 4f) * s
+    fun d(v: Float) = v * s
+
+    val isMonet = palette == IconPalette.MONET
+    val darkStyle = !isMonet && isDark
+
+    // 1. 背景表面与极光球
+    val bgColors = when {
+        isMonet -> listOf(lerpColor(monetBg, Color.White, 0.14f), monetBg, lerpColor(monetBg, Color.Black, 0.16f))
+        darkStyle -> when (palette) {
+            IconPalette.AURORA -> listOf(Color(0xFF141826), Color(0xFF0B0E17), Color(0xFF07090F))
+            IconPalette.HORIZON -> listOf(Color(0xFF141926), Color(0xFF0B0F18), Color(0xFF07090F))
+            else -> listOf(Color(0xFF111B27), Color(0xFF0A1018), Color(0xFF06090F))
+        }
+        else -> when (palette) {
+            IconPalette.AURORA -> listOf(Color(0xFFF5F7FF), Color(0xFFE8EEFF), Color(0xFFEDE9FE))
+            IconPalette.HORIZON -> listOf(Color(0xFFF6FAFF), Color(0xFFE6F0FF), Color(0xFFFFF4E6))
+            else -> listOf(Color(0xFFF2FBFF), Color(0xFFE2F2FE), Color(0xFFE6FFFA))
+        }
+    }
+    drawRect(
+        brush = Brush.linearGradient(bgColors, Offset(x(10f), y(0f)), Offset(x(90f), y(100f)))
+    )
+
+    val (orb1Color, orb1Alpha, orb2Color, orb2Alpha) = when {
+        isMonet -> Quadruple(monetFg1, 0.36f, Color.White, 0.14f)
+        darkStyle -> when (palette) {
+            IconPalette.AURORA -> Quadruple(Color(0xFF2563EB), 0.44f, Color(0xFF9333EA), 0.40f)
+            IconPalette.HORIZON -> Quadruple(Color(0xFF0284C7), 0.44f, Color(0xFFF59E0B), 0.24f)
+            else -> Quadruple(Color(0xFF0284C7), 0.44f, Color(0xFF0D9488), 0.36f)
+        }
+        else -> when (palette) {
+            IconPalette.AURORA -> Quadruple(Color(0xFF22D3EE), 0.22f, Color(0xFFA855F7), 0.18f)
+            IconPalette.HORIZON -> Quadruple(Color(0xFF38BDF8), 0.22f, Color(0xFF3B82F6), 0.16f)
+            else -> Quadruple(Color(0xFF2DD4BF), 0.22f, Color(0xFF38BDF8), 0.18f)
+        }
+    }
+    drawSoftOrb(Offset(x(22f), y(20f)), d(44f), orb1Color, orb1Alpha)
+    drawSoftOrb(Offset(x(78f), y(78f)), d(46f), orb2Color, orb2Alpha)
+
+    val (pil0, pil1) = when {
+        isMonet -> Color.White.copy(alpha = 0.96f) to Color.White.copy(alpha = 0.88f)
+        darkStyle -> when (palette) {
+            IconPalette.AURORA -> Color(0xFF60A5FA) to Color(0xFF2563EB)
+            IconPalette.HORIZON -> Color(0xFF60A5FA) to Color(0xFF1D4ED8)
+            else -> Color(0xFF38BDF8) to Color(0xFF1D4ED8)
+        }
+        else -> when (palette) {
+            IconPalette.AURORA -> Color(0xFF2563EB) to Color(0xFF1E3A8A)
+            else -> Color(0xFF1D4ED8) to Color(0xFF1E3A8A)
+        }
+    }
+    val (mid0, mid1) = when {
+        isMonet -> monetFg1 to lerpColor(monetFg1, Color.White, 0.18f)
+        palette == IconPalette.AURORA -> Color(if (darkStyle) 0xFFC084FC else 0xFFA855F7) to Color(if (darkStyle) 0xFF7C3AED else 0xFF6366F1)
+        palette == IconPalette.HORIZON -> Color(0xFFFBBF24) to Color(0xFFF97316)
+        else -> Color(0xFF2DD4BF) to Color(0xFF0D9488)
+    }
+    val (top0, top1) = when {
+        isMonet -> Color.White.copy(alpha = 0.90f) to monetFg1.copy(alpha = 0.72f)
+        darkStyle -> Color(0xFF38BDF8).copy(alpha = 0.84f) to Color(0xFF2563EB).copy(alpha = 0.68f)
+        palette == IconPalette.AURORA -> Color(0xFF22D3EE).copy(alpha = 0.86f) to Color(0xFF2563EB).copy(alpha = 0.78f)
+        else -> Color(0xFF38BDF8).copy(alpha = 0.86f) to Color(0xFF0284C7).copy(alpha = 0.78f)
+    }
+
+    // 底部双色焦散微光
+    val causticP = segProgress(progress, 0.20f, 0.90f)
+    if (!isMonet && causticP > 0.01f) {
+        drawSoftOrb(Offset(x(33f), y(79f)), d(18f), pil0, (if (darkStyle) 0.44f else 0.24f) * causticP)
+        drawSoftOrb(Offset(x(56f), y(63f)), d(20f), mid0, (if (darkStyle) 0.40f else 0.24f) * causticP)
+    }
+
+    // 2. 垂直蓝晶立柱自下而上破光升起
+    val p1 = segProgress(progress, 0.00f, 0.56f)
+    val o1 = overshootProgress(progress, 0.00f, 0.60f)
+    if (p1 > 0.01f) {
+        val hPil = d(58f) * o1.coerceIn(0f, 1.04f)
+        val topPil = y(79f) - hPil
+        drawRoundRect(
+            brush = Brush.linearGradient(listOf(pil0.copy(alpha = pil0.alpha * p1), pil1.copy(alpha = pil1.alpha * p1)), Offset(x(24f), topPil), Offset(x(42.5f), y(79f))),
+            topLeft = Offset(x(24f), topPil),
+            size = Size(d(18.5f), hPil),
+            cornerRadius = CornerRadius(d(9.25f), d(9.25f))
+        )
+        drawRoundRect(
+            color = Color.White.copy(alpha = 0.50f * p1),
+            topLeft = Offset(x(24f), topPil),
+            size = Size(d(18.5f), hPil),
+            cornerRadius = CornerRadius(d(9.25f), d(9.25f)),
+            style = Stroke(width = d(0.95f))
+        )
+    }
+
+    // 3. 中部 M3 第三色阶折流胶囊向右弹性绽放
+    val p3 = segProgress(progress, 0.36f, 0.92f)
+    val o3 = overshootProgress(progress, 0.36f, 1.00f)
+    if (p3 > 0.01f) {
+        val wMid = d(35f) * o3.coerceIn(0f, 1.05f)
+        drawRoundRect(
+            brush = Brush.linearGradient(listOf(mid0.copy(alpha = 0.92f * p3), mid1.copy(alpha = 0.92f * p3)), Offset(x(36f), y(44.5f)), Offset(x(36f) + wMid, y(60.5f))),
+            topLeft = Offset(x(36f), y(44.5f)),
+            size = Size(wMid, d(16f)),
+            cornerRadius = CornerRadius(d(8f), d(8f))
+        )
+        drawRoundRect(
+            brush = Brush.linearGradient(
+                listOf(Color.White.copy(alpha = 0.92f * p3), Color.White.copy(alpha = 0.24f * p3), mid0.copy(alpha = 0.72f * p3)),
+                Offset(x(36f), y(44.5f)),
+                Offset(x(36f) + wMid, y(60.5f))
+            ),
+            topLeft = Offset(x(36f), y(44.5f)),
+            size = Size(wMid, d(16f)),
+            cornerRadius = CornerRadius(d(8f), d(8f)),
+            style = Stroke(width = d(1.1f))
+        )
+    }
+
+    // 4. 顶部液态玻璃横翼自左向右滑移折光叠加
+    val p2 = segProgress(progress, 0.18f, 0.76f)
+    val o2 = overshootProgress(progress, 0.18f, 0.80f)
+    if (p2 > 0.01f) {
+        val wTop = d(52f) * o2.coerceIn(0f, 1.04f)
+        val topRectPath = Path().apply {
+            addRoundRect(
+                RoundRect(
+                    rect = Rect(x(24f), y(21f), x(24f) + wTop, y(39f)),
+                    cornerRadius = CornerRadius(d(9f), d(9f))
+                )
+            )
+        }
+        drawPath(
+            path = topRectPath,
+            brush = Brush.linearGradient(
+                listOf(top0.copy(alpha = top0.alpha * p2), top1.copy(alpha = top1.alpha * p2)),
+                Offset(x(24f), y(21f)),
+                Offset(x(24f) + wTop, y(39f))
+            )
+        )
+        clipPath(topRectPath) {
+            if (!isMonet) {
+                drawSoftOrb(Offset(x(33f), y(30f)), d(16f), Color(0xFF172554), 0.36f * p2)
+            }
+            drawLine(
+                color = Color.White.copy(alpha = 0.52f * p2),
+                start = Offset(x(28f), y(22.6f)),
+                end = Offset(x(24f) + (wTop - d(4f)).coerceAtLeast(d(4f)), y(22.6f)),
+                strokeWidth = d(2.0f),
+                cap = StrokeCap.Round
+            )
+        }
+        drawPath(
+            path = topRectPath,
+            brush = Brush.linearGradient(
+                listOf(Color.White.copy(alpha = 0.95f * p2), Color.White.copy(alpha = 0.24f * p2), mid0.copy(alpha = 0.72f * p2)),
+                Offset(x(24f), y(21f)),
+                Offset(x(24f) + wTop, y(39f))
+            ),
+            style = Stroke(width = d(1.2f))
+        )
+    }
+}
+
+private fun DrawScope.drawSoftOrb(center: Offset, radius: Float, color: Color, peakAlpha: Float) {
+    if (radius <= 0f || peakAlpha <= 0.005f) return
+    drawCircle(
+        brush = Brush.radialGradient(
+            0.0f to color.copy(alpha = peakAlpha),
+            0.42f to color.copy(alpha = peakAlpha * 0.52f),
+            0.76f to color.copy(alpha = peakAlpha * 0.14f),
+            1.0f to Color.Transparent,
+            center = center,
+            radius = radius
+        ),
+        radius = radius,
+        center = center
+    )
+}
+
+private fun buildForumBubblePath(
+    left: Float,
+    top: Float,
+    right: Float,
+    bottom: Float,
+    bigR: Float,
+    tailR: Float,
+): Path = Path().apply {
+    addRoundRect(
+        RoundRect(
+            left = left,
+            top = top,
+            right = right,
+            bottom = bottom,
+            topLeftCornerRadius = CornerRadius(bigR, bigR),
+            topRightCornerRadius = CornerRadius(bigR, bigR),
+            bottomRightCornerRadius = CornerRadius(tailR, tailR),
+            bottomLeftCornerRadius = CornerRadius(bigR, bigR),
+        )
+    )
+}
+
+private data class Quadruple<A, B, C, D>(val first: A, val second: B, val third: C, val fourth: D)
+
+/**
+ * “为兴趣而生”专属液态流光徽章组件（同步当前图标三色阶）。
  */
 @Composable
 private fun LiquidSloganBadge(
     text: String,
+    tokens: BrandColorTokens,
     modifier: Modifier = Modifier,
     expansionProgress: Float = 1.0f
 ) {
     val infiniteTransition = rememberInfiniteTransition(label = "sloganFlow")
-
-    // 渐变流光在 0f..1f 之间平滑循环位移
     val shimmerOffset by infiniteTransition.animateFloat(
         initialValue = -0.5f,
         targetValue = 1.5f,
@@ -344,8 +982,6 @@ private fun LiquidSloganBadge(
         ),
         label = "shimmerOffset"
     )
-
-    // 文字流光：在方案 C 色系间循环插值（避免着色器文字在软件渲染器上崩溃）
     val colorPhase by infiniteTransition.animateFloat(
         initialValue = 0f,
         targetValue = 1f,
@@ -355,8 +991,6 @@ private fun LiquidSloganBadge(
         ),
         label = "sloganColorPhase"
     )
-
-    // 星石与高光的呼吸律动 (0.85 ~ 1.15)
     val pulseScale by infiniteTransition.animateFloat(
         initialValue = 0.85f,
         targetValue = 1.15f,
@@ -367,37 +1001,24 @@ private fun LiquidSloganBadge(
         label = "pulseScale"
     )
 
-    // 极光星云（Aurora Nebula）M3 × 液态玻璃三色阶（适配深浅色模式）
     val isNight = ExtendedTheme.colors.isNightMode
-    val cobaltBlue = if (isNight) Color(0xFF60A5FA) else Color(0xFF2563EB)
-    val skyBlue = if (isNight) Color(0xFF38BDF8) else Color(0xFF06B6D4)
-    val irisViolet = if (isNight) Color(0xFFC084FC) else Color(0xFF8B5CF6)
-
     val animatedTextColor = run {
-        val palette = listOf(
-            cobaltBlue,
-            skyBlue,
-            irisViolet,
-            skyBlue,
-            cobaltBlue
-        )
+        val palette = listOf(tokens.primary, tokens.secondary, tokens.tertiary, tokens.secondary, tokens.primary)
         val t = colorPhase * (palette.size - 1)
         val index = t.toInt().coerceIn(0, palette.size - 2)
         lerpColor(palette[index], palette[index + 1], t - index)
     }
 
-    // 胶囊外壳极光流光边框
     val borderBrush = Brush.horizontalGradient(
         colors = listOf(
-            skyBlue.copy(alpha = 0.48f),
-            irisViolet.copy(alpha = 0.56f),
-            cobaltBlue.copy(alpha = 0.42f)
+            tokens.secondary.copy(alpha = 0.48f),
+            tokens.tertiary.copy(alpha = 0.56f),
+            tokens.primary.copy(alpha = 0.42f)
         ),
         startX = shimmerOffset * 180f,
         endX = (shimmerOffset + 1.2f) * 180f
     )
 
-    // 动态液态拉伸延展：胶囊从中心小水滴平滑扩展为完整徽章
     val currentScaleX = 0.70f + 0.30f * expansionProgress
     val currentAlpha = expansionProgress.coerceIn(0f, 1f)
 
@@ -410,14 +1031,13 @@ private fun LiquidSloganBadge(
                 alpha = currentAlpha
             }
             .clip(RoundedCornerShape(18.dp))
-            .background(cobaltBlue.copy(alpha = (if (isNight) 0.14f else 0.08f) * expansionProgress))
+            .background(tokens.primary.copy(alpha = (if (isNight) 0.14f else 0.08f) * expansionProgress))
             .border(
                 border = BorderStroke(1.dp, borderBrush),
                 shape = RoundedCornerShape(18.dp)
             )
             .padding(horizontal = 14.dp, vertical = 6.dp)
     ) {
-        // 左侧鸢尾紫微星
         Canvas(
             modifier = Modifier
                 .size(11.dp)
@@ -426,12 +1046,11 @@ private fun LiquidSloganBadge(
                     scaleY = pulseScale * expansionProgress
                 }
         ) {
-            drawSparkleStar(color = irisViolet)
+            drawSparkleStar(color = tokens.tertiary)
         }
 
         Spacer(modifier = Modifier.width(8.dp))
 
-        // 核心文字：为兴趣而生
         Text(
             text = text,
             fontSize = 14.sp,
@@ -443,7 +1062,6 @@ private fun LiquidSloganBadge(
 
         Spacer(modifier = Modifier.width(6.dp))
 
-        // 右侧冰川微珠
         Canvas(
             modifier = Modifier
                 .size(6.dp)
@@ -452,15 +1070,12 @@ private fun LiquidSloganBadge(
                     scaleY = (2f - pulseScale) * expansionProgress
                 }
         ) {
-            drawCircle(color = skyBlue)
+            drawCircle(color = tokens.secondary)
             drawCircle(color = Color.White, radius = size.minDimension / 4f)
         }
     }
 }
 
-/**
- * 绘制 4 芒微星石（呼应 Logo 右上角的论坛加精琥珀星石）
- */
 private fun DrawScope.drawSparkleStar(color: Color) {
     val w = size.width
     val h = size.height
@@ -484,57 +1099,9 @@ private fun DrawScope.drawSparkleStar(color: Color) {
     drawCircle(Color.White, radius = rInner * 0.75f, center = Offset(cx, cy))
 }
 
-/**
- * 启动屏品牌图标：严格保持与 Android 12+ 系统 SplashScreen（240dp 容器中心 72/108 = 160dp 可视圆）1:1 亚像素级同位。
- * 在 160dp CircleShape 内将 108dp 自适应矢量放大 1.5x（108 / 72），并跟随用户当前选定的图标风格与深浅色模式无缝交接。
- */
 @Composable
-private fun SplashBrandIcon(
-    modifier: Modifier = Modifier,
-    size: Dp = 160.dp
-) {
-    val context = LocalContext.current
-    val (bgRes, fgRes) = remember {
-        LauncherIcons.getSplashVectorPair(context.appPreferences.appIcon)
-    }
-    Box(
-        modifier = modifier
-            .size(size)
-            .clip(CircleShape),
-        contentAlignment = Alignment.Center
-    ) {
-        Image(
-            painter = painterResource(id = bgRes),
-            contentDescription = null,
-            modifier = Modifier
-                .fillMaxSize()
-                .graphicsLayer {
-                    scaleX = 1.5f
-                    scaleY = 1.5f
-                }
-        )
-        Image(
-            painter = painterResource(id = fgRes),
-            contentDescription = null,
-            modifier = Modifier
-                .fillMaxSize()
-                .graphicsLayer {
-                    scaleX = 1.5f
-                    scaleY = 1.5f
-                }
-        )
-    }
-}
-
-
-/**
- * 液态 blob Loading：8 点谐波半径驱动闭合曲线持续流动形变（液滴/水球效果），
- * 叠加光泽渐变。零额外依赖，Canvas 手绘。
- */
-@Composable
-private fun BlobLoading() {
+private fun BlobLoading(accentColor: Color = ExtendedTheme.colors.primary) {
     val transition = rememberInfiniteTransition(label = "blob")
-    // 相位 0..2π 线性推进,双频谐波叠加产生非重复的流动形变
     val phase by transition.animateFloat(
         initialValue = 0f,
         targetValue = (2f * PI).toFloat(),
@@ -552,12 +1119,11 @@ private fun BlobLoading() {
         ),
         label = "blobSheen"
     )
-    val base = ExtendedTheme.colors.primary
     Canvas(modifier = Modifier.size(36.dp)) {
         drawLiquidBlob(
             phase = phase,
             brush = Brush.linearGradient(
-                colors = listOf(base, lerpColor(base, Color.White, 0.22f * sheen))
+                colors = listOf(accentColor, lerpColor(accentColor, Color.White, 0.24f * sheen))
             )
         )
     }
@@ -569,14 +1135,13 @@ private fun DrawScope.drawLiquidBlob(phase: Float, brush: Brush) {
     val vertices = (0 until points).map { i ->
         val angle = 2.0 * PI * i / points
         val wobble = 0.10f * sin(phase * 1.0f + i * 0.9f) +
-                0.06f * sin(phase * 1.7f + i * 1.9f)
+            0.06f * sin(phase * 1.7f + i * 1.9f)
         val r = radius * (1f + wobble)
         Offset(
             center.x + (cos(angle) * r).toFloat(),
             center.y + (sin(angle) * r).toFloat()
         )
     }
-    // 平滑闭合曲线:相邻点中点作为锚,顶点作为控制点
     val path = Path()
     val mid = { a: Offset, b: Offset -> Offset((a.x + b.x) / 2f, (a.y + b.y) / 2f) }
     val firstMid = mid(vertices[0], vertices[1])

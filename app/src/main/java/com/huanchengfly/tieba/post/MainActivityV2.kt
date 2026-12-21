@@ -432,18 +432,8 @@ class MainActivityV2 : BaseComposeActivity() {
         val splashScreen = installSplashScreen()
         splashScreen.setOnExitAnimationListener { splashScreenViewProvider ->
             com.huanchengfly.tieba.post.ui.widgets.compose.SplashState.markSystemSplashDismissed()
-            if (!appPreferences.splashAnimationEnabled) {
-                // 关闭启动屏动画时直接移除系统启动屏，跳过 240ms 淡出与开屏遮罩（issue #51）
-                splashScreenViewProvider.remove()
-            } else {
-                splashScreenViewProvider.view.animate()
-                    .alpha(0f)
-                    .setDuration(240L)
-                    .withEndAction {
-                        splashScreenViewProvider.remove()
-                    }
-                    .start()
-            }
+            // 立即移除系统静态启动窗，零延迟无缝交接给 Compose AppSplashOverlay 播放当前所选图标的专属动画
+            splashScreenViewProvider.remove()
         }
         super.onCreate(savedInstanceState)
         StartupMetrics.mark("activity_created")

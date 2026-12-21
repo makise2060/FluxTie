@@ -176,9 +176,9 @@
         <item name="android:navigationBarColor">@color/colorSplashBg</item>
         <!-- 白天启动屏浅色底 + 深色状态栏图标；夜间由 values-night 覆盖 -->
         <item name="android:windowLightStatusBar">true</item>
+        <!-- 不覆盖 windowSplashScreenAnimatedIcon：Android 12+ 自动显示当前启用别名对应的真实图标，
+             进程首帧就绪后立即由 Compose AppSplashOverlay 无缝播放对应造型的专属启动动画 -->
         <item name="windowSplashScreenBackground">@color/colorSplashBg</item>
-        <item name="windowSplashScreenAnimatedIcon">@drawable/ic_splash_screen_anim</item>
-        <item name="windowSplashScreenAnimationDuration">1000</item>
         <item name="postSplashScreenTheme">@style/Theme.NewAppTheme</item>
     </style>
 

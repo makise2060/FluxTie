@@ -10,8 +10,6 @@
         <!-- 白天启动屏浅色底 + 深色状态栏图标；夜间由 values-night 覆盖 -->
         <item name="android:windowLightStatusBar">true</item>
         <item name="windowSplashScreenBackground">@color/colorSplashBg</item>
-        <item name="windowSplashScreenAnimatedIcon">@drawable/ic_splash_screen_anim</item>
-        <item name="windowSplashScreenAnimationDuration">1000</item>
-            <item name="postSplashScreenTheme">@style/Theme.NewAppTheme</item>
+        <item name="postSplashScreenTheme">@style/Theme.NewAppTheme</item>
     </style>
 </resources>

@@ -81,6 +81,9 @@ import com.huanchengfly.tieba.post.ui.widgets.compose.BackNavigationIcon
 import com.huanchengfly.tieba.post.ui.widgets.compose.ConfettiBurst
 import com.huanchengfly.tieba.post.ui.widgets.compose.MyScaffold
 import com.huanchengfly.tieba.post.ui.widgets.compose.TitleCentredToolbar
+import androidx.compose.foundation.isSystemInDarkTheme
+import com.huanchengfly.tieba.post.ui.widgets.compose.FluxTieBrandIconCanvas
+import com.huanchengfly.tieba.post.utils.IconPalette
 import com.huanchengfly.tieba.post.utils.LauncherIcons
 import com.huanchengfly.tieba.post.utils.appPreferences
 import com.huanchengfly.tieba.post.utils.launchUrl
@@ -205,17 +208,18 @@ fun AboutPage(
                             )
                             .padding(vertical = 32.dp)
                     ) {
-                        val activeIconRes = remember {
-                            LauncherIcons.getRoundMipmapRes(
+                        val activeSpec = remember {
+                            LauncherIcons.resolveSpec(
                                 context.appPreferences.appIcon,
                                 context.appPreferences.useThemedIcon
                             )
                         }
-                        Image(
-                            painter = rememberDrawablePainter(
-                                drawable = context.getDrawable(activeIconRes)
-                            ),
-                            contentDescription = null,
+                        val effectiveDark = activeSpec.pinnedDark ||
+                            (activeSpec.palette != IconPalette.MONET && isSystemInDarkTheme())
+                        FluxTieBrandIconCanvas(
+                            spec = activeSpec,
+                            isDark = effectiveDark,
+                            shape = RoundedCornerShape(24.dp),
                             modifier = Modifier
                                 .size(96.dp)
                                 .graphicsLayer {
@@ -223,7 +227,6 @@ fun AboutPage(
                                     scaleY = tapScale.value * celebrateScale.value
                                     rotationZ = wiggleRotation.value + celebrateRotation.value
                                 }
-                                .clip(CircleShape)
                         )
                         Spacer(modifier = Modifier.height(16.dp))
                         Text(

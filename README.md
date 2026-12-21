@@ -30,7 +30,7 @@
 > 本项目仅供学习交流，不用于商业用途；它不是百度或贴吧的官方客户端，相关商标与内容权利归其权利人所有。
 
 <p align="center">
-  <img src="docs/images/showcase_hero.png?v=3.0.0" alt="FluxTie Liquid Glass × Material 3 主视觉" />
+  <img src="docs/images/showcase_hero.png?v=3.1.0" alt="FluxTie Liquid Glass × Material 3 主视觉" />
 </p>
 
 ## 项目简介
@@ -43,28 +43,29 @@
 
 ## 图标体系与视觉语言
 
-FluxTie 将 **Apple Liquid Glass 光学折射质感** 与 **Material 3 Expressive 多色阶美学** 深度融合，打造出 **双造型 × 三色阶 × 浅暗双态** 共 **12 款原生动态桌面图标**，并支持在「外观设置」中随时切换（同时兼容 Android 13+ 动态莫奈单色主题图标）：
+FluxTie 将 **Apple Liquid Glass 光学折射质感** 与 **Material 3 Expressive 多色阶美学** 深度融合，打造出 **几何图形 / 液态文字** 双造型 × **四套融合色阶** × **浅暗双态** 的原生动态桌面图标矩阵，并支持在「外观设置」的实时动画预览舞台中自由搭配：
 
 <p align="center">
-  <img src="docs/images/icon_matrix_showcase.png?v=3.0.0" alt="FluxTie 12 款双造型×三色阶×浅暗水晶图标矩阵" />
+  <img src="docs/images/icon_matrix_showcase.png?v=3.1.0" alt="FluxTie 几何图形 × 液态文字多色阶动态图标矩阵" />
 </p>
 
 - **双造型自由切换**：
-  - **叠楼气泡帖（默认造型）**：三层微倾递进的液态玻璃叠卡 + 磨砂社区气泡主卡（内嵌圆润超椭圆头像与错落帖流胶囊），后层色彩透过厚玻璃泛出柔美光学折射。
-  - **棱镜折流（第二造型）**：由三色阶几何液态蓝晶模块构成的现代极简 `F` 棱镜，交叠处呈现清晰折光与底部双色焦散光晕。
-- **三套 M3 多色阶融合主题**：
+  - **几何图形（默认）**：三层微倾递进的液态玻璃叠卡 + 磨砂社区气泡主卡（内嵌圆润超椭圆头像与错落帖流胶囊），后层色彩透过厚玻璃泛出柔美光学折射。
+  - **液态文字**：由三色阶几何液态蓝晶模块构成的现代极简 `F` 棱镜，交叠处呈现清晰折光与底部双色焦散光晕。
+- **四套 M3 融合配色**：
   - **极光星云（默认）**：钴蓝 × 冰青 × 鸢尾紫，先锋通透；
   - **破晓流金**：贴吧经典海蓝 × 天青 × 加精琥珀金，冷暖碰撞、活力明快；
-  - **冰川极昼**：皇室深蓝 × 电光青 × 翡翠薄荷，清冽纯净。
-- **浅色跟随 / 熏黑水晶暗色模式**：默认跟随系统深浅色自动切换，也可一键锁定「常驻暗色水晶」——摒弃空心线框，采用曜石黑丝绒底 + 熏黑蓝宝石透光厚水晶，配 1000ms 叠卡流光 AVD 与 Compose 启动层像素级无缝衔接。
+  - **冰川极昼**：皇室深蓝 × 电光青 × 翡翠薄荷，清冽纯净；
+  - **动态莫奈**：双造型均原生适配 Material You 动态取色，跟随系统壁纸实时联动。
+- **浅色跟随 / 常驻暗色水晶 & 同步启动动画**：默认跟随系统深浅色自动切换，也可一键开启「常驻暗色水晶」（曜石黑丝绒底 + 熏黑蓝宝石透光厚水晶）；每次切换图标后，冷启动动画（叠卡扇形展开 / 棱镜破光折流）与「为兴趣而生」流光徽章均 100% 跟随所选图标实时同步，零随机、零跳闪。
 
 ## 核心特性
 
 <p align="center">
-  <img src="docs/images/feature_showcase.png?v=3.0.0" alt="FluxTie 核心特性" />
+  <img src="docs/images/feature_showcase.png?v=3.1.0" alt="FluxTie 核心特性" />
 </p>
 
-- **双阶段叠卡流光启动**：1000ms 系统级 AVD（三层玻璃错落扇形展开 → 头像弹出 → 帖流胶囊延展）与 Compose 启动覆盖层 1:1 同位交接，零跳闪呈现「为兴趣而生」极光流光徽章。
+- **图标与启动动画 100% 同步**：切换「几何图形 / 液态文字」、四套色阶或「常驻暗色水晶」后，冷启动专属分层展开动效（叠卡扇形展开 / 棱镜破光折流）与「为兴趣而生」三色阶流光徽章即时同步，并在设置页内置动态预览舞台，点击即可随时重播。
 - **真悬浮液态玻璃底栏**：基于 `LayerBackdrop` 与胶囊 SDF 法线位移折射、边缘微色散及重力双峰高光打造的毛玻璃 Dock，支持按住跨槽橡皮筋拖拽与触感反馈；低版本 Android 自动优雅降级。
 - **MaterialKolor 种子配色引擎**：14 套预置种子色、HCT 自由取色器、9 种配色变体风格，完整支持浅色、深色、深邃灰、AMOLED 纯黑与 Android 12+ 系统壁纸动态取色。
 - **热榜体系与吧内热门**：话题榜单列卡片与分级名次徽章（No.1 强调色、2/3 容器色对、4+ 中性），话题详情大图 Hero 头卡随滚动收成粘性顶栏；服务端下发热门分区的吧自动多一栏「热门」，吧规与置顶可折叠成一行把首屏让给帖子。
@@ -78,9 +79,9 @@ FluxTie 将 **Apple Liquid Glass 光学折射质感** 与 **Material 3 Expressiv
 
 | 极光星云启动屏 | 动态信息流 | 沉浸式帖子页 |
 | :---: | :---: | :---: |
-| <img src="docs/images/preview_splash.png?v=3.0.0" width="240" alt="极光星云启动屏" /> | <img src="docs/images/preview_explore.png?v=3.0.0" width="240" alt="动态信息流" /> | <img src="docs/images/preview_thread.png?v=3.0.0" width="240" alt="沉浸式帖子页" /> |
+| <img src="docs/images/preview_splash.png?v=3.1.0" width="240" alt="极光星云启动屏" /> | <img src="docs/images/preview_explore.png?v=3.0.0" width="240" alt="动态信息流" /> | <img src="docs/images/preview_thread.png?v=3.0.0" width="240" alt="沉浸式帖子页" /> |
 | **吧页信息流** | **图标矩阵与外观设置** | **现代化设置主页** |
-| <img src="docs/images/preview_forum.png?v=3.0.0" width="240" alt="吧页信息流" /> | <img src="docs/images/preview_appearance.png?v=3.0.0" width="240" alt="图标矩阵与外观设置" /> | <img src="docs/images/preview_settings.png?v=3.0.0" width="240" alt="现代化设置主页" /> |
+| <img src="docs/images/preview_forum.png?v=3.0.0" width="240" alt="吧页信息流" /> | <img src="docs/images/preview_appearance.png?v=3.1.0" width="240" alt="图标矩阵与外观设置" /> | <img src="docs/images/preview_settings.png?v=3.0.0" width="240" alt="现代化设置主页" /> |
 
 </div>
 

@@ -1168,7 +1168,14 @@ private fun IconOptionCard(
         label = "iconOptionRing"
     )
     Column(
-        modifier = modifier,
+        modifier = modifier
+            .clip(RoundedCornerShape(16.dp))
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+                onClick = onClick
+            )
+            .padding(vertical = 4.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Box(
@@ -1180,8 +1187,7 @@ private fun IconOptionCard(
                     color = if (selected) ringColor else ExtendedTheme.colors.divider.copy(alpha = 0.45f),
                     shape = RoundedCornerShape(17.dp)
                 )
-                .padding(3.dp)
-                .debounceClickable(onClick = onClick),
+                .padding(3.dp),
             contentAlignment = Alignment.Center
         ) {
             FluxTieBrandIconCanvas(

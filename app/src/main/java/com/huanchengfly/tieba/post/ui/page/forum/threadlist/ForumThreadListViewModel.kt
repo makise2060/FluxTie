@@ -72,16 +72,31 @@ internal fun ForumThreadListType.resolveSortType(userSortType: Int): Int = when 
 }
 
 /**
- * 计算某一页列表的 `hasMore`。
+ * 计算列表分页的 `hasMore`。
  *
- * `Hot -> false` 是刻意为之，不是漏写，**不要“修正”成 [serverHasMore]**：
- * 热门排序（`sort_type = 3`）在服务端只有约两页有效数据，`pn = 3` 与 `pn = 2` 返回的 30 条完全相同、
- * 新增 id 为 0。若在这里透传服务端的 `has_more == 1`，热门页就会在第二、三页之间原地打转，
- * 无限下拉出重复内容。产品上也已确定「热门只加载第一页 + 下拉刷新」。
+ * - 服务端只要声明 `has_more == 1` 或仍返回待补拉的 `thread_id_list`，均应允许继续翻页；
+ * - 对热门排序（`sort_type = 3`），服务端前两页各有独立内容、到第三页起可能开始返回全重复帖；
+ *   此处不再一刀切封死首屏，而是结合 [resolveLoadMoreHasMore] 在实际去重后新增条数为 0 时自动收尾，
+ *   既避免只看 10 来条就提示「没有更多了」，也杜绝原地重复循环。
  */
-internal fun ForumThreadListType.resolveHasMore(serverHasMore: Boolean): Boolean = when (this) {
-    ForumThreadListType.Hot -> false
-    ForumThreadListType.Latest, ForumThreadListType.Good -> serverHasMore
+internal fun ForumThreadListType.resolveHasMore(
+    serverHasMore: Boolean,
+    pendingThreadIdsCount: Int = 0,
+): Boolean = serverHasMore || pendingThreadIdsCount > 0
+
+/**
+ * 翻页响应合并去重后的最终 `hasMore` 判定：
+ * - 若仍有待拉取的 `threadListIds`，继续保持可加载；
+ * - 若本页是 `frsPage` 翻页（或热门流）且去重后没有任何新增帖子，判定服务端已无新内容，收尾防死循环。
+ */
+internal fun resolveLoadMoreHasMore(
+    rawHasMore: Boolean,
+    addedCount: Int,
+    remainingThreadIdsCount: Int,
+): Boolean {
+    if (remainingThreadIdsCount > 0) return true
+    if (!rawHasMore) return false
+    return addedCount > 0
 }
 
 @Stable
@@ -101,19 +116,6 @@ class GoodThreadListViewModel @Inject constructor() : ForumThreadListViewModel()
 @Stable
 @HiltViewModel
 class HotThreadListViewModel @Inject constructor() : ForumThreadListViewModel() {
-    /**
-     * 热门列表从**初始状态**起就必须是 `hasMore = false`，不能只靠 [resolveHasMore] 在响应到达时兜底。
-     *
-     * 基类默认 `hasMore = true`；而首屏加载走的是 `isRefreshing`，`isLoadingMore` 在整个首屏 RTT 内恒为 false。
-     * 于是 `LoadMoreLayout` 的 `canLoadMore = enableLoadMore && !loadEnd` 在首屏期间为 true，
-     * 用户此时上拉会真的发出 `LoadMore`，把 `pn = 2` 的数据拉进来 —— 那一页在服务端是真实有效的，
-     * 结果就是热门列表变长，违反「热门只加载第一页」的约束。
-     *
-     * 覆写初始状态直接把这个窗口关掉：状态一出生就到底，预加载与上拉两个触发点都被 `!loadEnd` 挡死。
-     */
-    override fun createInitialState(): ForumThreadListUiState =
-        ForumThreadListUiState(hasMore = false)
-
     override fun createPartialChangeProducer(): PartialChangeProducer<ForumThreadListUiIntent, ForumThreadListPartialChange, ForumThreadListUiState> =
         ForumThreadListPartialChangeProducer(ForumThreadListType.Hot)
 }
@@ -153,7 +155,10 @@ private class ForumThreadListPartialChangeProducer(val type: ForumThreadListType
                     response.data_.thread_id_list,
                     (response.data_.forum?.good_classify ?: emptyList()).wrapImmutable(),
                     goodClassifyId.takeIf { type == ForumThreadListType.Good },
-                    type.resolveHasMore(response.data_.page.has_more == 1)
+                    type.resolveHasMore(
+                        serverHasMore = response.data_.page.has_more == 1,
+                        pendingThreadIdsCount = response.data_.thread_id_list.size
+                    )
                 )
             }
             .onStart { emit(ForumThreadListPartialChange.FirstLoad.Start) }
@@ -177,51 +182,68 @@ private class ForumThreadListPartialChangeProducer(val type: ForumThreadListType
                     response.data_.thread_id_list,
                     (response.data_.forum?.good_classify ?: emptyList()).wrapImmutable(),
                     goodClassifyId.takeIf { type == ForumThreadListType.Good },
-                    type.resolveHasMore(response.data_.page.has_more == 1)
+                    type.resolveHasMore(
+                        serverHasMore = response.data_.page.has_more == 1,
+                        pendingThreadIdsCount = response.data_.thread_id_list.size
+                    )
                 )
             }
             .onStart { emit(ForumThreadListPartialChange.Refresh.Start) }
             .catch { emit(ForumThreadListPartialChange.Refresh.Failure(it)) }
 
+    @OptIn(ExperimentalCoroutinesApi::class)
     private fun ForumThreadListUiIntent.LoadMore.producePartialChange(): Flow<ForumThreadListPartialChange.LoadMore> {
-        val flow = if (threadListIds.isNotEmpty()) {
-            val size = min(threadListIds.size, 30)
-            FrsPageRepository.threadList(
-                forumId,
+        fun loadNextFrsPage(nextPage: Int): Flow<ForumThreadListPartialChange.LoadMore> =
+            FrsPageRepository.frsPage(
                 forumName,
-                currentPage,
-                sortType,
-                threadListIds.subList(0, size).joinToString(separator = ",") { "$it" }
+                nextPage,
+                2,
+                type.resolveSortType(sortType),
+                goodClassifyId.takeIf { type == ForumThreadListType.Good }
             ).map { response ->
-                if (response.data_ == null) throw TiebaUnknownException
+                if (response.data_?.page == null) throw TiebaUnknownException
                 val threadList =
                     response.data_.thread_list.map { ThreadItemData(it.wrapImmutable()) }
                 ForumThreadListPartialChange.LoadMore.Success(
                     threadList = threadList,
-                    threadListIds = threadListIds.drop(size),
-                    currentPage = currentPage,
-                    hasMore = response.data_.thread_list.isNotEmpty()
+                    threadListIds = response.data_.thread_id_list,
+                    currentPage = nextPage,
+                    hasMore = type.resolveHasMore(
+                        serverHasMore = response.data_.page.has_more == 1,
+                        pendingThreadIdsCount = response.data_.thread_id_list.size
+                    )
                 )
             }
-        } else {
-            FrsPageRepository.frsPage(
+
+        val flow = if (threadListIds.isNotEmpty()) {
+            val size = min(threadListIds.size, 30)
+            val remainingIds = threadListIds.drop(size)
+            FrsPageRepository.threadList(
+                forumId,
                 forumName,
-                currentPage + 1,
-                2,
+                currentPage,
                 type.resolveSortType(sortType),
-                goodClassifyId.takeIf { type == ForumThreadListType.Good }
-            )
-                .map<FrsPageResponse, ForumThreadListPartialChange.LoadMore> { response ->
-                    if (response.data_?.page == null) throw TiebaUnknownException
-                    val threadList =
-                        response.data_.thread_list.map { ThreadItemData(it.wrapImmutable()) }
-                    ForumThreadListPartialChange.LoadMore.Success(
-                        threadList = threadList,
-                        threadListIds = response.data_.thread_id_list,
-                        currentPage = currentPage + 1,
-                        type.resolveHasMore(response.data_.page.has_more == 1)
+                threadListIds.subList(0, size).joinToString(separator = ",") { "$it" }
+            ).flatMapConcat { response ->
+                if (response.data_ == null) throw TiebaUnknownException
+                val threadList =
+                    response.data_.thread_list.map { ThreadItemData(it.wrapImmutable()) }
+                if (threadList.isEmpty() && remainingIds.isEmpty()) {
+                    // 整批 threadIds 均为空（被删或被过滤）且已耗尽时，无缝回落到下一页 frsPage，避免提前到底
+                    loadNextFrsPage(currentPage + 1)
+                } else {
+                    kotlinx.coroutines.flow.flowOf(
+                        ForumThreadListPartialChange.LoadMore.Success(
+                            threadList = threadList,
+                            threadListIds = remainingIds,
+                            currentPage = currentPage,
+                            hasMore = true
+                        )
                     )
                 }
+            }
+        } else {
+            loadNextFrsPage(currentPage + 1)
         }
         return flow
             .onStart { emit(ForumThreadListPartialChange.LoadMore.Start) }
@@ -353,13 +375,21 @@ sealed interface ForumThreadListPartialChange : PartialChange<ForumThreadListUiS
         override fun reduce(oldState: ForumThreadListUiState): ForumThreadListUiState =
             when (this) {
                 Start -> oldState.copy(isLoadingMore = true)
-                is Success -> oldState.copy(
-                    isLoadingMore = false,
-                    threadList = (oldState.threadList + threadList).distinctById(),
-                    threadListIds = threadListIds.toImmutableList(),
-                    currentPage = currentPage,
-                    hasMore = hasMore
-                )
+                is Success -> {
+                    val merged = (oldState.threadList + threadList).distinctById()
+                    val addedCount = merged.size - oldState.threadList.size
+                    oldState.copy(
+                        isLoadingMore = false,
+                        threadList = merged,
+                        threadListIds = threadListIds.toImmutableList(),
+                        currentPage = currentPage,
+                        hasMore = resolveLoadMoreHasMore(
+                            rawHasMore = hasMore,
+                            addedCount = addedCount,
+                            remainingThreadIdsCount = threadListIds.size
+                        )
+                    )
+                }
 
                 is Failure -> oldState.copy(isLoadingMore = false)
             }

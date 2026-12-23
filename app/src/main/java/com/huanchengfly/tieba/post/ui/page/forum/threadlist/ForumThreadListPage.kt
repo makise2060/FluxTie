@@ -111,9 +111,17 @@ private fun getLoadMoreIntent(
     page: Int,
     threadListIds: List<Long>,
     type: ForumThreadListType = ForumThreadListType.Latest,
+    goodClassifyId: Int? = null,
 ): ForumThreadListUiIntent {
     return when (type) {
-        ForumThreadListType.Good -> ForumThreadListUiIntent.LoadMore(forumId, forumName, page, threadListIds, 0)
+        ForumThreadListType.Good -> ForumThreadListUiIntent.LoadMore(
+            forumId = forumId,
+            forumName = forumName,
+            currentPage = page,
+            threadListIds = threadListIds,
+            sortType = -1,
+            goodClassifyId = goodClassifyId ?: 0
+        )
         ForumThreadListType.Hot -> ForumThreadListUiIntent.LoadMore(forumId, forumName, page, threadListIds, HOT_SORT_TYPE)
         ForumThreadListType.Latest -> ForumThreadListUiIntent.LoadMore(
             forumId,
@@ -430,9 +438,7 @@ fun ForumThreadListPage(
     )
     val hasMore by viewModel.uiState.collectPartialAsState(
         prop1 = ForumThreadListUiState::hasMore,
-        // 热门列表没有下一页，采集初值也必须是 false：produceState 在首个组合帧用的是这个字面量，
-        // 而 LoadMoreLayout 的 canLoadMore 只看它。给 true 就等于在首屏第一帧开了一次翻页窗口。
-        initial = type != ForumThreadListType.Hot
+        initial = true
     )
     val currentPage by viewModel.uiState.collectPartialAsState(
         prop1 = ForumThreadListUiState::currentPage,
@@ -495,7 +501,8 @@ fun ForumThreadListPage(
                             forumName,
                             currentPage,
                             threadListIds,
-                            type
+                            type,
+                            goodClassifyId = goodClassifyId
                         )
                     )
                 },

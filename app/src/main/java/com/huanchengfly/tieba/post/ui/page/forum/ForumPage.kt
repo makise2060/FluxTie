@@ -189,6 +189,20 @@ suspend fun setLastTabIndex(context: Context, forumName: String, tabIndex: Int) 
     }
 }
 
+/**
+ * 解析进吧首次落地 tab：
+ * - 有有效记忆（在 `[0, totalPageCount)` 范围内）时恢复上次浏览的 tab；
+ * - 无记忆（`-1`）或记忆越界时默认落到「最新」（有热门 tab 时为 1，无热门 tab 时为 0）。
+ */
+internal fun resolveInitialForumTab(
+    lastTab: Int,
+    latestIndex: Int,
+    totalPageCount: Int,
+): Int = when {
+    lastTab in 0 until totalPageCount -> lastTab
+    else -> latestIndex.coerceIn(0, (totalPageCount - 1).coerceAtLeast(0))
+}
+
 @Composable
 private fun ForumHeaderPlaceholder(
     forumName: String,
@@ -486,57 +500,7 @@ fun ForumPage(
     val totalPageCount = generalStart + generalTabs.size
 
     val account = LocalAccount.current
-    // 记忆落地方案：进吧后默认回到上次浏览的 tab，符合用户「接着上次看」的预期。
-    // 首次进吧（无记忆）仍落「最新」；只有吧存在「热门」tab 时，「热门」才有资格被记住。
-    // navTabInfo 与 forumInfo 同源于一次 Load.Success，pager 首次组合时记忆与 hasHotTab
-    // 已是最终值，不存在先渲染再纠正的中间态。
-    val initialTab by remember {
-        mutableIntStateOf(
-            getLastTabIndex(context, forumName).let { lastTab ->
-                when {
-                    lastTab == 0 -> 0
-                    lastTab > 0 && lastTab < totalPageCount -> lastTab
-                    else -> latestIndex
-                }
-            }
-        )
-    }
-    val pagerState = rememberPagerState(
-        initialPage = initialTab,
-        pageCount = { totalPageCount }
-    )
-    val hotListState = rememberLazyListState()
-    val latestListState = rememberLazyListState()
-    val goodListState = rememberLazyListState()
-
-    val currentPage by remember {
-        derivedStateOf {
-            pagerState.currentPage
-        }
-    }
-
-    // 记住上次浏览的 tab，下次进吧直接回到该 tab（仅在导航数据就绪后记录，避免中间态写坏记忆）
-    LaunchedEffect(currentPage, forumInfo != null, navTabInfo != null) {
-        if (forumInfo != null && navTabInfo != null && currentPage != initialTab) {
-            setLastTabIndex(context, forumName, currentPage)
-        }
-    }
-
-    val currentListState = when {
-        hasHotTab && currentPage == hotIndex -> hotListState
-        currentPage == latestIndex -> latestListState
-        currentPage == goodIndex -> goodListState
-        else -> latestListState
-    }
-
-    val currentThreadListType = when {
-        hasHotTab && currentPage == hotIndex -> ForumThreadListType.Hot
-        currentPage == goodIndex -> ForumThreadListType.Good
-        else -> ForumThreadListType.Latest
-    }
-
     val coroutineScope = rememberCoroutineScope()
-
     val density = LocalDensity.current
 
     var heightOffset by rememberSaveable { mutableFloatStateOf(0f) }
@@ -548,23 +512,9 @@ fun ForumPage(
         )
     }
 
-    val isListAtTop by remember {
-        derivedStateOf {
-            currentListState.firstVisibleItemIndex == 0 && currentListState.firstVisibleItemScrollOffset == 0
-        }
-    }
-
     val isHeaderExpanded by remember {
         derivedStateOf { heightOffset == 0f }
     }
-
-    val enablePullToRefresh by remember {
-        derivedStateOf { currentPage < generalStart && isListAtTop && isHeaderExpanded }
-    }
-
-    // 落地页已由 initialTab（上次记忆）决定：热门排在 index 0，有热门时第 0 页就是热门页，
-    // 没有热门时第 0 页是最新页。navTabInfo 与 forumInfo 来自同一个 Load.Success（ForumViewModel），
-    // pager 首次组合时记忆与 hasHotTab 已是最终值，不需要二次校正。
 
     val isShowTopBarArea by remember {
         derivedStateOf {
@@ -609,30 +559,6 @@ fun ForumPage(
         )
     }
 
-    onGlobalEvent<GlobalEvent.AddThreadSuccess>() {
-        coroutineScope.launch {
-            if (currentPage >= generalStart) {
-                emitGlobalEvent(GeneralTabListUiEvent.BackToTop)
-                emitGlobalEvent(GeneralTabListUiEvent.Refresh())
-            } else {
-                emitGlobalEventSuspend(
-                    ForumThreadListUiEvent.BackToTop(
-                        currentThreadListType
-                    )
-                )
-                emitGlobalEventSuspend(
-                    ForumThreadListUiEvent.Refresh(
-                        currentThreadListType,
-                        getSortType(
-                            context,
-                            forumName
-                        )
-                    )
-                )
-            }
-        }
-    }
-
     onGlobalEvent<ForumThreadListUiEvent.AddThread>(
         filter = { it.forumName == forumName },
     ) {
@@ -667,6 +593,85 @@ fun ForumPage(
                 LoadingPlaceholder(forumName)
             }
         ) {
+            // 仅在 forumInfo != null（navTabInfo 同源就绪）后才创建 PagerState，
+            // 首帧 hasHotTab / latestIndex / totalPageCount 已是最终值，绝不提前钉死在 index 0（热门）。
+            val initialTab = remember(forumName) {
+                resolveInitialForumTab(
+                    lastTab = getLastTabIndex(context, forumName),
+                    latestIndex = latestIndex,
+                    totalPageCount = totalPageCount
+                )
+            }
+            val pagerState = rememberPagerState(
+                initialPage = initialTab,
+                pageCount = { totalPageCount }
+            )
+            var lastSavedTab by rememberSaveable(forumName) { mutableIntStateOf(initialTab) }
+            val hotListState = rememberLazyListState()
+            val latestListState = rememberLazyListState()
+            val goodListState = rememberLazyListState()
+
+            val currentPage by remember {
+                derivedStateOf {
+                    pagerState.currentPage
+                }
+            }
+
+            // 记住上次浏览的 tab，下次进吧直接回到该 tab
+            LaunchedEffect(currentPage) {
+                if (currentPage != lastSavedTab) {
+                    lastSavedTab = currentPage
+                    setLastTabIndex(context, forumName, currentPage)
+                }
+            }
+
+            val currentListState = when {
+                hasHotTab && currentPage == hotIndex -> hotListState
+                currentPage == latestIndex -> latestListState
+                currentPage == goodIndex -> goodListState
+                else -> latestListState
+            }
+
+            val currentThreadListType = when {
+                hasHotTab && currentPage == hotIndex -> ForumThreadListType.Hot
+                currentPage == goodIndex -> ForumThreadListType.Good
+                else -> ForumThreadListType.Latest
+            }
+
+            val isListAtTop by remember {
+                derivedStateOf {
+                    currentListState.firstVisibleItemIndex == 0 && currentListState.firstVisibleItemScrollOffset == 0
+                }
+            }
+
+            val enablePullToRefresh by remember {
+                derivedStateOf { currentPage < generalStart && isListAtTop && isHeaderExpanded }
+            }
+
+            onGlobalEvent<GlobalEvent.AddThreadSuccess>() {
+                coroutineScope.launch {
+                    if (currentPage >= generalStart) {
+                        emitGlobalEvent(GeneralTabListUiEvent.BackToTop)
+                        emitGlobalEvent(GeneralTabListUiEvent.Refresh())
+                    } else {
+                        emitGlobalEventSuspend(
+                            ForumThreadListUiEvent.BackToTop(
+                                currentThreadListType
+                            )
+                        )
+                        emitGlobalEventSuspend(
+                            ForumThreadListUiEvent.Refresh(
+                                currentThreadListType,
+                                getSortType(
+                                    context,
+                                    forumName
+                                )
+                            )
+                        )
+                    }
+                }
+            }
+
             MyScaffold(
                 scaffoldState = scaffoldState,
                 backgroundColor = Color.Transparent,

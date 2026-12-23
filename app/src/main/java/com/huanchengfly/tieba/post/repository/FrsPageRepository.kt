@@ -12,8 +12,8 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
 
 object FrsPageRepository {
-    var lastHash: String = ""
-    var lastResponse: FrsPageResponse? = null
+    @Volatile
+    private var lastCache: Pair<String, FrsPageResponse>? = null
 
     fun frsPage(
         forumName: String,
@@ -24,10 +24,10 @@ object FrsPageRepository {
         forceNew: Boolean = false,
     ): Flow<FrsPageResponse> {
         val hash = "${forumName}_${page}_${loadType}_${sortType}_${goodClassifyId}"
-        if (!forceNew && lastResponse != null && lastHash == hash) {
-            return flowOf(lastResponse!!)
+        val cached = lastCache
+        if (!forceNew && cached != null && cached.first == hash) {
+            return flowOf(cached.second)
         }
-        lastHash = hash
         return TiebaApi.getInstance().frsPage(forumName, page, loadType, sortType, goodClassifyId)
             .map { response ->
                 if (response.data_ == null) throw TiebaUnknownException
@@ -40,7 +40,7 @@ object FrsPageRepository {
                     .filter { it.ala_info == null } // 去他妈的直播
                 response.copy(data_ = response.data_.copy(thread_list = threadList))
             }
-            .onEach { lastResponse = it }
+            .onEach { lastCache = hash to it }
     }
 
     fun threadList(

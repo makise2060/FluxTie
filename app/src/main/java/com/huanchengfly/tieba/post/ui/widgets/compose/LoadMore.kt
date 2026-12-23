@@ -120,7 +120,7 @@ fun LoadMoreLayout(
         curLazyListState?.let { state ->
             snapshotFlow {
                 val shouldPreload =
-                    !curIsEmpty && curCanLoadMore && curPreloadCount > 0
+                    !curIsEmpty && !curIsLoading && curCanLoadMore && curPreloadCount > 0
                 val isInPreloadRange =
                     state.firstVisibleItemIndex + state.layoutInfo.visibleItemsInfo.size - 1 >= state.layoutInfo.totalItemsCount - curPreloadCount
                 shouldPreload && isInPreloadRange && state.layoutInfo.totalItemsCount > 0

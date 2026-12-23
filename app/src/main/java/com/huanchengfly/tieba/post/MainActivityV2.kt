@@ -400,8 +400,11 @@ class MainActivityV2 : BaseComposeActivity() {
     }
 
     private fun initAutoSign() {
-        runCatching {
-            TiebaUtil.initAutoSign(this)
+        lifecycleScope.launch(Dispatchers.IO) {
+            runCatching {
+                AccountUtil.awaitAccountsLoaded()
+                TiebaUtil.initAutoSign(this@MainActivityV2)
+            }
         }
     }
 

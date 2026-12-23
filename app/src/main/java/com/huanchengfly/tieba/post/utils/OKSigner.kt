@@ -16,7 +16,6 @@ import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.withContext
 import java.lang.ref.WeakReference
 import java.util.concurrent.ThreadLocalRandom
-import kotlin.properties.Delegates
 
 abstract class IOKSigner(
     context: Context
@@ -92,6 +91,29 @@ class SingleAccountSigner(
 ) : IOKSigner(context) {
     companion object {
         const val TAG = "SingleAccountSigner"
+        /** 贴吧单吧签到接口「你今天已经签过了」错误码，视为成功而非失败。 */
+        const val ERROR_CODE_ALREADY_SIGNED = 160002
+
+        /**
+         * 单个贴吧永久/结构性不可签到的错误码（封禁吧、目录损坏吧、单吧黑名单等）：
+         * - 340006：贴吧目录出问题啦，请到贴吧签到吧反馈（被封/异常贴吧，服务端永久返回）
+         * - 340008：你在黑名单中，不能签到（单吧黑名单）
+         * - 300003：贴吧不存在或已关闭
+         * 这些错误仅影响该单个贴吧，不应触发「失败中止」拖死剩余正常贴吧，也不应阻断当日签到完成标记。
+         */
+        val PERMANENT_SKIP_ERROR_CODES: Set<Int> = setOf(340006, 340008, 300003)
+
+        internal fun classifySignError(errorCode: Int): SignErrorKind = when {
+            errorCode == ERROR_CODE_ALREADY_SIGNED -> SignErrorKind.ALREADY_SIGNED
+            errorCode in PERMANENT_SKIP_ERROR_CODES -> SignErrorKind.PERMANENT_SKIP
+            else -> SignErrorKind.RETRYABLE_FAILURE
+        }
+    }
+
+    enum class SignErrorKind {
+        ALREADY_SIGNED,
+        PERMANENT_SKIP,
+        RETRYABLE_FAILURE,
     }
 
     private val signData: MutableList<SignDataBean> = mutableListOf()
@@ -99,6 +121,11 @@ class SingleAccountSigner(
     private var successCount = 0
     private var totalCount = 0
     private var mSignCount = 0
+    private var failedCount = 0
+    private var skippedCount = 0
+
+    val skippedForumCount: Int
+        get() = skippedCount
 
     var lastFailure: Throwable? = null
 
@@ -111,137 +138,203 @@ class SingleAccountSigner(
 
     @OptIn(ExperimentalCoroutinesApi::class)
     override suspend fun start(): Boolean {
-        var result = false
         signData.clear()
-        var userName: String by Delegates.notNull()
-        var tbs: String by Delegates.notNull()
+        position = 0
+        successCount = 0
+        totalCount = 0
+        mSignCount = 0
+        failedCount = 0
+        skippedCount = 0
+        lastFailure = null
+
+        var userName: String = account.name
+        var tbs: String = account.tbs
         Log.i(TAG, "start")
-        AccountUtil.fetchAccountFlow(account)
-            .flatMapConcat { account ->
-                userName = account.name
-                tbs = account.tbs
-                TiebaApi.getInstance().getForumListFlow()
-            }
-            .zip(
-                TiebaApi.getInstance().allForumGuideFlow()
-            ) { getForumListBean, forumGuideBean ->
-                val useMSign = context.appPreferences.oksignUseOfficialOksign
-                val mSignLevel = getForumListBean.level.toInt()
-                val mSignMax = getForumListBean.msignStepNum.toInt()
-                signData.addAll(
-                    forumGuideBean.likeForum
-                        .filter { it.isSign != 1 }
-                        .map {
-                            SignDataBean(
-                                it.forumName,
-                                it.forumId.toString(),
-                                userName,
-                                tbs,
-                                it.levelId.toInt() >= mSignLevel && signData.size < mSignMax
-                            )
-                        }
-                )
-                totalCount = signData.size
-                mSignCount = 0
-                (if (useMSign) {
-                    val mSignData = signData.filter { it.canUseMSign }
-                    TiebaApi.getInstance().mSign(mSignData.joinToString(",") { it.forumId }, tbs)
-                        .map { it.info }
-                } else {
-                    flow { emit(emptyList()) }
-                })
-                    .onStart {
-                        withContext(Dispatchers.Main) {
-                            mProgressListener?.onStart(totalCount)
-                        }
-                    }
-                    .catch { emit(emptyList()) }
-            }
-            .flattenConcat()
-            .flatMapConcat { mSignInfo ->
-                val newSignData = if (mSignInfo.isNotEmpty()) {
-                    val mSignInfoMap = mutableMapOf<String, MSignBean.Info>()
-                    mSignInfo.forEach {
-                        mSignInfoMap[it.forumId] = it
-                    }
-                    val signedCount = mSignInfo.filter { it.signed == "1" }.size
-                    successCount += signedCount
-                    signData
-                        .filter { !it.canUseMSign || mSignInfoMap[it.forumId]?.signed != "1" }
-                } else {
-                    signData.toList()
-                }
-                mSignCount = totalCount - newSignData.size
-                newSignData
-                    .asFlow()
-                    .onEach {
-                        position = signData.indexOf(it)
-                        withContext(Dispatchers.Main) {
-                            mProgressListener?.onProgressStart(
-                                it,
-                                position,
-                                signData.size
-                            )
-                        }
-                    }
-                    .onEmpty {
-                        withContext(Dispatchers.Main) {
-                            mProgressListener?.onFinish(
-                                successCount == totalCount,
-                                successCount,
-                                totalCount
-                            )
-                        }
-                        result = true
-                    }
-                    .flatMapConcat {
-                        if (!context.appPreferences.oksignFailAutoStop) {
-                            signFlow(it).catch { e ->
-                                result = false
-                                lastFailure = e
-                                mProgressListener?.onFailure(
-                                    position,
-                                    totalCount,
-                                    e.getErrorCode(),
-                                    e.getErrorMessage()
-                                )
-                                delay(getSignDelay())
-                            }
-                        } else signFlow(it)
-                    }
-            }
+
+        // 账号刷新接口（initNickname/fetchZid 等）偶发抽风时回退使用已登录账号，不阻断签到
+        val refreshedAccount = AccountUtil.fetchAccountFlow(account)
             .catch { e ->
-                result = false
-                lastFailure = e
-                mProgressListener?.onFailure(
-                    position,
-                    totalCount,
-                    e.getErrorCode(),
-                    e.getErrorMessage()
-                )
-                delay(getSignDelay())
+                Log.w(TAG, "fetchAccountFlow failed, fallback to local account", e)
+                emit(account)
             }
-            .onCompletion {
+            .first()
+        userName = refreshedAccount.name
+        tbs = refreshedAccount.tbs
+
+        // 两个吧列表接口各自独立容错：仅当两者全部失败时才报错退出
+        var forumListErr: Throwable? = null
+        var forumGuideErr: Throwable? = null
+        val getForumListBean = TiebaApi.getInstance().getForumListFlow()
+            .catch { e ->
+                forumListErr = e
+                Log.w(TAG, "getForumListFlow failed, will rely on forumGuide", e)
+            }
+            .firstOrNull()
+        val forumGuideBean = TiebaApi.getInstance().allForumGuideFlow()
+            .catch { e ->
+                forumGuideErr = e
+                Log.w(TAG, "allForumGuideFlow failed, will rely on getForumList", e)
+            }
+            .firstOrNull()
+
+        if (getForumListBean == null && forumGuideBean == null) {
+            val fatal = forumGuideErr ?: forumListErr ?: IllegalStateException("获取贴吧列表失败")
+            lastFailure = fatal
+            withContext(Dispatchers.Main) {
+                mProgressListener?.onFailure(
+                    0,
+                    0,
+                    fatal.getErrorCode(),
+                    fatal.getErrorMessage()
+                )
+            }
+            return false
+        }
+
+        val useMSign = context.appPreferences.oksignUseOfficialOksign
+        val mSignLevel = getForumListBean?.level?.toIntOrNull() ?: 0
+        val mSignMax = getForumListBean?.msignStepNum?.toIntOrNull() ?: 0
+        fun buildSignData(
+            forums: List<Triple<String, String, Int>>,
+        ): List<SignDataBean> = forums.mapIndexed { index, (forumName, forumId, level) ->
+            SignDataBean(
+                forumName,
+                forumId,
+                userName,
+                tbs,
+                getForumListBean != null && level >= mSignLevel && index < mSignMax
+            )
+        }
+
+        val fromGuide = forumGuideBean?.likeForum.orEmpty()
+            .filter { it.isSign != 1 }
+            .map { Triple(it.forumName, it.forumId.toString(), it.levelId) }
+        // forumGuide 的 is_sign 字段在部分账号/版本上会全部返回已签或列表为空，
+        // 导致一键签到误报「没有可签到的吧」；此时改用 getforumlist 的 forum_info 兜底（#58）
+        val signableForums = if (fromGuide.isNotEmpty()) {
+            fromGuide
+        } else {
+            getForumListBean?.forumInfo.orEmpty()
+                .filter { it.isSignIn != "1" }
+                .map {
+                    Triple(
+                        it.forumName,
+                        it.forumId,
+                        it.userLevel.toIntOrNull() ?: 0
+                    )
+                }
+        }
+        signData.addAll(buildSignData(signableForums))
+        totalCount = signData.size
+        mSignCount = 0
+
+        withContext(Dispatchers.Main) {
+            mProgressListener?.onStart(totalCount)
+        }
+
+        if (totalCount == 0) {
+            withContext(Dispatchers.Main) {
+                mProgressListener?.onFinish(true, 0, 0)
+            }
+            return true
+        }
+
+        val mSignInfo: List<MSignBean.Info> = if (useMSign) {
+            val mSignData = signData.filter { it.canUseMSign }
+            if (mSignData.isEmpty()) {
+                emptyList()
+            } else {
+                TiebaApi.getInstance().mSign(mSignData.joinToString(",") { it.forumId }, tbs)
+                    .map { it.info }
+                    .catch { e ->
+                        Log.w(TAG, "mSign failed, fallback to per-forum sign", e)
+                        emit(emptyList())
+                    }
+                    .firstOrNull()
+                    .orEmpty()
+            }
+        } else {
+            emptyList()
+        }
+
+        val newSignData = if (mSignInfo.isNotEmpty()) {
+            val mSignInfoMap = mSignInfo.associateBy { it.forumId }
+            val signedCount = mSignInfo.count { it.signed == "1" }
+            successCount += signedCount
+            signData.filter { !it.canUseMSign || mSignInfoMap[it.forumId]?.signed != "1" }
+        } else {
+            signData.toList()
+        }
+        mSignCount = totalCount - newSignData.size
+
+        val stopOnFail = context.appPreferences.oksignFailAutoStop
+        for ((idx, item) in newSignData.withIndex()) {
+            position = signData.indexOf(item).coerceAtLeast(0)
+            withContext(Dispatchers.Main) {
+                mProgressListener?.onProgressStart(item, position, totalCount)
+            }
+            val signResult = runCatching { signFlow(item).first() }
+            if (signResult.isSuccess) {
+                successCount += 1
                 withContext(Dispatchers.Main) {
-                    mProgressListener?.onFinish(
-                        successCount == totalCount,
-                        successCount,
+                    mProgressListener?.onProgressFinish(
+                        item,
+                        signResult.getOrThrow(),
+                        position,
                         totalCount
                     )
                 }
+            } else {
+                val err = signResult.exceptionOrNull()!!
+                val errorCode = err.getErrorCode()
+                val errorMsg = err.getErrorMessage()
+                when (classifySignError(errorCode)) {
+                    SignErrorKind.ALREADY_SIGNED -> {
+                        // 今日已在别处签过，计为成功并不触发失败中止
+                        successCount += 1
+                        withContext(Dispatchers.Main) {
+                            mProgressListener?.onProgressFinish(
+                                item,
+                                SignResultBean(),
+                                position,
+                                totalCount
+                            )
+                        }
+                    }
+
+                    SignErrorKind.PERMANENT_SKIP -> {
+                        // 封禁/目录损坏/单吧黑名单等单个贴吧永久性异常：记录跳过并继续签剩余正常贴吧
+                        skippedCount += 1
+                        Log.w(TAG, "skip permanently unsignable forum '${item.forumName}': [$errorCode] $errorMsg")
+                    }
+
+                    SignErrorKind.RETRYABLE_FAILURE -> {
+                        failedCount += 1
+                        lastFailure = err
+                        withContext(Dispatchers.Main) {
+                            mProgressListener?.onFailure(
+                                position,
+                                totalCount,
+                                errorCode,
+                                errorMsg
+                            )
+                        }
+                        if (stopOnFail) {
+                            break
+                        }
+                    }
+                }
             }
-            .collect {
-                result = true
-                successCount += 1
-                mProgressListener?.onProgressFinish(
-                    signData[position],
-                    it,
-                    position,
-                    totalCount
-                )
+            if (idx < newSignData.lastIndex) {
                 delay(getSignDelay())
             }
-        return result
+        }
+
+        val allSucceeded = failedCount == 0 && (successCount + skippedCount) >= totalCount
+        withContext(Dispatchers.Main) {
+            mProgressListener?.onFinish(allSucceeded, successCount, totalCount)
+        }
+        return allSucceeded
     }
 }
 

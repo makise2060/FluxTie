@@ -162,6 +162,7 @@ internal fun TimePickerSettingRow(
     summary: (String) -> String,
     dialogTitle: String? = null,
     enabled: Boolean = true,
+    onValueChange: ((String) -> Unit)? = null,
 ) {
     val context = LocalContext.current
     val dialogState = rememberDialogState()
@@ -184,6 +185,7 @@ internal fun TimePickerSettingRow(
         currentTime = current,
         onConfirm = { time ->
             context.dataStore.putString(key, time)
+            onValueChange?.invoke(time)
         },
     )
 }

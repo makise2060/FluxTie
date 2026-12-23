@@ -164,6 +164,8 @@
     <string name="summary_auto_sign">开启后，将每天定时运行一键签到</string>
     <string name="summary_auto_sign_on">自动签到已开启</string>
     <string name="summary_auto_sign_time">当前设置为 %1$s</string>
+    <string name="toast_auto_sign_scheduled">已开启每日 %1$s 自动签到</string>
+    <string name="toast_auto_sign_disabled">已关闭自动签到</string>
     <string name="tip_auto_sign">请允许 FluxTie 的自启动并忽略“电池优化”，否则可能无法正常唤醒签到。\n若使用的是 MIUI 等国产定制 UI，你还需要在系统设置中进行相应修改。</string>
     <string name="title_forum">%1$s吧</string>
     <string name="title_topic">#%1$s#</string>
@@ -252,6 +254,7 @@
     <string name="tip_touch_to_view">轻按以查看</string>
     <string name="title_signing_progress">%1$s正在签到中 (%2$d/%3$d)</string>
     <string name="text_oksign_done">共签到 %1$d 个吧</string>
+    <string name="text_oksign_done_with_skipped">共签到 %1$d 个吧（跳过 %2$d 个异常吧）</string>
     <string name="summary_copy_bduss">请勿泄露，否则可能会导致您的账号被盗用</string>
 
     <string name="title_share_pic">分享图片</string>

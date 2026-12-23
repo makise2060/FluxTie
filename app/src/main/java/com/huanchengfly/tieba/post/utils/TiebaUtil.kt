@@ -1,7 +1,5 @@
 package com.huanchengfly.tieba.post.utils
 
-import android.app.AlarmManager
-import android.app.PendingIntent
 import android.content.ClipData
 import android.content.ClipDescription
 import android.content.ClipboardManager
@@ -15,13 +13,10 @@ import com.huanchengfly.tieba.post.api.TiebaApi
 import com.huanchengfly.tieba.post.api.retrofit.doIfFailure
 import com.huanchengfly.tieba.post.api.retrofit.doIfSuccess
 import com.huanchengfly.tieba.post.components.dialogs.LoadingDialog
-import com.huanchengfly.tieba.post.pendingIntentFlagMutable
-import com.huanchengfly.tieba.post.receivers.AutoSignAlarm
 import com.huanchengfly.tieba.post.services.OKSignService
 import com.huanchengfly.tieba.post.toastShort
 import com.huanchengfly.tieba.post.ui.page.destinations.WebViewPageDestination
 import com.ramcosta.composedestinations.navigation.DestinationsNavigator
-import java.util.Calendar
 
 object TiebaUtil {
     private fun ClipData.setIsSensitive(isSensitive: Boolean): ClipData = apply {
@@ -48,68 +43,41 @@ object TiebaUtil {
         }
     }
 
-    fun initAutoSign(context: Context) {
-        val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
-        val autoSign = context.appPreferences.autoSign
-        val pendingIntent = PendingIntent.getBroadcast(
-            context,
-            0,
-            Intent(context, AutoSignAlarm::class.java),
-            pendingIntentFlagMutable()
+    fun initAutoSign(
+        context: Context,
+        autoSignOverride: Boolean? = null,
+        autoSignTimeOverride: String? = null,
+        allowCompensate: Boolean = true,
+    ): AutoSignScheduleDecision = AutoSignScheduler.syncSchedule(
+        context = context,
+        autoSignOverride = autoSignOverride,
+        autoSignTimeOverride = autoSignTimeOverride,
+        allowCompensate = allowCompensate,
+    )
+
+    /** 后台自动触发签到：走 JobScheduler，合法绕过 Android 12+ 后台启动前台服务限制。 */
+    @JvmStatic
+    fun startAutoSign(context: Context) {
+        com.huanchengfly.tieba.post.services.OKSignJobService.enqueueImmediate(
+            context = context,
+            forceSign = false,
         )
-        if (autoSign) {
-            val autoSignTimeStr = context.appPreferences.autoSignTime!!
-            val time = autoSignTimeStr.split(":").toTypedArray()
-            val hour = time[0].toInt()
-            val minute = time[1].toInt()
-            val calendar = Calendar.getInstance()
-            calendar[Calendar.HOUR_OF_DAY] = hour
-            calendar[Calendar.MINUTE] = minute
-            if (calendar.timeInMillis >= System.currentTimeMillis()) {
-                alarmManager.setRepeating(
-                    AlarmManager.RTC_WAKEUP,
-                    calendar.timeInMillis,
-                    AlarmManager.INTERVAL_DAY,
-                    pendingIntent
-                )
-            } else {
-                // 定时点已过（开机晚了/闹钟被杀）：当天还没签就启动即补签，
-                // 闹钟顺延到明天——setRepeating 对过去时刻会立即触发，不能直接约今天
-                if (context.appPreferences.signDay != calendar[Calendar.DAY_OF_MONTH]) {
-                    startSign(context)
-                }
-                calendar.add(Calendar.DAY_OF_MONTH, 1)
-                alarmManager.setRepeating(
-                    AlarmManager.RTC_WAKEUP,
-                    calendar.timeInMillis,
-                    AlarmManager.INTERVAL_DAY,
-                    pendingIntent
-                )
-            }
-        } else {
-            alarmManager.cancel(pendingIntent)
-        }
     }
 
+    /** 前台手动一键签到：优先启动前台服务，若处于受限后台态自动平滑降级为 JobScheduler。 */
     @JvmStatic
     fun startSign(context: Context) {
-        context.appPreferences.signDay = Calendar.getInstance()[Calendar.DAY_OF_MONTH]
-//        OKSignService.enqueueWork(
-//            context,
-//            Intent()
-//                .setClassName(
-//                    context.packageName,
-//                    "${context.packageName}.services.OKSignService"
-//                )
-//                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-//                .setAction(OKSignService.ACTION_START_SIGN)
-//        )
-        ContextCompat.startForegroundService(
-            context,
-            Intent(context, OKSignService::class.java)
-                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                .setAction(OKSignService.ACTION_START_SIGN)
-        )
+        val intent = Intent(context, OKSignService::class.java)
+            .setAction(OKSignService.ACTION_START_SIGN)
+        try {
+            ContextCompat.startForegroundService(context, intent)
+        } catch (e: Exception) {
+            android.util.Log.w("TiebaUtil", "startForegroundService blocked, fallback to OKSignJobService", e)
+            com.huanchengfly.tieba.post.services.OKSignJobService.enqueueImmediate(
+                context = context,
+                forceSign = true,
+            )
+        }
     }
 
     @JvmStatic

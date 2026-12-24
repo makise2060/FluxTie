@@ -145,6 +145,7 @@ import com.huanchengfly.tieba.post.utils.ImageUtil
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
@@ -357,8 +358,15 @@ object MixedTiebaApiImpl : ITiebaApi {
         forumId: String,
         forumName: String,
         tbs: String
-    ): Flow<CommonResponse> =
-        RetrofitTiebaApi.OFFICIAL_TIEBA_API.unfavolike(forumId, forumName, tbs)
+    ): Flow<CommonResponse> = flow {
+        // 官方 unfavolike 在部分账号/版本上返回成功但实际未生效或报错，
+        // 失败时回退到 mini 端 unlike 接口，保证首页/吧页取消关注可用（#60）
+        try {
+            emitAll(RetrofitTiebaApi.OFFICIAL_TIEBA_API.unfavolike(forumId, forumName, tbs))
+        } catch (e: Throwable) {
+            emitAll(RetrofitTiebaApi.MINI_TIEBA_API.unlikeForumFlow(forumId, forumName, tbs))
+        }
+    }
 
     override fun likeForum(
         forumId: String, forumName: String, tbs: String
@@ -1699,8 +1707,9 @@ object MixedTiebaApiImpl : ITiebaApi {
         var hasMore = true
         var finalBean: ForumGuideBean? = null
         val allLikeForums = mutableListOf<ForumGuideBean.LikeForum>()
+        val maxPages = 20
 
-        while (hasMore) {
+        while (hasMore && currentPage <= maxPages) {
             val response = forumGuideFlow(
                 sortType = sortType,
                 callFrom = callFrom,
@@ -1712,7 +1721,8 @@ object MixedTiebaApiImpl : ITiebaApi {
                 finalBean = response
             }
             response.likeForum.let { allLikeForums.addAll(it) }
-            hasMore = response.likeForumHasMore == true
+            // 空页直接终止：避免服务端异常持续返回 has_more=true 时死循环挂住刷新/签到
+            hasMore = response.likeForumHasMore == true && response.likeForum.isNotEmpty()
             currentPage++
         }
 

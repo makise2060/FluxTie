@@ -26,6 +26,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.filterIsInstance
 import kotlinx.coroutines.flow.flatMapConcat
 import kotlinx.coroutines.flow.flow
@@ -49,6 +50,7 @@ class HomeViewModel : BaseViewModel<HomeUiIntent, HomePartialChange, HomeUiState
         when (partialChange) {
             is HomePartialChange.TopForums.Delete.Failure -> CommonUiEvent.Toast(partialChange.errorMessage)
             is HomePartialChange.TopForums.Add.Failure -> CommonUiEvent.Toast(partialChange.errorMessage)
+            is HomePartialChange.Unfollow.Failure -> CommonUiEvent.Toast(partialChange.errorMessage)
             else -> null
         }
 
@@ -128,11 +130,21 @@ class HomeViewModel : BaseViewModel<HomeUiIntent, HomePartialChange, HomeUiState
                 .catch { emit(HomePartialChange.TopForums.Add.Failure(it.getErrorMessage())) }
 
         private fun HomeUiIntent.Unfollow.toPartialChangeFlow() =
-            TiebaApi.getInstance()
-                .unlikeForumFlow(forumId, forumName, AccountUtil.getLoginInfo()!!.tbs)
-                .map<CommonResponse, HomePartialChange.Unfollow> {
-                    HomePartialChange.Unfollow.Success(forumId)
+            flow<HomePartialChange.Unfollow> {
+                val tbs = AccountUtil.getLoginInfo()?.tbs
+                if (tbs.isNullOrBlank()) {
+                    emit(HomePartialChange.Unfollow.Failure("未登录"))
+                    return@flow
                 }
+                emitAll(
+                    TiebaApi.getInstance()
+                        .unlikeForumFlow(forumId, forumName, tbs)
+                        .map<CommonResponse, HomePartialChange.Unfollow> {
+                            HomePartialChange.Unfollow.Success(forumId)
+                        }
+                )
+            }
+                .flowOn(Dispatchers.IO)
                 .catch { emit(HomePartialChange.Unfollow.Failure(it.getErrorMessage())) }
 
         private fun HomeUiIntent.ToggleHistory.toPartialChangeFlow() =

@@ -151,7 +151,7 @@ private val DarkStyleOptions = listOf(
 private val customSettingsItemKeys = listOf(
     "theme_mode_label", "theme_mode", "dark_style_label", "dark_style", "theme_color_label",
     "theme_color", "palette_style_label", "palette_style", "app_icon_label", "app_icon",
-    "more_label", "more", "font_size_label", "font_size"
+    "background_label", "background", "more_label", "more", "font_size_label", "font_size"
 )
 
 @Destination
@@ -759,6 +759,17 @@ fun CustomSettingsPage(
                         )
                     }
                 }
+            }
+
+            // ── 界面背景图（透明度/模糊度调节）
+            item(key = "background_label") {
+                SectionLabel(
+                    text = stringResource(id = R.string.title_background_image_section),
+                    icon = Icons.Rounded.PhotoSizeSelectActual
+                )
+            }
+            item(key = "background") {
+                BackgroundImageSetting()
             }
 
             // ── 更多

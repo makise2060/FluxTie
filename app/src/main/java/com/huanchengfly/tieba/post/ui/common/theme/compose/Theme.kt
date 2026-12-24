@@ -551,8 +551,12 @@ fun TiebaLiteTheme(
         key = stringPreferencesKey("custom_primary_color"),
         defaultValue = "#FF2196F3"
     )
+    val backgroundImagePath by context.dataStore.collectPreferenceAsState(
+        key = stringPreferencesKey("translucent_theme_background_path"),
+        defaultValue = ""
+    )
 
-    val extendedColors = when {
+    val baseColors = when {
         ThemeUtil.isTranslucentTheme(theme) -> getThemeColorForTheme(theme)
         useSeedTheme -> getSeedColor(
             seedHex = seedColorPref,
@@ -563,6 +567,12 @@ fun TiebaLiteTheme(
         )
         useDynamicTheme -> getDynamicColor(theme, dynamicTonalPalette(context))
         else -> getThemeColorForTheme(theme)
+    }
+    // 设置界面背景图后，页面底色透明，让背景图从内容层下方透出（卡片仍保持不透明）
+    val extendedColors = if (backgroundImagePath.isNotBlank()) {
+        baseColors.copy(background = Color.Transparent)
+    } else {
+        baseColors
     }
 
     val colors = getColorPalette(isDarkColorPalette, extendedColors)

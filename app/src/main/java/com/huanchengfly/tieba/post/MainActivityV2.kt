@@ -60,12 +60,15 @@ import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
+import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.lifecycle.flowWithLifecycle
 import androidx.lifecycle.lifecycleScope
@@ -76,6 +79,9 @@ import androidx.window.layout.FoldingFeature
 import androidx.window.layout.WindowInfoTracker
 import com.github.panpf.sketch.compose.AsyncImage
 import com.github.panpf.sketch.fetch.newFileUri
+import com.github.panpf.sketch.request.DisplayRequest
+import com.github.panpf.sketch.resize.Scale
+import com.huanchengfly.tieba.post.components.transformations.SketchBlurTransformation
 import androidx.compose.material.navigation.BottomSheetNavigator
 import androidx.compose.material.navigation.ModalBottomSheetLayout
 import androidx.compose.material.navigation.bottomSheet
@@ -688,20 +694,40 @@ class MainActivityV2 : BaseComposeActivity() {
         modifier: Modifier = Modifier,
         content: @Composable () -> Unit,
     ) {
+        val context = LocalContext.current
+        val backgroundPath by context.dataStore.collectPreferenceAsState(
+            key = stringPreferencesKey("translucent_theme_background_path"),
+            defaultValue = ""
+        )
+        val backgroundAlpha by context.dataStore.collectPreferenceAsState(
+            key = intPreferencesKey("translucent_background_alpha"),
+            defaultValue = 255
+        )
+        val backgroundBlur by context.dataStore.collectPreferenceAsState(
+            key = intPreferencesKey("translucent_background_blur"),
+            defaultValue = 0
+        )
         Surface(
             color = ExtendedTheme.colors.background,
             modifier = modifier
         ) {
-            if (ThemeUtil.isTranslucentTheme(ExtendedTheme.colors.theme)) {
-                val backgroundPath by rememberPreferenceAsMutableState(
-                    key = stringPreferencesKey("translucent_theme_background_path"),
-                    defaultValue = ""
-                )
-                val backgroundUri by remember { derivedStateOf { newFileUri(backgroundPath) } }
+            if (backgroundPath.isNotBlank()) {
+                val request = remember(backgroundPath, backgroundBlur) {
+                    DisplayRequest(context, newFileUri(backgroundPath)) {
+                        resizeScale(Scale.CENTER_CROP)
+                        if (backgroundBlur > 0) {
+                            transformations(SketchBlurTransformation(backgroundBlur))
+                        }
+                    }
+                }
                 AsyncImage(
-                    imageUri = backgroundUri,
+                    request = request,
                     contentDescription = null,
-                    modifier = Modifier.fillMaxSize(),
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .graphicsLayer {
+                            alpha = backgroundAlpha.coerceIn(0, 255) / 255f
+                        },
                     contentScale = ContentScale.Crop
                 )
             }

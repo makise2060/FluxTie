@@ -158,6 +158,7 @@ import com.huanchengfly.tieba.post.ui.widgets.compose.Container
 import com.huanchengfly.tieba.post.ui.widgets.compose.EmptyIllustration
 import com.huanchengfly.tieba.post.ui.widgets.compose.EmptyState
 import com.huanchengfly.tieba.post.ui.widgets.compose.ErrorScreen
+import com.huanchengfly.tieba.post.ui.widgets.compose.edgeSwipeBack
 import com.huanchengfly.tieba.post.ui.widgets.compose.HorizontalDivider
 import com.huanchengfly.tieba.post.ui.widgets.compose.LazyLoad
 import com.huanchengfly.tieba.post.ui.widgets.compose.ListMenuItem
@@ -1414,6 +1415,23 @@ fun ThreadPage(
         ) {
             MyScaffold(
                 scaffoldState = scaffoldState,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .edgeSwipeBack {
+                        when {
+                            bottomSheetState.isVisible -> closeBottomSheet()
+                            isCollected && !updateCollectMarkDialogState.show -> {
+                                readFloorBeforeBack = lastVisibilityPost?.get { floor } ?: 0
+                                if (readFloorBeforeBack != 0) {
+                                    updateCollectMarkDialogState.show()
+                                } else {
+                                    navigator.navigateUp()
+                                }
+                            }
+
+                            else -> navigator.navigateUp()
+                        }
+                    },
                 topBar = {
                     TopBar(
                         forum = forum,

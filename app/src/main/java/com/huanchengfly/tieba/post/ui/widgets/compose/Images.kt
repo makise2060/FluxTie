@@ -2,22 +2,27 @@ package com.huanchengfly.tieba.post.ui.widgets.compose
 
 import android.content.Context
 import android.graphics.Color
-import android.util.Log
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
-import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.absoluteOffset
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.Icon
 import androidx.compose.material.MaterialTheme
 import androidx.compose.material.icons.Icons
@@ -35,6 +40,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color as ComposeColor
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -65,6 +71,7 @@ import com.huanchengfly.tieba.post.ui.page.photoview.PhotoViewActivity.Companion
 import com.huanchengfly.tieba.post.utils.ImageUtil
 import com.huanchengfly.tieba.post.utils.NetworkUtil
 import com.huanchengfly.tieba.post.utils.appPreferences
+import kotlin.math.min
 
 fun shouldLoadImage(context: Context, skipNetworkCheck: Boolean): Boolean {
     val imageLoadSettings =
@@ -84,7 +91,9 @@ private fun PreviewImage(
     layoutSizeProvider: () -> IntSize,
     layoutOffsetProvider: () -> Offset,
     imageAspectRatioProvider: () -> Float,
+    imageAspectRatioHint: Float? = null,
     originImageUri: String? = null,
+    onDismiss: () -> Unit = {},
 ) {
     val context = LocalContext.current
     val density = LocalDensity.current
@@ -109,30 +118,56 @@ private fun PreviewImage(
             else -> 0.4f
         }
     }
-    val imageAspectRatio = imageAspectRatioProvider()
-    val previewImageWidthPx = remember(widthFraction) {
-        App.ScreenInfo.EXACT_SCREEN_WIDTH * widthFraction
+    val layoutSize = layoutSizeProvider()
+    val fallbackAspectRatio = remember(layoutSize) {
+        if (layoutSize.width > 0 && layoutSize.height > 0) {
+            layoutSize.height.toFloat() / layoutSize.width
+        } else {
+            1f
+        }
     }
-    val previewImageHeightPx = remember(imageAspectRatio, previewImageWidthPx) {
-        previewImageWidthPx * imageAspectRatio
+    val imageAspectRatio = imageAspectRatioProvider().takeIf { it > 0f }
+        ?: imageAspectRatioHint?.takeIf { it > 0f }
+        ?: fallbackAspectRatio
+    val screenWidth = App.ScreenInfo.EXACT_SCREEN_WIDTH
+    val screenHeight = App.ScreenInfo.EXACT_SCREEN_HEIGHT
+    val screenCenterX = screenWidth / 2
+    val screenCenterY = screenHeight / 2
+    val statusBarHeight = WindowInsets.statusBars.getTop(density)
+    val navigationBarHeight = WindowInsets.navigationBars.getBottom(density)
+    val previewImageWidthPx = remember(widthFraction, screenWidth) {
+        (screenWidth * widthFraction).toInt()
     }
+    val maxPreviewHeightPx = remember(screenHeight, statusBarHeight, navigationBarHeight, density) {
+        (screenHeight - statusBarHeight - navigationBarHeight - with(density) { 24.dp.toPx() })
+            .toInt()
+            .coerceAtLeast((screenHeight * 0.5f).toInt())
+    }
+    // 完整图片内容高度；超过屏幕可用高度时视口封顶并改为内部纵向滚动，
+    // 避免长图按原比例把浮层撑出屏幕、居中裁掉首尾且瞬间闪过（#59）
+    val fullContentHeightPx = (previewImageWidthPx * imageAspectRatio)
+        .toInt()
+        .coerceAtLeast(1)
+    val previewImageHeightPx = min(fullContentHeightPx, maxPreviewHeightPx)
+    val isScrollable = fullContentHeightPx > previewImageHeightPx
     val previewImageWidthDp = remember(previewImageWidthPx, density) {
         with(density) { previewImageWidthPx.toDp() }
     }
     val previewImageHeightDp = remember(previewImageHeightPx, density) {
         with(density) { previewImageHeightPx.toDp() }
     }
-
-    val screenWidth = App.ScreenInfo.EXACT_SCREEN_WIDTH
-    val screenCenterX = screenWidth / 2
-    val screenHeight = App.ScreenInfo.EXACT_SCREEN_HEIGHT
-    val screenCenterY = screenHeight / 2
-    val statusBarHeight = WindowInsets.statusBars.getTop(density)
+    val fullContentHeightDp = remember(fullContentHeightPx, density) {
+        with(density) { fullContentHeightPx.toDp() }
+    }
 
     if (showFullScreenLayout) {
         val animProgress = remember { Animatable(0f) }
+        val scrollState = rememberScrollState()
 
         LaunchedEffect(showPreview) {
+            if (showPreview) {
+                scrollState.scrollTo(0)
+            }
             animProgress.animateTo(
                 if (showPreview) 1f else 0f,
                 animationSpec = spring(
@@ -145,6 +180,10 @@ private fun PreviewImage(
         }
 
         FullScreen {
+            BackHandler(enabled = showFullScreenLayout) {
+                onDismiss()
+            }
+
             val (layoutWidthPx, layoutHeightPx) = layoutSizeProvider()
             val layoutWidthDp = remember(layoutWidthPx, density) {
                 with(density) { layoutWidthPx.toDp() }
@@ -163,10 +202,36 @@ private fun PreviewImage(
                     crossfade(fadeStart = false)
                 }
             }
+            val contentScale = if (isScrollable) ContentScale.FillWidth else ContentScale.Fit
 
             Box(
                 modifier = Modifier
-                    .fillMaxSize(),
+                    .fillMaxSize()
+                    .background(ComposeColor.Black.copy(alpha = 0.55f * animProgress.value))
+                    .pointerInput(Unit) {
+                        awaitEachGesture {
+                            val down = awaitFirstDown(requireUnconsumed = false)
+                            var moved = false
+                            var released = false
+                            while (true) {
+                                val event = awaitPointerEvent()
+                                val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                                if (!change.pressed) {
+                                    released = true
+                                    break
+                                }
+                                if ((change.position - down.position).getDistance() >
+                                    viewConfiguration.touchSlop
+                                ) {
+                                    moved = true
+                                }
+                            }
+                            // 只有真正点击（未发生拖动）才退出浮层，长图内滑动不会误关
+                            if (released && !moved) {
+                                onDismiss()
+                            }
+                        }
+                    },
                 contentAlignment = Alignment.Center
             ) {
                 Box(
@@ -181,12 +246,12 @@ private fun PreviewImage(
                             val layoutOffset = layoutOffsetProvider()
                             val currentLayoutWidthPx = lerp(
                                 layoutWidthPx.toFloat(),
-                                previewImageWidthPx,
+                                previewImageWidthPx.toFloat(),
                                 animProgress.value
                             )
                             val currentLayoutHeightPx = lerp(
                                 layoutHeightPx.toFloat(),
-                                previewImageHeightPx,
+                                previewImageHeightPx.toFloat(),
                                 animProgress.value
                             )
                             IntOffset(
@@ -204,22 +269,50 @@ private fun PreviewImage(
                         }
                         .clip(RoundedCornerShape(6.dp))
                 ) {
-                    AsyncImage(
-                        request = request,
-                        contentDescription = null,
-                        modifier = Modifier
-                            .fillMaxSize(),
-                        contentScale = ContentScale.Crop
-                    )
-
-                    if (originImageUri != null && animProgress.value >= 1f) {
-                        AsyncImage(
-                            request = originRequest,
-                            contentDescription = null,
+                    if (isScrollable) {
+                        Box(
                             modifier = Modifier
-                                .fillMaxSize(),
-                            contentScale = ContentScale.Crop
+                                .fillMaxSize()
+                                .verticalScroll(scrollState)
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(fullContentHeightDp)
+                            ) {
+                                AsyncImage(
+                                    request = request,
+                                    contentDescription = null,
+                                    modifier = Modifier.fillMaxSize(),
+                                    contentScale = contentScale
+                                )
+
+                                if (originImageUri != null && animProgress.value >= 1f) {
+                                    AsyncImage(
+                                        request = originRequest,
+                                        contentDescription = null,
+                                        modifier = Modifier.fillMaxSize(),
+                                        contentScale = contentScale
+                                    )
+                                }
+                            }
+                        }
+                    } else {
+                        AsyncImage(
+                            request = request,
+                            contentDescription = null,
+                            modifier = Modifier.fillMaxSize(),
+                            contentScale = contentScale
                         )
+
+                        if (originImageUri != null && animProgress.value >= 1f) {
+                            AsyncImage(
+                                request = originRequest,
+                                contentDescription = null,
+                                modifier = Modifier.fillMaxSize(),
+                                contentScale = contentScale
+                            )
+                        }
                     }
                 }
             }
@@ -236,11 +329,14 @@ fun NetworkImage(
     contentScale: ContentScale = ContentScale.Fit,
     skipNetworkCheck: Boolean = false,
     enablePreview: Boolean = false,
+    aspectRatioHint: Float? = null,
 ) {
     val context = LocalContext.current
 
     var shouldLoad by remember { mutableStateOf(shouldLoadImage(context, skipNetworkCheck)) }
-    val enableClick = remember(photoViewData, shouldLoad) { photoViewData != null || !shouldLoad }
+    val enableClick = remember(photoViewData, shouldLoad, enablePreview) {
+        photoViewData != null || !shouldLoad || enablePreview
+    }
 
     val colorMask =
         if (ExtendedTheme.colors.isNightMode && context.appPreferences.imageDarkenWhenNightMode) {
@@ -277,16 +373,18 @@ fun NetworkImage(
         }
     }
 
-    var isLongPressing by remember { mutableStateOf(false) }
+    var previewVisible by remember { mutableStateOf(false) }
 
     if (enablePreview) {
         PreviewImage(
             imageUri = imageUri,
-            show = isLongPressing,
+            show = previewVisible,
             layoutSizeProvider = { layoutSize },
             layoutOffsetProvider = { layoutOffset },
             imageAspectRatioProvider = { imageAspectRatio },
-            originImageUri = photoViewData?.data?.originUrl
+            imageAspectRatioHint = aspectRatioHint,
+            originImageUri = photoViewData?.data?.originUrl,
+            onDismiss = { previewVisible = false }
         )
     }
 
@@ -296,11 +394,9 @@ fun NetworkImage(
                 if (enableClick) {
                     detectTapGestures(
                         onLongPress = {
-                            isLongPressing = true
-                        },
-                        onPress = {
-                            tryAwaitRelease()
-                            isLongPressing = false
+                            if (enablePreview) {
+                                previewVisible = true
+                            }
                         },
                         onTap = {
                             if (!shouldLoad) {
@@ -315,11 +411,6 @@ fun NetworkImage(
                             }
                         }
                     )
-                }
-            }
-            .pointerInput(Unit) {
-                detectDragGesturesAfterLongPress { change, dragAmount ->
-                    Log.i("NetworkImage", "dragAmount: $dragAmount")
                 }
             }
             .then(modifier)

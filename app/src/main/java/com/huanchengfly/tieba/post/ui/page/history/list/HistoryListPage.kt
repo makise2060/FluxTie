@@ -40,6 +40,7 @@ import com.huanchengfly.tieba.post.ui.widgets.compose.LocalSnackbarHostState
 import com.huanchengfly.tieba.post.ui.widgets.compose.LongClickMenu
 import com.huanchengfly.tieba.post.ui.widgets.compose.MyLazyColumn
 import com.huanchengfly.tieba.post.ui.widgets.compose.Sizes
+import com.huanchengfly.tieba.post.ui.widgets.compose.ThreadCardActionRow
 import com.huanchengfly.tieba.post.ui.widgets.compose.UserHeader
 import com.huanchengfly.tieba.post.ui.widgets.compose.rememberMenuState
 import com.huanchengfly.tieba.post.utils.DateTimeUtils
@@ -211,6 +212,7 @@ private fun HistoryItem(
     onClick: (History) -> Unit = {},
     onDelete: (History) -> Unit = {},
 ) {
+    val navigator = LocalNavigator.current
     val menuState = rememberMenuState()
     LongClickMenu(
         menuContent = {
@@ -259,6 +261,18 @@ private fun HistoryItem(
                     fontSize = 15.sp,
                     color = ExtendedTheme.colors.text,
                 )
+                val threadId = info.data.toLongOrNull()
+                if (threadId != null && threadId > 0) {
+                    val threadInfo = info.extras?.fromJson<ThreadHistoryInfoBean>()
+                    val forumName = threadInfo?.forumName.orEmpty()
+                    ThreadCardActionRow(
+                        threadId = threadId,
+                        forumName = forumName,
+                        forumAvatar = threadInfo?.forumAvatar,
+                        onForumClick = { navigator.navigate(ForumPageDestination(forumName)) },
+                        onReply = { navigator.navigate(ThreadPageDestination(threadId, scrollToReply = true)) },
+                    )
+                }
             }
         }
     }

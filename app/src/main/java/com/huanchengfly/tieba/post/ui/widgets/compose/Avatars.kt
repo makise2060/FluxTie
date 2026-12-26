@@ -131,6 +131,7 @@ fun Avatar(
     contentDescription: String?,
     modifier: Modifier = Modifier,
     shape: Shape = CircleShape,
+    placeholderIcon: ImageVector = Icons.Rounded.Person,
 ) {
     val imageState = rememberAsyncImageState()
     val isLoaded = imageState.result is DisplayResult.Success
@@ -145,7 +146,7 @@ fun Avatar(
     ) {
         if (!isLoaded) {
             Icon(
-                imageVector = Icons.Rounded.Person,
+                imageVector = placeholderIcon,
                 contentDescription = null,
                 tint = MaterialTheme.colors.onSurface.copy(alpha = 0.32f),
                 modifier = Modifier.fillMaxSize(0.55f)

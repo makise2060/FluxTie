@@ -41,6 +41,7 @@ import com.huanchengfly.tieba.post.api.models.PersonalizedBean
 import com.huanchengfly.tieba.post.api.models.PicPageBean
 import com.huanchengfly.tieba.post.api.models.Profile
 import com.huanchengfly.tieba.post.api.models.ProfileBean
+import com.huanchengfly.tieba.post.api.models.RelateForumBean
 import com.huanchengfly.tieba.post.api.models.SearchForumBean
 import com.huanchengfly.tieba.post.api.models.SearchPostBean
 import com.huanchengfly.tieba.post.api.models.SearchThreadBean
@@ -149,6 +150,7 @@ import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.map
 import okhttp3.RequestBody.Companion.asRequestBody
 import retrofit2.Call
 import java.io.File
@@ -583,6 +585,21 @@ object MixedTiebaApiImpl : ITiebaApi {
     override fun agreeMe(page: Int): Call<MessageListBean> =
         RetrofitTiebaApi.NEW_TIEBA_API.agreeMe(page)
 
+    override fun agreeMeFlow(afterId: Long) = RetrofitTiebaApi.OFFICIAL_PROTOBUF_TIEBA_V12_API.agreeMeFlow(
+        buildProtobufRequestBody(
+            com.huanchengfly.tieba.post.api.models.protos.agreeMe.AgreeMeRequest(
+                data_ = com.huanchengfly.tieba.post.api.models.protos.agreeMe.AgreeMeRequestData(
+                    common = buildCommonRequest(clientVersion = ClientVersion.TIEBA_V12),
+                    id = afterId,
+                    rn = 20,
+                    scr_w = getScreenWidth(),
+                    scr_h = getScreenHeight(),
+                    scr_dip = App.ScreenInfo.DENSITY.toInt(),
+                ),
+            ),
+        ),
+    )
+
     override fun threadContent(
         threadId: String, page: Int, seeLz: Boolean, reverse: Boolean
     ): Call<ThreadContentBean> = RetrofitTiebaApi.OFFICIAL_TIEBA_API.threadContent(
@@ -759,6 +776,14 @@ object MixedTiebaApiImpl : ITiebaApi {
             offset,
             lastId
         )
+
+    override fun topicRelatedForumsFlow(
+        topicId: String,
+        topicName: String,
+    ): Flow<List<RelateForumBean>> =
+        RetrofitTiebaApi.WEB_RANKING_TIEBA_API
+            .topicExploreFlow(RetrofitTiebaApi.topicExploreQuery(topicId, topicName))
+            .map { it.relatedForums() }
 
     override fun searchPostFlow(
         keyword: String,

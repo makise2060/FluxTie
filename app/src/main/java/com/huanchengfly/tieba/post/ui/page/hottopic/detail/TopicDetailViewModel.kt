@@ -30,6 +30,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.filterIsInstance
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapConcat
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.merge
@@ -94,10 +95,15 @@ class TopicDetailViewModel @Inject constructor() :
                 ""
             )
                 .map<TopicDetailBean, TopicDetailPartialChange.Refresh> {
+                    val relatedForums = it.data.relateForum.ifEmpty {
+                        TiebaApi.getInstance().topicRelatedForumsFlow(topicId.toString(), topicName)
+                            .catch { emit(emptyList()) }
+                            .first()
+                    }
                     TopicDetailPartialChange.Refresh.Success(
                         it.data.hasMore,
                         it.data.topicInfo,
-                        it.data.relateForum,
+                        relatedForums,
                         it.data.relateThread.threadList,
                     )
                 }
@@ -215,8 +221,7 @@ sealed interface TopicDetailPartialChange : PartialChange<TopicDetailUiState> {
                 currentPage = currentPage,
                 hasMore = hasMore,
                 topicInfo = topicInfo,
-                relateForum = (oldState.relateForum + relateForum).distinctBy { it.forumId }
-                    .toImmutableList(),
+                relateForum = (oldState.relateForum + relateForum).distinctRelatedForums(),
                 relateThread = (oldState.relateThread + relateThread).distinctBy { it.feedId }
                     .toImmutableList(),
             )
@@ -248,7 +253,7 @@ sealed interface TopicDetailPartialChange : PartialChange<TopicDetailUiState> {
                 currentPage = 1,
                 hasMore = hasMore,
                 topicInfo = topicInfo,
-                relateForum = relateForum.distinctBy { it.forumId }.toImmutableList(),
+                relateForum = relateForum.distinctRelatedForums(),
                 relateThread = relateThread.distinctBy { it.feedId }.toImmutableList(),
             )
 
@@ -269,6 +274,11 @@ sealed interface TopicDetailPartialChange : PartialChange<TopicDetailUiState> {
         ) : Refresh()
     }
 }
+
+internal fun List<RelateForumBean>.distinctRelatedForums(): ImmutableList<RelateForumBean> =
+    filter { it.forumName.isNotBlank() }
+        .distinctBy { if (it.forumId > 0) it.forumId.toString() else it.forumName.trim().lowercase() }
+        .toImmutableList()
 
 data class TopicDetailUiState(
     val isRefreshing: Boolean = false,

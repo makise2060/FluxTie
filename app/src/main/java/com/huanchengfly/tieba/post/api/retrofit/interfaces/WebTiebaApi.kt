@@ -13,6 +13,21 @@ import retrofit2.http.*
 
 
 interface WebTiebaApi {
+    @GET("/c/f/material/threadbang")
+    fun threadRankingFlow(
+        @QueryMap params: Map<String, String>,
+    ): Flow<RankingResponse>
+
+    @GET("/c/f/material/forumbang")
+    fun forumRankingFlow(
+        @QueryMap params: Map<String, String>,
+    ): Flow<RankingResponse>
+
+    @GET("/c/f/hottopic/topicDetail")
+    fun topicExploreFlow(
+        @QueryMap params: Map<String, String>,
+    ): Flow<TopicExploreResponse>
+
     @Headers(
         "${Header.FORCE_LOGIN}: ${Header.FORCE_LOGIN_TRUE}"
     )

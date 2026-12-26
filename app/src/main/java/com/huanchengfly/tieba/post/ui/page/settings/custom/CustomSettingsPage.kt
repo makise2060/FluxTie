@@ -833,14 +833,6 @@ fun CustomSettingsPage(
                     )
                     CardDivider()
                     SwitchSettingRow(
-                        icon = Icons.Rounded.Forum,
-                        title = stringResource(id = R.string.title_feed_card_show_forum_name),
-                        summary = stringResource(id = R.string.tip_feed_card_show_forum_name_summary),
-                        key = "feed_card_show_forum_name",
-                        defaultValue = false,
-                    )
-                    CardDivider()
-                    SwitchSettingRow(
                         icon = Icons.Rounded.Animation,
                         title = stringResource(id = R.string.title_splash_animation),
                         summary = stringResource(id = R.string.tip_splash_animation_summary),

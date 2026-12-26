@@ -83,6 +83,7 @@ import com.eygraber.compose.placeholder.PlaceholderHighlight
 import com.eygraber.compose.placeholder.material.shimmer
 import com.eygraber.compose.placeholder.material.placeholder
 import com.huanchengfly.tieba.post.R
+import com.huanchengfly.tieba.post.api.models.protos.SimpleForum
 import com.huanchengfly.tieba.post.api.models.protos.frsPage.ForumInfo
 import com.huanchengfly.tieba.post.arch.GlobalEvent
 import com.huanchengfly.tieba.post.arch.ImmutableHolder
@@ -101,7 +102,6 @@ import com.huanchengfly.tieba.post.ui.common.theme.compose.ExtendedTheme
 import com.huanchengfly.tieba.post.ui.page.LocalNavigator
 import com.huanchengfly.tieba.post.ui.page.ProvideNavigator
 import com.huanchengfly.tieba.post.ui.page.destinations.ForumDetailPageDestination
-import com.huanchengfly.tieba.post.ui.page.destinations.ForumSearchPostPageDestination
 import com.huanchengfly.tieba.post.ui.page.destinations.ReplyPageDestination
 import com.huanchengfly.tieba.post.ui.page.forum.generaltablist.GeneralTabListPage
 import com.huanchengfly.tieba.post.ui.page.forum.generaltablist.GeneralTabListUiEvent
@@ -1115,7 +1115,8 @@ fun ForumPage(
                                 }
                             }
 
-                            if (forumInfo != null) {
+                            val currentForum = forumInfo?.get { SimpleForum(id = id, name = name, avatar = avatar) }
+                            if (currentForum != null) {
                                 LazyLoadHorizontalPager(
                                     state = pagerState,
                                     modifier = Modifier.fillMaxSize(),
@@ -1125,20 +1126,17 @@ fun ForumPage(
                                 ) { pageIndex ->
                                     when {
                                         hasHotTab && pageIndex == hotIndex -> ForumThreadListPage(
-                                            forumId = forumInfo!!.get { id },
-                                            forumName = forumInfo!!.get { name },
+                                            forum = currentForum,
                                             type = ForumThreadListType.Hot,
                                             lazyListState = hotListState
                                         )
                                         pageIndex == latestIndex -> ForumThreadListPage(
-                                            forumId = forumInfo!!.get { id },
-                                            forumName = forumInfo!!.get { name },
+                                            forum = currentForum,
                                             type = ForumThreadListType.Latest,
                                             lazyListState = latestListState
                                         )
                                         pageIndex == goodIndex -> ForumThreadListPage(
-                                            forumId = forumInfo!!.get { id },
-                                            forumName = forumInfo!!.get { name },
+                                            forum = currentForum,
                                             type = ForumThreadListType.Good,
                                             lazyListState = goodListState
                                         )
@@ -1146,8 +1144,7 @@ fun ForumPage(
                                             val tabIndex = pageIndex - generalStart
                                             if (tabIndex in generalTabs.indices) {
                                                 GeneralTabListPage(
-                                                    forumId = forumInfo!!.get { id },
-                                                    forumName = forumInfo!!.get { name },
+                                                    forum = currentForum,
                                                     navTabInfo = generalTabs[tabIndex],
                                                     viewModel = pageViewModel(key = "general_tab_$tabIndex"),
                                                 )
@@ -1272,24 +1269,6 @@ private fun ForumToolbar(
             })
         },
         actions = {
-            if (forumId != null) {
-                var lastClickTime by remember { mutableLongStateOf(0L) }
-                IconButton(
-                    onClick = {
-                        val currentTime = System.currentTimeMillis()
-                        val delayMillis = 500L
-                        if (currentTime - lastClickTime >= delayMillis) {
-                            navigator.navigate(ForumSearchPostPageDestination(forumName, forumId))
-                        }
-                        lastClickTime = currentTime
-                    }
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.Search,
-                        contentDescription = stringResource(id = R.string.btn_search_in_forum)
-                    )
-                }
-            }
             Box {
                 if (menuContent != null) {
                     val menuState = rememberMenuState()

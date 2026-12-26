@@ -34,6 +34,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.huanchengfly.tieba.post.R
 import com.huanchengfly.tieba.post.api.models.protos.FrsTabInfo
+import com.huanchengfly.tieba.post.api.models.protos.SimpleForum
 import com.huanchengfly.tieba.post.api.models.protos.ThreadInfo
 import com.huanchengfly.tieba.post.api.models.protos.User
 import com.huanchengfly.tieba.post.api.models.protos.abstractText
@@ -67,11 +68,12 @@ import kotlinx.coroutines.launch
 @OptIn(ExperimentalMaterialApi::class)
 @Composable
 fun GeneralTabListPage(
-    forumId: Long,
-    forumName: String,
+    forum: SimpleForum,
     navTabInfo: FrsTabInfo,
     viewModel: GeneralTabListViewModel = pageViewModel(),
 ) {
+    val forumId = forum.id
+    val forumName = forum.name
     val context = LocalContext.current
     val navigator = LocalNavigator.current
     val snackbarHostState = LocalSnackbarHostState.current
@@ -211,6 +213,7 @@ fun GeneralTabListPage(
                 ThreadList(
                     state = lazyListState,
                     items = threadList,
+                    forum = forum,
                     onItemClicked = {
                         navigator.navigate(
                             ThreadPageDestination(
@@ -290,6 +293,7 @@ private fun TopThreadItem(
 private fun ThreadList(
     state: androidx.compose.foundation.lazy.LazyListState,
     items: ImmutableList<ThreadItemData>,
+    forum: SimpleForum,
     onItemClicked: (ThreadInfo) -> Unit,
     onItemReplyClicked: (ThreadInfo) -> Unit,
     onAgree: (ThreadInfo) -> Unit,
@@ -348,6 +352,7 @@ private fun ThreadList(
                     } else {
                         FeedCard(
                             item = holder,
+                            fallbackForum = forum,
                             onClick = onItemClicked,
                             onClickReply = onItemReplyClicked,
                             onAgree = onAgree,

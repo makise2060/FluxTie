@@ -36,6 +36,7 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.Canvas
@@ -81,6 +82,8 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.vectorResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.TextStyle
@@ -244,65 +247,6 @@ fun UserHeader(
     )
 }
 
-/**
- * 吧名模式卡片头部：吧头像+吧名+相对时间（原版贴吧风格），点击进入所在吧。
- * 无吧头像数据时以圆底吧图标兜底。
- */
-@Composable
-private fun ForumHeader(
-    forumName: String,
-    forumAvatar: String?,
-    timeProvider: () -> Int,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-    content: @Composable RowScope.() -> Unit = {},
-) {
-    val context = LocalContext.current
-    val time = remember(timeProvider) { timeProvider() }
-    UserHeader(
-        avatar = {
-            if (forumAvatar.isNullOrBlank()) {
-                Box(
-                    modifier = Modifier
-                        .size(Sizes.Small)
-                        .clip(CircleShape)
-                        .background(ExtendedTheme.colors.chip),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        imageVector = ImageVector.vectorResource(id = R.drawable.ic_round_forum),
-                        contentDescription = stringResource(id = R.string.forum_portrait),
-                        modifier = Modifier.size(14.dp),
-                        tint = ExtendedTheme.colors.onChip
-                    )
-                }
-            } else {
-                Avatar(
-                    data = forumAvatar,
-                    size = Sizes.Small,
-                    contentDescription = stringResource(id = R.string.forum_portrait)
-                )
-            }
-        },
-        name = {
-            Text(
-                text = forumName,
-                color = ExtendedTheme.colors.text
-            )
-        },
-        onClick = onClick,
-        desc = {
-            Text(
-                text = DateTimeUtils.getRelativeTimeString(
-                    context,
-                    time.toString()
-                )
-            )
-        },
-        content = content,
-        modifier = modifier
-    )
-}
 
 
 @Composable
@@ -770,64 +714,6 @@ fun OriginThreadCard(
     }
 }
 
-@Composable
-private fun ThreadForumInfo(
-    item: ImmutableHolder<ThreadInfo>,
-    onClick: (SimpleForum) -> Unit,
-) {
-    val hasForumInfo = remember(item) { item.isNotNull { forumInfo } }
-    if (hasForumInfo) {
-        val forumInfo = remember(item) { item.getImmutable { forumInfo!! } }
-        ThreadForumInfo(
-            forumName = forumInfo.get { name },
-            forumAvatar = forumInfo.get { avatar },
-            onClick = { onClick(forumInfo.get()) }
-        )
-    }
-}
-
-@Composable
-private fun ThreadForumInfo(
-    forumName: String,
-    forumAvatar: String?,
-    onClick: () -> Unit,
-) {
-    val hasForum = remember(forumName) { forumName.isNotBlank() }
-    if (hasForum) {
-        ForumInfoChip(
-            imageUriProvider = { forumAvatar },
-            nameProvider = { forumName },
-            onClick = onClick
-        )
-    }
-}
-
-@Composable
-fun ThreadReplyBtn(
-    replyNum: String,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    ActionBtn(
-        icon = {
-            Icon(
-                imageVector = ImageVector.vectorResource(id = R.drawable.ic_comment_new),
-                contentDescription = stringResource(id = R.string.desc_comment),
-                modifier = Modifier.size(18.dp),
-            )
-        },
-        text = {
-            Text(
-                text = if (replyNum == "0" || replyNum.isEmpty())
-                    stringResource(id = R.string.title_reply)
-                else replyNum.toLongOrNull()?.getShortNumString() ?: replyNum
-            )
-        },
-        modifier = modifier,
-        onClick = onClick,
-        color = ExtendedTheme.colors.textSecondary,
-    )
-}
 
 /**
  * 可复用的动画心形:交叉淡化空心/实心 + 按压缩放 + 点赞瞬间"心跳式"双脉冲过冲 + 旋转摆动 + 光环扩散 + 粒子爆裂。
@@ -938,6 +824,8 @@ fun ThreadAgreeBtn(
     agreeNum: String,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    compact: Boolean = false,
+    showCount: Boolean = true,
 ) {
     val hapticFeedback = LocalHapticFeedback.current
     val contentColor =
@@ -953,8 +841,10 @@ fun ThreadAgreeBtn(
         stringResource(id = R.string.title_agree)
     else agreeNum.toLongOrNull()?.getShortNumString() ?: agreeNum
 
+    val label = stringResource(R.string.title_agree)
     Row(
         verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = if (compact) Arrangement.Center else Arrangement.Start,
         modifier = modifier
             .clip(RoundedCornerShape(12.dp))
             .debounceClickable(
@@ -969,15 +859,19 @@ fun ThreadAgreeBtn(
                     onClick()
                 }
             )
-            .padding(vertical = 16.dp)
+            .then(if (compact) Modifier.defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
+                .semantics { contentDescription = listOf(label, agreeNum).filter(String::isNotEmpty).joinToString(" ") }
+                .padding(horizontal = 6.dp) else Modifier.padding(vertical = 16.dp))
     ) {
         AgreeHeart(
             hasAgree = hasAgree,
             tint = animatedColor,
             interactionSource = interactionSource
         )
-        Spacer(modifier = Modifier.width(8.dp))
-        RollingCount(text = numText, color = animatedColor)
+        if (showCount) {
+            Spacer(modifier = Modifier.width(if (compact) 3.dp else 8.dp))
+            RollingCount(text = numText, color = animatedColor)
+        }
     }
 }
 
@@ -1054,32 +948,6 @@ private fun AgreeBurst(
     }
 }
 
-@Composable
-fun ThreadShareBtn(
-    shareNum: String,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    ActionBtn(
-        icon = {
-            Icon(
-                imageVector = Icons.Rounded.SwapCalls,
-                contentDescription = stringResource(id = R.string.desc_share),
-                modifier = Modifier.size(18.dp),
-            )
-        },
-        text = {
-            Text(
-                text = if (shareNum == "0" || shareNum.isEmpty())
-                    stringResource(id = R.string.title_share)
-                else shareNum.toLongOrNull()?.getShortNumString() ?: shareNum
-            )
-        },
-        modifier = modifier,
-        onClick = onClick,
-        color = ExtendedTheme.colors.textSecondary,
-    )
-}
 
 @Composable
 @JvmName("FeedCardForThreadInfo")
@@ -1092,35 +960,17 @@ fun FeedCard(
     onClickUser: (User) -> Unit = {},
     onClickForum: (SimpleForum) -> Unit = {},
     onClickOriginThread: (OriginThreadInfo) -> Unit = {},
+    fallbackForum: SimpleForum? = null,
     dislikeAction: @Composable () -> Unit = {},
 ) {
     Card(
         header = {
-            // 吧名模式：头部显示所在吧而非作者（issue #13）
-            val showForumName = LocalContext.current.appPreferences.feedCardShowForumName
-            val author = remember(item) { item.getNullableImmutable { author } }
-            if (showForumName) {
-                val forumInfo = remember(item) { item.getNullableImmutable { forumInfo } }
-                ForumHeader(
-                    forumName = forumInfo?.get { name } ?: item.get { forumName },
-                    forumAvatar = forumInfo?.get { avatar },
+            item.getNullableImmutable { author }?.let { author ->
+                UserHeader(
+                    userProvider = { author },
                     timeProvider = { item.get { lastTimeInt } },
-                    onClick = {
-                        forumInfo?.let { onClickForum(it.get()) }
-                    },
-                ) {
-                    dislikeAction()
-                }
-            } else {
-                author?.let {
-                    UserHeader(
-                        userProvider = { it },
-                        timeProvider = { item.get { lastTimeInt } },
-                        onClick = {
-                            onClickUser(it.get())
-                        },
-                    ) { dislikeAction() }
-                }
+                    onClick = { onClickUser(author.get()) },
+                ) { dislikeAction() }
             }
         },
         content = {
@@ -1151,35 +1001,30 @@ fun FeedCard(
                     )
                 }
 
-            // 吧名模式下头部已展示所在吧，底部吧信息条隐藏
-            if (!LocalContext.current.appPreferences.feedCardShowForumName) {
-                ThreadForumInfo(item = item, onClick = onClickForum)
-            }
         },
         action = {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                ThreadShareBtn(
-                    shareNum = item.get { shareNum }.toString(),
-                    onClick = {},
-                    modifier = Modifier.weight(1f)
-                )
-
-                ThreadReplyBtn(
-                    replyNum = item.get { replyNum }.toString(),
-                    onClick = { onClickReply(item.get()) },
-                    modifier = Modifier.weight(1f)
-                )
-
-                ThreadAgreeBtn(
-                    hasAgree = item.get { agree?.hasAgree == 1 },
-                    agreeNum = item.get { agreeNum }.toString(),
-                    onClick = { onAgree(item.get()) },
-                    modifier = Modifier.weight(1f)
-                )
+            val forum = item.get { forumInfo }
+            val nameFromThread = forum?.name.orEmpty().ifBlank { item.get { forumName } }
+            val idFromThread = forum?.id?.takeIf { it > 0 } ?: item.get { forumId }
+            val matchingForum = fallbackForum?.takeIf {
+                if (idFromThread > 0L) it.id == idFromThread
+                else nameFromThread.isBlank() || it.name.equals(nameFromThread, ignoreCase = true)
             }
+            val forumName = nameFromThread.ifBlank { matchingForum?.name.orEmpty() }
+            val forumForClick = forum?.takeIf { it.name.isNotBlank() }
+                ?: matchingForum ?: SimpleForum(id = idFromThread, name = forumName)
+            ThreadCardActionRow(
+                threadId = item.get { threadId },
+                forumName = forumName,
+                forumAvatar = forum?.avatar.orEmpty().ifBlank { matchingForum?.avatar.orEmpty() },
+                onForumClick = { onClickForum(forumForClick) },
+                shareCount = item.get { shareNum }.toLong(),
+                replyCount = item.get { replyNum }.toLong(),
+                onReply = { onClickReply(item.get()) },
+                agreeCount = item.get { agreeNum }.toLong(),
+                agreed = item.get { agree?.hasAgree == 1 },
+                onAgree = if (item.get { firstPostId } > 0) ({ onAgree(item.get()) }) else null,
+            )
         },
         onClick = { onClick(item.get()) },
         modifier = modifier,
@@ -1198,32 +1043,21 @@ fun FeedCard(
     onClickUser: (id: Long) -> Unit = {},
     onClickForum: (name: String) -> Unit = {},
     onClickOriginThread: (OriginThreadInfo) -> Unit = {},
+    forumAvatar: String? = null,
 ) {
     Card(
         header = {
-            // 吧名模式：头部显示所在吧而非作者（issue #13）
-            if (LocalContext.current.appPreferences.feedCardShowForumName) {
-                ForumHeader(
-                    forumName = item.get { threadInfo.forumName },
-                    forumAvatar = item.get { threadInfo.avatar },
-                    timeProvider = { item.get { threadInfo.createTime.toInt() } },
-                    onClick = { onClickForum(item.get { threadInfo.forumName }) },
-                )
-            } else {
-                UserHeader(
-                    nameProvider = { item.get { threadInfo.author.name }.orEmpty() },
-                    nameShowProvider = { item.get { threadInfo.author.showNickName } },
-                    portraitProvider = { item.get { threadInfo.author.portrait } },
-                    timeProvider = { item.get { threadInfo.createTime.toInt() } },
-                    onClick = {
-                        onClickUser(item.get { threadInfo.userId })
-                    },
-                )
-            }
+            UserHeader(
+                nameProvider = { item.get { threadInfo.author.name }.orEmpty() },
+                nameShowProvider = { item.get { threadInfo.author.showNickName } },
+                portraitProvider = { item.get { threadInfo.author.portrait } },
+                timeProvider = { item.get { threadInfo.createTime.toInt() } },
+                onClick = { onClickUser(item.get { threadInfo.userId }) },
+            )
         },
         content = {
             ThreadContent(
-                title = item.get { threadInfo.title!! },
+                title = item.get { threadInfo.title.orEmpty() },
                 abstractText = item.get { threadInfo.abstractText },
                 showTitle = item.get { threadInfo.title?.isNotBlank() == true },
                 showAbstract = item.get { threadInfo.abstractText.isNotBlank() },
@@ -1234,39 +1068,21 @@ fun FeedCard(
                 forumName = item.get { threadInfo.forumName },
                 threadId = item.get { threadInfo.threadId },
             )
-            // 吧名模式下头部已展示所在吧，底部吧信息条隐藏
-            if (!LocalContext.current.appPreferences.feedCardShowForumName) {
-                ThreadForumInfo(
-                    forumName = item.get { threadInfo.forumName },
-                    forumAvatar = item.get { threadInfo.avatar },
-                    onClick = { onClickForum(item.get { threadInfo.forumName }) }
-                )
-            }
         },
         action = {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                ThreadShareBtn(
-                    shareNum = item.get { threadInfo.shareNum }.toString(),
-                    onClick = {},
-                    modifier = Modifier.weight(1f)
-                )
-
-                ThreadReplyBtn(
-                    replyNum = item.get { threadInfo.replyNum }.toString(),
-                    onClick = { onClickReply(item.get()) },
-                    modifier = Modifier.weight(1f)
-                )
-
-                ThreadAgreeBtn(
-                    hasAgree = item.get { threadInfo.agree.hasAgree == 1 },
-                    agreeNum = item.get { threadInfo.agreeNum }.toString(),
-                    onClick = { onAgree(item.get()) },
-                    modifier = Modifier.weight(1f)
-                )
-            }
+            val thread = item.get { threadInfo }
+            ThreadCardActionRow(
+                threadId = thread.threadId,
+                forumName = thread.forumName,
+                forumAvatar = thread.avatar.ifBlank { forumAvatar.orEmpty() },
+                onForumClick = { onClickForum(thread.forumName) },
+                shareCount = thread.shareNum,
+                replyCount = thread.replyNum.toLong(),
+                onReply = { onClickReply(item.get()) },
+                agreeCount = thread.agreeNum.toLong(),
+                agreed = thread.agree.hasAgree == 1,
+                onAgree = if (thread.firstPostId > 0) ({ onAgree(item.get()) }) else null,
+            )
         },
         onClick = { onClick(item.get()) },
         modifier = modifier,
@@ -1286,25 +1102,13 @@ fun FeedCard(
 ) {
     Card(
         header = {
-            // 吧名模式：头部显示所在吧而非作者（issue #13）
-            if (LocalContext.current.appPreferences.feedCardShowForumName) {
-                ForumHeader(
-                    forumName = item.get { forum_name },
-                    forumAvatar = null,
-                    timeProvider = { item.get { create_time } },
-                    onClick = { onClickForum(item.get { forum_name }) },
-                )
-            } else {
-                UserHeader(
-                    nameProvider = { item.get { user_name } },
-                    nameShowProvider = { item.get { name_show } },
-                    portraitProvider = { item.get { user_portrait } },
-                    timeProvider = { item.get { create_time } },
-                    onClick = {
-                        onClickUser(item.get { user_id })
-                    },
-                )
-            }
+            UserHeader(
+                nameProvider = { item.get { user_name } },
+                nameShowProvider = { item.get { name_show } },
+                portraitProvider = { item.get { user_portrait } },
+                timeProvider = { item.get { create_time } },
+                onClick = { onClickUser(item.get { user_id }) },
+            )
         },
         content = {
             ThreadContent(
@@ -1336,39 +1140,19 @@ fun FeedCard(
                     )
                 }
 
-            // 吧名模式下头部已展示所在吧，底部吧信息条隐藏
-            if (!LocalContext.current.appPreferences.feedCardShowForumName) {
-                ThreadForumInfo(
-                    forumName = item.get { forum_name },
-                    forumAvatar = null,
-                    onClick = { onClickForum(item.get { forum_name }) }
-                )
-            }
         },
         action = {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                ThreadShareBtn(
-                    shareNum = item.get { share_num }.toString(),
-                    onClick = {},
-                    modifier = Modifier.weight(1f)
-                )
-
-                ThreadReplyBtn(
-                    replyNum = item.get { reply_num }.toString(),
-                    onClick = { onClickReply(item.get()) },
-                    modifier = Modifier.weight(1f)
-                )
-
-                ThreadAgreeBtn(
-                    hasAgree = item.get { agree?.hasAgree == 1 },
-                    agreeNum = item.get { agree_num }.toString(),
-                    onClick = { onAgree(item.get()) },
-                    modifier = Modifier.weight(1f)
-                )
-            }
+            ThreadCardActionRow(
+                threadId = item.get { thread_id },
+                forumName = item.get { forum_name },
+                onForumClick = { onClickForum(item.get { forum_name }) },
+                shareCount = item.get { share_num }.toLong(),
+                replyCount = item.get { reply_num }.toLong(),
+                onReply = { onClickReply(item.get()) },
+                agreeCount = item.get { agree_num }.toLong(),
+                agreed = item.get { agree?.hasAgree == 1 },
+                onAgree = if (item.get { post_id } > 0) ({ onAgree(item.get()) }) else null,
+            )
         },
         onClick = { onClick(item.get()) },
         modifier = modifier,
@@ -1399,34 +1183,6 @@ private fun ActionBtnPlaceholder(
     }
 }
 
-@Composable
-private fun ActionBtn(
-    icon: @Composable () -> Unit,
-    text: @Composable () -> Unit,
-    modifier: Modifier = Modifier,
-    color: Color = LocalContentColor.current,
-    onClick: (() -> Unit)? = null,
-) {
-    val clickableModifier =
-        if (onClick != null) Modifier.debounceClickable(onClick = onClick) else Modifier
-    Row(
-        modifier = clickableModifier
-            .padding(vertical = 16.dp)
-            .then(modifier),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.Center,
-    ) {
-        ProvideContentColor(color = color) {
-            Box(modifier = Modifier.size(18.dp), contentAlignment = Alignment.Center) {
-                icon()
-            }
-            Spacer(modifier = Modifier.width(8.dp))
-            ProvideTextStyle(value = MaterialTheme.typography.caption) {
-                text()
-            }
-        }
-    }
-}
 
 @Composable
 fun VideoPlayer(

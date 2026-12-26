@@ -48,6 +48,7 @@ import com.huanchengfly.tieba.post.pxToSp
 import com.huanchengfly.tieba.post.ui.common.theme.compose.ExtendedTheme
 import com.huanchengfly.tieba.post.ui.common.theme.compose.pullRefreshIndicator
 import com.huanchengfly.tieba.post.ui.page.destinations.ThreadPageDestination
+import com.huanchengfly.tieba.post.ui.page.destinations.ForumPageDestination
 import com.huanchengfly.tieba.post.ui.page.destinations.UserProfilePageDestination
 import com.huanchengfly.tieba.post.ui.page.thread.ThreadPageFrom
 import com.huanchengfly.tieba.post.ui.page.thread.ThreadPageFromStoreExtra
@@ -63,6 +64,7 @@ import com.huanchengfly.tieba.post.ui.widgets.compose.MyLazyColumn
 import com.huanchengfly.tieba.post.ui.widgets.compose.MyScaffold
 import com.huanchengfly.tieba.post.ui.widgets.compose.Sizes
 import com.huanchengfly.tieba.post.ui.widgets.compose.TitleCentredToolbar
+import com.huanchengfly.tieba.post.ui.widgets.compose.ThreadCardActionRow
 import com.huanchengfly.tieba.post.ui.widgets.compose.UserHeader
 import com.huanchengfly.tieba.post.ui.widgets.compose.states.StateScreen
 import com.huanchengfly.tieba.post.utils.StringUtil
@@ -183,6 +185,10 @@ fun ThreadStorePage(
                         ) { info ->
                             StoreItem(
                                 info = info,
+                                onForumClick = { navigator.navigate(ForumPageDestination(info.forumName)) },
+                                onReply = {
+                                    info.threadId.toLongOrNull()?.let { navigator.navigate(ThreadPageDestination(it, scrollToReply = true)) }
+                                },
                                 onUserClick = {
                                     info.author.lzUid?.let {
                                         navigator.navigate(UserProfilePageDestination(it.toLong()))
@@ -231,6 +237,8 @@ fun ThreadStorePage(
 @Composable
 private fun StoreItem(
     info: ThreadStoreBean.ThreadStoreInfo,
+    onForumClick: () -> Unit,
+    onReply: () -> Unit,
     onUserClick: () -> Unit,
     onDelete: () -> Unit,
     onClick: () -> Unit,
@@ -330,6 +338,13 @@ private fun StoreItem(
                     text = stringResource(id = R.string.tip_thread_store_deleted),
                     fontSize = 12.sp,
                     color = ExtendedTheme.colors.textDisabled
+                )
+            } else {
+                ThreadCardActionRow(
+                    threadId = info.threadId.toLongOrNull() ?: 0L,
+                    forumName = info.forumName,
+                    onForumClick = onForumClick,
+                    onReply = onReply,
                 )
             }
         }

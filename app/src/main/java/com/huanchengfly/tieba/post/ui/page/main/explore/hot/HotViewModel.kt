@@ -1,294 +1,156 @@
 package com.huanchengfly.tieba.post.ui.page.main.explore.hot
 
-import androidx.compose.runtime.Stable
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
 import com.huanchengfly.tieba.post.api.TiebaApi
-import com.huanchengfly.tieba.post.api.models.AgreeBean
-import com.huanchengfly.tieba.post.api.models.protos.FrsTabInfo
-import com.huanchengfly.tieba.post.api.models.protos.RecommendTopicList
-import com.huanchengfly.tieba.post.api.models.protos.ThreadInfo
-import com.huanchengfly.tieba.post.api.models.protos.hotThreadList.HotThreadListResponse
-import com.huanchengfly.tieba.post.arch.BaseViewModel
+import com.huanchengfly.tieba.post.api.models.RankedForum
+import com.huanchengfly.tieba.post.api.models.RankedThread
+import com.huanchengfly.tieba.post.api.models.protos.topicList.NewTopicList
+import com.huanchengfly.tieba.post.api.retrofit.RetrofitTiebaApi
 import com.huanchengfly.tieba.post.arch.ImmutableHolder
-import com.huanchengfly.tieba.post.arch.PartialChange
-import com.huanchengfly.tieba.post.arch.PartialChangeProducer
-import com.huanchengfly.tieba.post.arch.UiEvent
-import com.huanchengfly.tieba.post.arch.UiIntent
-import com.huanchengfly.tieba.post.arch.UiState
 import com.huanchengfly.tieba.post.arch.wrapImmutable
 import dagger.hilt.android.lifecycle.HiltViewModel
-import kotlinx.collections.immutable.ImmutableList
+import kotlinx.collections.immutable.PersistentList
+import kotlinx.collections.immutable.PersistentMap
 import kotlinx.collections.immutable.persistentListOf
-import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.catch
-import kotlinx.coroutines.flow.filterIsInstance
+import kotlinx.collections.immutable.persistentMapOf
+import kotlinx.collections.immutable.toPersistentList
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asSharedFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.flatMapConcat
-import kotlinx.coroutines.flow.flow
-import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.merge
-import kotlinx.coroutines.flow.onStart
+import kotlinx.coroutines.launch
 import javax.inject.Inject
 
-@Stable
 @HiltViewModel
-class HotViewModel @Inject constructor() :
-    BaseViewModel<HotUiIntent, HotPartialChange, HotUiState, HotUiEvent>() {
-    var loadedAccountUid: String? = null
+class HotViewModel @Inject constructor() : ViewModel() {
+    private val requests = mutableMapOf<String, Job>()
+    private val state = MutableStateFlow(HotUiState())
+    private val errors = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+    internal val uiState = state.asStateFlow()
+    internal val actionErrors = errors.asSharedFlow()
 
-    override fun createInitialState(): HotUiState = HotUiState()
+    internal fun setAccount(uid: String?) {
+        if (state.value.accountUid == uid) return
+        requests.values.forEach { it.cancel() }
+        requests.clear()
+        state.value = HotUiState(accountUid = uid)
+    }
 
-    override fun createPartialChangeProducer(): PartialChangeProducer<HotUiIntent, HotPartialChange, HotUiState> =
-        HotPartialChangeProducer
+    internal fun topics(refresh: Boolean = false) = load(
+        key = "topics",
+        refresh = refresh,
+        current = { state.value.topics },
+        update = { state.value = state.value.copy(topics = it) },
+    ) {
+        RankSection(items = TiebaApi.getInstance().topicListFlow().first().data_?.topic_list
+            .orEmpty().filter { it.topic_id > 0L && it.topic_name.isNotBlank() }
+            .distinctBy { it.topic_id }.map { it.wrapImmutable() }.toPersistentList())
+    }
 
-    private object HotPartialChangeProducer :
-        PartialChangeProducer<HotUiIntent, HotPartialChange, HotUiState> {
-        @OptIn(ExperimentalCoroutinesApi::class)
-        override fun toPartialChangeFlow(intentFlow: Flow<HotUiIntent>): Flow<HotPartialChange> =
-            merge(
-                intentFlow.filterIsInstance<HotUiIntent.Load>()
-                    .flatMapConcat { produceLoadPartialChange() },
-                intentFlow.filterIsInstance<HotUiIntent.RefreshThreadList>()
-                    .flatMapConcat { it.producePartialChange() },
-                intentFlow.filterIsInstance<HotUiIntent.Agree>()
-                    .flatMapConcat { it.producePartialChange() },
-                intentFlow.filterIsInstance<HotUiIntent.LoadTopicImages>()
-                    .flatMapConcat { it.producePartialChange() },
-            )
+    internal fun threads(metric: ThreadMetric, refresh: Boolean = false) = load(
+        key = metric.code,
+        refresh = refresh,
+        current = { state.value.threads[metric] ?: RankSection() },
+        update = { state.value = state.value.copy(threads = state.value.threads.put(metric, it)) },
+    ) {
+        val tab = RetrofitTiebaApi.WEB_RANKING_TIEBA_API
+            .threadRankingFlow(RetrofitTiebaApi.rankingQuery(metric.code)).first().tab(metric.code)
+        RankSection(items = tab.rankedThreads().toPersistentList(), rule = tab.sortRule.orEmpty())
+    }
 
-        private fun produceLoadPartialChange(): Flow<HotPartialChange.Load> =
-            TiebaApi.getInstance().hotThreadListFlow("all")
-                .map<HotThreadListResponse, HotPartialChange.Load> {
-                    HotPartialChange.Load.Success(
-                        it.data_?.topicList ?: emptyList(),
-                        it.data_?.hotThreadTabInfo ?: emptyList(),
-                        it.data_?.threadInfo ?: emptyList()
-                    )
-                }
-                .onStart { emit(HotPartialChange.Load.Start) }
-                .catch { emit(HotPartialChange.Load.Failure(it)) }
+    internal fun forums(metric: ForumMetric, refresh: Boolean = false) = load(
+        key = metric.code,
+        refresh = refresh,
+        current = { state.value.forums[metric] ?: RankSection() },
+        update = { state.value = state.value.copy(forums = state.value.forums.put(metric, it)) },
+    ) {
+        val tab = RetrofitTiebaApi.WEB_RANKING_TIEBA_API
+            .forumRankingFlow(RetrofitTiebaApi.rankingQuery(metric.code)).first().tab(metric.code)
+        RankSection(items = tab.rankedForums().toPersistentList(), rule = tab.sortRule.orEmpty())
+    }
 
-        private fun HotUiIntent.RefreshThreadList.producePartialChange(): Flow<HotPartialChange.RefreshThreadList> =
-            TiebaApi.getInstance().hotThreadListFlow(tabCode)
-                .map<HotThreadListResponse, HotPartialChange.RefreshThreadList> {
-                    HotPartialChange.RefreshThreadList.Success(
-                        tabCode,
-                        it.data_?.threadInfo ?: emptyList()
-                    )
-                }
-                .onStart { emit(HotPartialChange.RefreshThreadList.Start(tabCode)) }
-                .catch { emit(HotPartialChange.RefreshThreadList.Failure(tabCode, it)) }
-
-        private fun HotUiIntent.Agree.producePartialChange(): Flow<HotPartialChange.Agree> =
-            TiebaApi.getInstance()
-                .opAgreeFlow(
-                    threadId.toString(), postId.toString(), hasAgree, objType = 3
-                )
-                .map<AgreeBean, HotPartialChange.Agree> {
-                    HotPartialChange.Agree.Success(
-                        threadId,
-                        hasAgree xor 1
-                    )
-                }
-                .onStart { emit(HotPartialChange.Agree.Start(threadId, hasAgree xor 1)) }
-                .catch { emit(HotPartialChange.Agree.Failure(threadId, hasAgree, it)) }
-
-        // 热榜话题列表接口不下发头图：逐个走话题详情接口补 topic_image，逐条上屏
-        private fun HotUiIntent.LoadTopicImages.producePartialChange(): Flow<HotPartialChange.TopicImages> =
-            flow {
-                for ((topicId, topicName) in topics) {
-                    val image = runCatching {
-                        TiebaApi.getInstance()
-                            // 与话题详情页保持一致的分页参数：pageSize 给 1 时服务端可能不下发 topic_info
-                            .topicDetailFlow(topicId.toString(), topicName, 1, 1, 1, 10, 0, "")
-                            .first()
-                            .data.topicInfo.topicImage
-                    }.onFailure {
-                        android.util.Log.w("HotTopicImages", "topic $topicId 头图获取失败", it)
-                    }.getOrNull()
-                    if (!image.isNullOrBlank()) {
-                        emit(HotPartialChange.TopicImages(mapOf(topicId.toString() to image)))
-                    }
-                }
+    private fun <Item> load(
+        key: String,
+        refresh: Boolean,
+        current: () -> RankSection<Item>,
+        update: (RankSection<Item>) -> Unit,
+        request: suspend () -> RankSection<Item>,
+    ) {
+        val previous = current()
+        if (requests[key]?.isActive == true || (!refresh && previous.requested)) return
+        update(previous.copy(requested = true, loading = true, failed = false))
+        requests[key] = viewModelScope.launch {
+            try {
+                update(request().copy(requested = true))
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                update(previous.copy(requested = true, failed = true, loading = false))
             }
-    }
-}
-
-sealed interface HotUiIntent : UiIntent {
-    object Load : HotUiIntent
-
-    data class RefreshThreadList(val tabCode: String) : HotUiIntent
-
-    data class Agree(
-        val threadId: Long,
-        val postId: Long,
-        val hasAgree: Int
-    ) : HotUiIntent
-
-    data class LoadTopicImages(val topics: Map<Long, String>) : HotUiIntent
-}
-
-sealed interface HotPartialChange : PartialChange<HotUiState> {
-    sealed class Load : HotPartialChange {
-        override fun reduce(oldState: HotUiState): HotUiState =
-            when (this) {
-                Start -> oldState.copy(isRefreshing = true)
-                is Success -> oldState.copy(
-                    isRefreshing = false,
-                    currentTabCode = "all",
-                    topicList = topicList.wrapImmutable(),
-                    tabList = tabList.wrapImmutable(),
-                    threadList = threadList.wrapImmutable()
-                )
-
-                is Failure -> oldState.copy(isRefreshing = false)
-            }
-
-        object Start : Load()
-
-        data class Success(
-            val topicList: List<RecommendTopicList>,
-            val tabList: List<FrsTabInfo>,
-            val threadList: List<ThreadInfo>,
-        ) : Load()
-
-        data class Failure(
-            val error: Throwable
-        ) : Load()
-    }
-
-    sealed class RefreshThreadList : HotPartialChange {
-        override fun reduce(oldState: HotUiState): HotUiState =
-            when (this) {
-                is Start -> oldState.copy(isLoadingThreadList = true, currentTabCode = tabCode)
-                is Success -> oldState.copy(
-                    isLoadingThreadList = false,
-                    currentTabCode = tabCode,
-                    threadList = threadList.wrapImmutable()
-                )
-
-                is Failure -> oldState.copy(isLoadingThreadList = false)
-            }
-
-        data class Start(val tabCode: String) : RefreshThreadList()
-
-        data class Success(
-            val tabCode: String,
-            val threadList: List<ThreadInfo>
-        ) : RefreshThreadList()
-
-        data class Failure(
-            val tabCode: String,
-            val error: Throwable
-        ) : RefreshThreadList()
-    }
-
-    data class TopicImages(
-        val images: Map<String, String>
-    ) : HotPartialChange {
-        override fun reduce(oldState: HotUiState): HotUiState =
-            oldState.copy(topicImages = oldState.topicImages + images)
-    }
-
-    sealed class Agree private constructor() : HotPartialChange {
-        private fun List<ImmutableHolder<ThreadInfo>>.updateAgreeStatus(
-            threadId: Long,
-            hasAgree: Int
-        ): ImmutableList<ImmutableHolder<ThreadInfo>> {
-            return map {
-                val threadInfo = it.get()
-                if (threadInfo.threadId == threadId) {
-                    if (threadInfo.agree != null) {
-                        if (hasAgree != threadInfo.agree.hasAgree) {
-                            if (hasAgree == 1) {
-                                threadInfo.copy(
-                                    agreeNum = threadInfo.agreeNum + 1,
-                                    agree = threadInfo.agree.copy(
-                                        agreeNum = threadInfo.agree.agreeNum + 1,
-                                        diffAgreeNum = threadInfo.agree.diffAgreeNum + 1,
-                                        hasAgree = 1
-                                    )
-                                )
-                            } else {
-                                threadInfo.copy(
-                                    agreeNum = threadInfo.agreeNum - 1,
-                                    agree = threadInfo.agree.copy(
-                                        agreeNum = threadInfo.agree.agreeNum - 1,
-                                        diffAgreeNum = threadInfo.agree.diffAgreeNum - 1,
-                                        hasAgree = 0
-                                    )
-                                )
-                            }
-                        } else {
-                            threadInfo
-                        }
-                    } else {
-                        threadInfo.copy(
-                            agreeNum = if (hasAgree == 1) threadInfo.agreeNum + 1 else threadInfo.agreeNum - 1
-                        )
-                    }
-                } else {
-                    threadInfo
-                }
-            }.wrapImmutable()
         }
+    }
 
-        override fun reduce(oldState: HotUiState): HotUiState =
-            when (this) {
-                is Start -> {
-                    oldState.copy(
-                        threadList = oldState.threadList.updateAgreeStatus(
-                            threadId,
-                            hasAgree
-                        )
-                    )
-                }
-
-                is Success -> {
-                    oldState.copy(
-                        threadList = oldState.threadList.updateAgreeStatus(
-                            threadId,
-                            hasAgree
-                        )
-                    )
-                }
-
-                is Failure -> {
-                    oldState.copy(
-                        threadList = oldState.threadList.updateAgreeStatus(
-                            threadId,
-                            hasAgree
-                        )
-                    )
-                }
+    internal fun agree(item: RankedThread) {
+        if (item.firstPostId <= 0 || state.value.accountUid == null) return
+        val key = "agree:${item.id}"
+        if (requests[key]?.isActive == true) return
+        val previous = state.value.agreements[item.id]
+        val agreed = previous ?: item.agreed
+        val api = TiebaApi.getInstance()
+        state.value = state.value.copy(agreements = state.value.agreements.put(item.id, !agreed))
+        requests[key] = viewModelScope.launch {
+            try {
+                api.opAgreeFlow(item.id.toString(), item.firstPostId.toString(), if (agreed) 1 else 0, objType = 3).first()
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                val agreements = state.value.agreements
+                state.value = state.value.copy(agreements = if (previous == null) agreements.remove(item.id) else agreements.put(item.id, previous))
+                errors.tryEmit(Unit)
             }
+        }
+    }
 
-        data class Start(
-            val threadId: Long,
-            val hasAgree: Int
-        ) : Agree()
-
-        data class Success(
-            val threadId: Long,
-            val hasAgree: Int
-        ) : Agree()
-
-        data class Failure(
-            val threadId: Long,
-            val hasAgree: Int,
-            val error: Throwable
-        ) : Agree()
+    internal fun follow(item: RankedForum, tbs: String) {
+        if (state.value.accountUid == null) return
+        val key = "follow:${item.id}"
+        if (requests[key]?.isActive == true) return
+        val previous = state.value.follows[item.id]
+        val followed = previous ?: item.followed
+        val api = TiebaApi.getInstance()
+        state.value = state.value.copy(follows = state.value.follows.put(item.id, !followed))
+        requests[key] = viewModelScope.launch {
+            try {
+                if (followed) api.unlikeForumFlow(item.id.toString(), item.name, tbs).first()
+                else api.likeForumFlow(item.id.toString(), item.name, tbs).first()
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                val follows = state.value.follows
+                state.value = state.value.copy(follows = if (previous == null) follows.remove(item.id) else follows.put(item.id, previous))
+                errors.tryEmit(Unit)
+            }
+        }
     }
 }
 
-data class HotUiState(
-    val isRefreshing: Boolean = true,
-    val currentTabCode: String = "all",
-    val isLoadingThreadList: Boolean = false,
-    val topicList: ImmutableList<ImmutableHolder<RecommendTopicList>> = persistentListOf(),
-    val tabList: ImmutableList<ImmutableHolder<FrsTabInfo>> = persistentListOf(),
-    val threadList: ImmutableList<ImmutableHolder<ThreadInfo>> = persistentListOf(),
-    val topicImages: Map<String, String> = emptyMap(),
-) : UiState
+internal data class RankSection<Item>(
+    val items: PersistentList<Item> = persistentListOf(),
+    val rule: String = "",
+    val requested: Boolean = false,
+    val loading: Boolean = false,
+    val failed: Boolean = false,
+)
 
-sealed interface HotUiEvent : UiEvent
+internal data class HotUiState(
+    val accountUid: String? = null,
+    val topics: RankSection<ImmutableHolder<NewTopicList>> = RankSection(),
+    val threads: PersistentMap<ThreadMetric, RankSection<RankedThread>> = persistentMapOf(),
+    val forums: PersistentMap<ForumMetric, RankSection<RankedForum>> = persistentMapOf(),
+    val agreements: PersistentMap<Long, Boolean> = persistentMapOf(),
+    val follows: PersistentMap<Long, Boolean> = persistentMapOf(),
+)

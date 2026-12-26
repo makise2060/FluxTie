@@ -42,5 +42,11 @@ object FollowedForumsCache {
         return forumMap[id]
     }
 
+    internal fun getForumAvatar(name: String): String? {
+        val trimmedName = name.trim()
+        return forumMap.values.firstOrNull { it.forumName.equals(trimmedName, ignoreCase = true) }
+            ?.avatar?.takeIf(String::isNotBlank)
+    }
+
     fun getAllFollowedForums(): List<LikeForum> = forumMap.values.toList()
 }

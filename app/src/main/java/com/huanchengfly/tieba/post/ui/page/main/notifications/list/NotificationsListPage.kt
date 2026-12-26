@@ -69,6 +69,7 @@ fun NotificationsListPage(
     viewModel: NotificationsListViewModel = when (type) {
         NotificationsType.ReplyMe -> pageViewModel<NotificationsListUiIntent, ReplyMeListViewModel>()
         NotificationsType.AtMe -> pageViewModel<NotificationsListUiIntent, AtMeListViewModel>()
+        NotificationsType.Likes -> error("点赞消息使用 LikesNotificationsPage")
     }
 ) {
     val account = LocalAccount.current

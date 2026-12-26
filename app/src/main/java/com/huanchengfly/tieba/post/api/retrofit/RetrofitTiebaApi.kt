@@ -53,6 +53,33 @@ import kotlin.math.roundToInt
 
 
 object RetrofitTiebaApi {
+    fun rankingQuery(code: String): Map<String, String> = mapOf(
+        "tab_code" to code,
+        "is_need_tab" to "0",
+        "subapp_type" to "tieba",
+        "BDUSS" to AccountUtil.getBduss().orEmpty(),
+        "tbs" to AccountUtil.getAccountInfo { tbs }.orEmpty(),
+        "stoken" to AccountUtil.getSToken().orEmpty(),
+        "z_id" to AccountUtil.getAccountInfo { zid }.orEmpty(),
+    )
+
+    fun topicExploreQuery(topicId: String, topicName: String): Map<String, String> = mapOf(
+        "topic_id" to topicId,
+        "topic_name" to topicName,
+        "is_new" to "1",
+        "is_share" to "1",
+        "pn" to "1",
+        "rn" to "10",
+        "offset" to "0",
+        "last_id" to "0",
+        "_client_type" to "2",
+        "_client_version" to ClientVersion.TIEBA_V12.version,
+        "BDUSS" to AccountUtil.getBduss().orEmpty(),
+        "tbs" to AccountUtil.getAccountInfo { tbs }.orEmpty(),
+        "stoken" to AccountUtil.getSToken().orEmpty(),
+        "z_id" to AccountUtil.getAccountInfo { zid }.orEmpty(),
+    )
+
     private const val READ_TIMEOUT = 60L
     private const val CONNECT_TIMEOUT = 60L
     private const val WRITE_TIMEOUT = 60L
@@ -111,6 +138,44 @@ object RetrofitTiebaApi {
                 Header.HOST to { "tieba.baidu.com" },
             ),
             AddWebCookieInterceptor
+        )
+    }
+
+    val WEB_RANKING_TIEBA_API: WebTiebaApi by lazy {
+        createJsonApi<WebTiebaApi>(
+            "https://tieba.baidu.com/",
+            CommonHeaderInterceptor(
+                Header.USER_AGENT to { getUserAgent("tieba/11.10.8.6 skin/default") },
+                Header.CUID to { CuidUtils.getNewCuid() },
+                Header.CUID_GALAXY2 to { CuidUtils.getNewCuid() },
+                Header.CUID_GID to { "" },
+                Header.CUID_GALAXY3 to { UIDUtil.getAid() },
+                Header.CLIENT_USER_TOKEN to { AccountUtil.getUid() },
+                Header.CHARSET to { "UTF-8" },
+                Header.HOST to { "tieba.baidu.com" },
+            ),
+            AddWebCookieInterceptor,
+            defaultCommonParamInterceptor + CommonParamInterceptor(
+                "BDUSS" to { AccountUtil.getBduss().orEmpty() },
+                Param.CLIENT_VERSION to { ClientVersion.TIEBA_V11.version },
+                Param.FROM to { "1020031h" },
+                Param.CUID to { UIDUtil.finalCUID },
+                Param.CUID_GALAXY2 to { UIDUtil.finalCUID },
+                Param.CUID_GALAXY3 to { UIDUtil.getAid() },
+                Param.CUID_GID to { "" },
+                Param.ACTIVE_TIMESTAMP to { ClientUtils.activeTimestamp.toString() },
+                Param.FIRST_INSTALL_TIME to { App.Config.appFirstInstallTime.toString() },
+                Param.LAST_UPDATE_TIME to { App.Config.appLastUpdateTime.toString() },
+                Param.IS_TEENAGER to { "0" },
+                Param.CMODE to { "1" },
+                Param.START_TYPE to { "1" },
+                Param.START_SCHEME to { "" },
+                Param.SAMPLE_ID to { ClientUtils.sampleId.orEmpty() },
+                Param.BAIDU_ID to { ClientUtils.baiduId.orEmpty() },
+                Param.Z_ID to { AccountUtil.getAccountInfo { zid }.orEmpty() },
+                "tbs" to { AccountUtil.getAccountInfo { tbs }.orEmpty() },
+            ),
+            stParamInterceptor,
         )
     }
 

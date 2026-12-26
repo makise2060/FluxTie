@@ -746,6 +746,8 @@ interface ITiebaApi {
         page: Int = 1
     ): Call<MessageListBean>
 
+    fun agreeMeFlow(afterId: Long): Flow<com.huanchengfly.tieba.post.api.models.protos.agreeMe.AgreeMeResponse>
+
     /**
      * 贴页面
      *
@@ -1002,6 +1004,11 @@ interface ITiebaApi {
         offset: Int,
         lastId: String,
     ): Flow<TopicDetailBean>
+
+    fun topicRelatedForumsFlow(
+        topicId: String,
+        topicName: String,
+    ): Flow<List<RelateForumBean>>
 
     /**
      * 吧内搜索

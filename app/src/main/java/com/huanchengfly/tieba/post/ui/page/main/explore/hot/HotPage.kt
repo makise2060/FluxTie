@@ -1,445 +1,257 @@
 package com.huanchengfly.tieba.post.ui.page.main.explore.hot
 
-import android.graphics.Typeface
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.foundation.background
+import android.widget.Toast
+import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.wrapContentSize
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.ContentAlpha
+import androidx.compose.material.CircularProgressIndicator
 import androidx.compose.material.ExperimentalMaterialApi
-import androidx.compose.material.Icon
 import androidx.compose.material.MaterialTheme
+import androidx.compose.material.Surface
+import androidx.compose.material.Tab
 import androidx.compose.material.Text
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.KeyboardArrowRight
+import androidx.compose.material.TextButton
 import androidx.compose.material.pullrefresh.pullRefresh
 import androidx.compose.material.pullrefresh.rememberPullRefreshState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import com.eygraber.compose.placeholder.material.placeholder
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.huanchengfly.tieba.post.R
-import com.huanchengfly.tieba.post.api.models.protos.hasAgree
 import com.huanchengfly.tieba.post.arch.GlobalEvent
-import com.huanchengfly.tieba.post.arch.collectPartialAsState
+import com.huanchengfly.tieba.post.arch.hiltViewModel
 import com.huanchengfly.tieba.post.arch.onGlobalEvent
-import com.huanchengfly.tieba.post.arch.pageViewModel
 import com.huanchengfly.tieba.post.ui.common.theme.compose.ExtendedTheme
-import com.huanchengfly.tieba.post.ui.page.main.LocalMainBottomInsets
-import com.huanchengfly.tieba.post.ui.common.theme.compose.OrangeA700
-import com.huanchengfly.tieba.post.ui.common.theme.compose.RedA700
-import com.huanchengfly.tieba.post.ui.common.theme.compose.White
-import com.huanchengfly.tieba.post.ui.common.theme.compose.Yellow
 import com.huanchengfly.tieba.post.ui.common.theme.compose.pullRefreshIndicator
 import com.huanchengfly.tieba.post.ui.page.LocalNavigator
 import com.huanchengfly.tieba.post.ui.page.destinations.ForumPageDestination
 import com.huanchengfly.tieba.post.ui.page.destinations.HotTopicListPageDestination
 import com.huanchengfly.tieba.post.ui.page.destinations.ThreadPageDestination
 import com.huanchengfly.tieba.post.ui.page.destinations.TopicDetailPageDestination
-import com.huanchengfly.tieba.post.ui.page.destinations.UserProfilePageDestination
-import com.huanchengfly.tieba.post.ui.widgets.compose.Container
+import com.huanchengfly.tieba.post.ui.page.main.LocalMainBottomInsets
+import com.huanchengfly.tieba.post.ui.widgets.compose.Avatar
 import com.huanchengfly.tieba.post.ui.widgets.compose.EmptyIllustration
 import com.huanchengfly.tieba.post.ui.widgets.compose.EmptyState
+import com.huanchengfly.tieba.post.ui.widgets.compose.MyLazyColumn
+import com.huanchengfly.tieba.post.ui.widgets.compose.PullRefreshLogoIndicator
 import com.huanchengfly.tieba.post.ui.widgets.compose.RankBadge
 import com.huanchengfly.tieba.post.ui.widgets.compose.ScrollableTabRow
+import com.huanchengfly.tieba.post.ui.widgets.compose.ThreadCardActionRow
 import com.huanchengfly.tieba.post.ui.widgets.compose.TopicHorizontalCard
-import com.huanchengfly.tieba.post.ui.widgets.compose.PullRefreshLogoIndicator
-import com.huanchengfly.tieba.post.ui.widgets.compose.FeedCard
-import com.huanchengfly.tieba.post.ui.widgets.compose.feedCardListSpacing
-import com.huanchengfly.tieba.post.ui.widgets.compose.LazyLoad
-import com.huanchengfly.tieba.post.ui.widgets.compose.MyLazyColumn
 import com.huanchengfly.tieba.post.ui.widgets.compose.debounceClickable
-import com.huanchengfly.tieba.post.ui.widgets.compose.items
-import com.huanchengfly.tieba.post.ui.widgets.compose.itemsIndexed
+import com.huanchengfly.tieba.post.utils.AccountUtil.LocalAccount
 import com.huanchengfly.tieba.post.utils.StringUtil.getShortNumString
 import com.ramcosta.composedestinations.annotation.Destination
+
+internal enum class ThreadMetric(val code: String, @StringRes val label: Int) {
+    Views("thread_uv_num", R.string.hot_rank_most_views),
+    Likes("thread_agree_num", R.string.hot_rank_most_likes),
+}
+
+internal enum class ForumMetric(val code: String, @StringRes val label: Int) {
+    Followers("forum_like_num", R.string.hot_rank_most_followers),
+    Posts("forum_post_num", R.string.hot_rank_most_posts),
+    Answers("forum_thread_qa_avg_time", R.string.hot_rank_fastest_answers),
+    Views("forum_thread_view", R.string.hot_rank_popular_forums),
+}
 
 @OptIn(ExperimentalMaterialApi::class)
 @Destination
 @Composable
-fun HotPage(
-    viewModel: HotViewModel = pageViewModel()
-) {
-    val accountUid = com.huanchengfly.tieba.post.utils.AccountUtil.LocalAccount.current?.uid
-    LazyLoad(loaded = viewModel.initialized) {
-        viewModel.loadedAccountUid = accountUid
-        viewModel.send(HotUiIntent.Load)
-        viewModel.initialized = true
-    }
-    LaunchedEffect(accountUid) {
-        if (viewModel.initialized && viewModel.loadedAccountUid != accountUid) {
-            viewModel.loadedAccountUid = accountUid
-            viewModel.send(HotUiIntent.Load)
-        }
-    }
-    onGlobalEvent<GlobalEvent.Refresh>(
-        filter = { it.key == "hot" }
-    ) {
-        viewModel.send(HotUiIntent.Load)
-    }
+fun HotPage(viewModel: HotViewModel = hiltViewModel()) {
     val navigator = LocalNavigator.current
-    val isLoading by viewModel.uiState.collectPartialAsState(
-        prop1 = HotUiState::isRefreshing,
-        initial = false
-    )
-    val topicList by viewModel.uiState.collectPartialAsState(
-        prop1 = HotUiState::topicList,
-        initial = emptyList()
-    )
-    val threadList by viewModel.uiState.collectPartialAsState(
-        prop1 = HotUiState::threadList,
-        initial = emptyList()
-    )
-    val tabList by viewModel.uiState.collectPartialAsState(
-        prop1 = HotUiState::tabList,
-        initial = emptyList()
-    )
-    val currentTabCode by viewModel.uiState.collectPartialAsState(
-        prop1 = HotUiState::currentTabCode,
-        initial = "all"
-    )
-    val topicImages by viewModel.uiState.collectPartialAsState(
-        prop1 = HotUiState::topicImages,
-        initial = emptyMap()
-    )
-    val isLoadingThreadList by viewModel.uiState.collectPartialAsState(
-        prop1 = HotUiState::isLoadingThreadList,
-        initial = false
-    )
-    // 热榜接口的 topic_pic 为空：对整条话题榜逐个补详情图（只触发一次，结果由 ViewModel 持有并逐条追加）
-    LaunchedEffect(topicList) {
-        val missing = topicList
-            .filter {
-                it.get { topicPic }.isBlank() &&
-                    topicImages[it.get { topicId }.toString()].isNullOrBlank()
-            }
-            .associate { it.get { topicId } to it.get { topicName } }
-        if (missing.isNotEmpty()) {
-            viewModel.send(HotUiIntent.LoadTopicImages(missing))
+    val context = LocalContext.current
+    val account = LocalAccount.current
+    val state by viewModel.uiState.collectAsStateWithLifecycle()
+    var threadMetric by rememberSaveable { mutableStateOf(ThreadMetric.Views) }
+    var forumMetric by rememberSaveable { mutableStateOf(ForumMetric.Followers) }
+    var expandThreads by rememberSaveable(threadMetric) { mutableStateOf(false) }
+    var expandForums by rememberSaveable(forumMetric) { mutableStateOf(false) }
+
+    LaunchedEffect(account?.uid, threadMetric, forumMetric) {
+        viewModel.setAccount(account?.uid)
+        viewModel.topics()
+        viewModel.threads(threadMetric)
+        viewModel.forums(forumMetric)
+    }
+    LaunchedEffect(viewModel, context) {
+        viewModel.actionErrors.collect {
+            Toast.makeText(context, R.string.tip_load_failed_retry, Toast.LENGTH_SHORT).show()
         }
     }
-    val pullRefreshState = rememberPullRefreshState(
-        refreshing = isLoading,
-        onRefresh = { viewModel.send(HotUiIntent.Load) })
-    Box(modifier = Modifier.pullRefresh(pullRefreshState)) {
-        if (!isLoading && topicList.isEmpty() && threadList.isEmpty()) {
-            // 空榜单/失败兜底：无缓存可展示时给出统一空态，重试走下拉刷新链路
-            EmptyState(
-                title = stringResource(id = R.string.title_topic_list_failed),
-                subtitle = stringResource(id = R.string.tip_load_failed_retry),
-                illustration = EmptyIllustration.Box,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(LocalMainBottomInsets.current)
-            )
-        } else {
-            MyLazyColumn(
-            verticalArrangement = Arrangement.spacedBy(feedCardListSpacing()),
-            contentPadding = PaddingValues(top = 4.dp, bottom = LocalMainBottomInsets.current),
-            modifier = Modifier
-                .fillMaxWidth(),
+    val refresh = {
+        viewModel.topics(refresh = true)
+        viewModel.threads(threadMetric, refresh = true)
+        viewModel.forums(forumMetric, refresh = true)
+    }
+    onGlobalEvent<GlobalEvent.Refresh>(filter = { it.key == "hot" }) { refresh() }
+    val authenticatedState = if (state.accountUid == account?.uid) state else HotUiState()
+    val topics = authenticatedState.topics
+    val threads = authenticatedState.threads[threadMetric] ?: RankSection()
+    val forums = authenticatedState.forums[forumMetric] ?: RankSection()
+    val refreshing = topics.loading || threads.loading || forums.loading
+    val pullRefreshState = rememberPullRefreshState(refreshing, refresh)
+    val promptLogin = { Toast.makeText(context, R.string.title_empty_login, Toast.LENGTH_SHORT).show() }
+
+    Box(modifier = Modifier.fillMaxSize().pullRefresh(pullRefreshState)) {
+        MyLazyColumn(
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(top = 8.dp, bottom = LocalMainBottomInsets.current),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            if (topicList.isNotEmpty()) {
-                item(key = "TopicHeader") {
-                    Container {
-                        // 标题与「展开话题榜」入口合并为一行（原底部「查看完整榜单」整条入口移除）
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(bottom = 8.dp)
-                                .padding(horizontal = 16.dp)
-                                .debounceClickable(
-                                    onClick = { navigator.navigate(HotTopicListPageDestination) }
-                                )
-                        ) {
-                            ChipHeader(text = stringResource(id = R.string.hot_topic_rank))
-                            Spacer(modifier = Modifier.weight(1f))
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(2.dp)
-                            ) {
-                                Text(
-                                    text = stringResource(id = R.string.title_topic_rank_expand),
-                                    fontSize = 12.sp,
-                                    fontWeight = FontWeight.Medium,
-                                    color = ExtendedTheme.colors.textSecondary
-                                )
-                                Icon(
-                                    imageVector = Icons.Rounded.KeyboardArrowRight,
-                                    contentDescription = null,
-                                    tint = ExtendedTheme.colors.textSecondary,
-                                    modifier = Modifier.size(16.dp)
-                                )
-                            }
-                        }
+            item("topics-heading") {
+                RankHeading(R.string.hot_topic_rank) {
+                    TextButton(onClick = { navigator.navigate(HotTopicListPageDestination) }) {
+                        Text(stringResource(R.string.text_all))
                     }
                 }
-                item(key = "TopicList") {
-                    Container {
-                        val topicListState = rememberLazyListState()
-                        val colors = ExtendedTheme.colors
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .drawWithContent {
-                                    drawContent()
-                                    // 右缘渐隐：暗示榜单还有更多内容（滚到末尾自动消失）
-                                    if (topicListState.canScrollForward) {
-                                        val fadeWidth = 36.dp.toPx()
-                                        drawRect(
-                                            brush = Brush.horizontalGradient(
-                                                colors = listOf(Color.Transparent, colors.background),
-                                                startX = size.width - fadeWidth,
-                                                endX = size.width
-                                            ),
-                                            topLeft = Offset(size.width - fadeWidth, 0f),
-                                            size = Size(fadeWidth, size.height)
-                                        )
-                                    }
-                                }
-                        ) {
-                            LazyRow(
-                                state = topicListState,
-                                contentPadding = PaddingValues(horizontal = 12.dp),
-                                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                                modifier = Modifier.fillMaxWidth()
-                            ) {
-                                itemsIndexed(
-                                    items = topicList,
-                                    key = { _, item -> "TopicCard_${item.get { topicId }}" }
-                                ) { index, item ->
-                                    TopicHorizontalCard(
-                                        rank = index + 1,
-                                        title = item.get { topicName },
-                                        imageUrl = topicImages[item.get { topicId }.toString()]
-                                            .orEmpty()
-                                            .ifBlank { item.get { topicPic } },
-                                        discussNum = item.get { discussNum },
-                                        tag = item.get { tag },
-                                        onClick = {
-                                            navigator.navigate(
-                                                TopicDetailPageDestination(
-                                                    item.get { topicId },
-                                                    item.get { topicName },
-                                                    rank = index + 1,
-                                                    tag = item.get { tag }
-                                                )
-                                            )
-                                        }
-                                    )
-                                }
-                            }
-                            // 滑动引导：未滑到末尾时在右缘悬浮一枚圆形箭头，滚到底自动隐藏
-                            val canScrollForward by remember {
-                                derivedStateOf { topicListState.canScrollForward }
-                            }
-                            AnimatedVisibility(
-                                visible = canScrollForward && topicList.size > 3,
-                                enter = fadeIn(),
-                                exit = fadeOut(),
-                                modifier = Modifier
-                                    .align(Alignment.CenterEnd)
-                                    .padding(end = 6.dp)
-                            ) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(26.dp)
-                                        .clip(CircleShape)
-                                        .background(ExtendedTheme.colors.chip),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Rounded.KeyboardArrowRight,
-                                        contentDescription = null,
-                                        tint = ExtendedTheme.colors.onChip,
-                                        modifier = Modifier.size(18.dp)
-                                    )
-                                }
-                            }
+            }
+            rankStatus("topics", topics) { viewModel.topics(refresh = true) }
+            if (topics.items.isNotEmpty()) {
+                item("topics") {
+                    LazyRow(
+                        contentPadding = PaddingValues(horizontal = 12.dp),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        itemsIndexed(topics.items.take(5), key = { _, holder -> holder.get { topic_id } }) { index, holder ->
+                            val topic = holder.get()
+                            TopicHorizontalCard(
+                                rank = index + 1,
+                                title = topic.topic_name,
+                                imageUrl = topic.topic_image,
+                                discussNum = topic.discuss_num,
+                                tag = topic.topic_tag,
+                                onClick = {
+                                    navigator.navigate(TopicDetailPageDestination(topic.topic_id, topic.topic_name, index + 1, topic.topic_tag))
+                                },
+                            )
                         }
                     }
                 }
             }
-            if (threadList.isNotEmpty()) {
-                if (tabList.isNotEmpty()) {
-                    item(key = "ThreadTabs") {
-                        Container {
-                            // 分类筛选与全站 TabRow 同源，替换原自绘胶囊行
-                            val tabCodes = buildList {
-                                add("all")
-                                tabList.forEach { add(it.get { tabCode }) }
-                            }
-                            val selectedTabIndex = tabCodes.indexOf(currentTabCode).coerceAtLeast(0)
-                            ScrollableTabRow(
-                                selectedTabIndex = selectedTabIndex,
-                                backgroundColor = Color.Transparent,
-                                contentColor = ExtendedTheme.colors.text,
-                                edgePadding = 16.dp,
-                                divider = {}
-                            ) {
-                                androidx.compose.material.Tab(
-                                    selected = currentTabCode == "all",
-                                    onClick = { viewModel.send(HotUiIntent.RefreshThreadList("all")) },
-                                    text = {
-                                        Text(
-                                            text = stringResource(id = R.string.tab_all_hot_thread),
-                                            style = MaterialTheme.typography.body2,
-                                            color = if (currentTabCode == "all") MaterialTheme.colors.primary
-                                            else ExtendedTheme.colors.textSecondary
-                                        )
-                                    }
+            item("thread-heading") { RankHeading(R.string.hot_rank_threads) }
+            item("thread-metrics") {
+                RankTabs(ThreadMetric.entries, threadMetric, ThreadMetric::label) { threadMetric = it }
+            }
+            rankStatus("thread", threads) { viewModel.threads(threadMetric, refresh = true) }
+            items(threads.items.take(if (expandThreads) threads.items.size else 10), key = { "thread-${it.id}" }) { thread ->
+                val agreed = authenticatedState.agreements[thread.id] ?: thread.agreed
+                val likes = thread.likes?.let { count ->
+                    (count + (if (agreed == thread.agreed) 0 else if (agreed) 1 else -1)).coerceAtLeast(0)
+                }
+                val topic = topics.items.firstOrNull { it.get { topic_id } == thread.topicId }?.get()
+                Surface(
+                    color = ExtendedTheme.colors.floorCard,
+                    shape = RoundedCornerShape(16.dp),
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp),
+                ) {
+                    Column(modifier = Modifier.padding(horizontal = 12.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth().debounceClickable(onClick = {
+                                navigator.navigate(ThreadPageDestination(threadId = thread.id))
+                            }).padding(vertical = 12.dp),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.Top,
+                        ) {
+                            RankBadge(rank = thread.rank)
+                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Text(
+                                    thread.title.ifBlank { stringResource(R.string.hot_rank_open_thread) },
+                                    style = MaterialTheme.typography.subtitle1,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis,
                                 )
-                                tabList.forEach { tab ->
-                                    val selected = currentTabCode == tab.get { tabCode }
-                                    androidx.compose.material.Tab(
-                                        selected = selected,
-                                        onClick = {
-                                            viewModel.send(
-                                                HotUiIntent.RefreshThreadList(tab.get { tabCode })
-                                            )
-                                        },
-                                        text = {
-                                            Text(
-                                                text = tab.get { tabName },
-                                                style = MaterialTheme.typography.body2,
-                                                color = if (selected) MaterialTheme.colors.primary
-                                                else ExtendedTheme.colors.textSecondary
-                                            )
-                                        }
-                                    )
-                                }
+                                if (thread.reason.isNotBlank()) RankDetail(thread.reason)
                             }
                         }
-                    }
-                }
-                item(key = "ThreadListTip") {
-                    Container(
-                        modifier = Modifier
-                            .padding(bottom = 8.dp)
-                            .padding(horizontal = 16.dp)
-                    ) {
-                        Text(
-                            text = stringResource(id = R.string.hot_thread_rank_rule),
-                            color = ExtendedTheme.colors.textSecondary,
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.Normal,
+                        if (topic != null) {
+                            TextButton(onClick = { navigator.navigate(TopicDetailPageDestination(topic.topic_id, topic.topic_name)) }) {
+                                Text(stringResource(R.string.title_topic, topic.topic_name), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            }
+                        }
+                        ThreadCardActionRow(
+                            threadId = thread.id,
+                            forumName = thread.forumName,
+                            forumAvatar = thread.forumAvatar ?: forums.items.firstOrNull {
+                                it.name.equals(thread.forumName, ignoreCase = true)
+                            }?.avatar,
+                            onForumClick = { navigator.navigate(ForumPageDestination(thread.forumName)) },
+                            replyCount = thread.replies,
+                            onReply = { navigator.navigate(ThreadPageDestination(threadId = thread.id, scrollToReply = true)) },
+                            agreeCount = likes,
+                            agreed = agreed,
+                            onAgree = if (thread.firstPostId <= 0) null else {{
+                                if (account == null) promptLogin() else viewModel.agree(thread)
+                            }},
                         )
                     }
                 }
-                if (isLoadingThreadList) {
-                    items(10) { ThreadListItemPlaceholder() }
-                } else {
-                    itemsIndexed(
-                        items = threadList,
-                        key = { _, item -> "Thread_${item.get { threadId }}" }
-                    ) { index, item ->
-                        Container {
-                            Column(
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
-                            ) {
-                                FeedCard(
-                                    item = item,
-                                    onClick = {
-                                        navigator.navigate(
-                                            ThreadPageDestination(
-                                                threadId = it.id,
-                                                threadInfo = it
-                                            )
-                                        )
-                                    },
-                                    onClickReply = {
-                                        navigator.navigate(
-                                            ThreadPageDestination(
-                                                threadId = it.id,
-                                                scrollToReply = true
-                                            )
-                                        )
-                                    },
-                                    onAgree = {
-                                        viewModel.send(
-                                            HotUiIntent.Agree(
-                                                threadId = it.threadId,
-                                                postId = it.firstPostId,
-                                                hasAgree = it.hasAgree
-                                            )
-                                        )
-                                    },
-                                    onClickForum = { navigator.navigate(ForumPageDestination(it.name)) },
-                                    onClickUser = { navigator.navigate(UserProfilePageDestination(it.id)) },
-                                ) {
-                                    Column(
-                                        horizontalAlignment = Alignment.End,
-                                        verticalArrangement = Arrangement.spacedBy(4.dp)
-                                    ) {
-                                        RankBadge(rank = index + 1)
-                                        Text(
-                                            text = stringResource(
-                                                id = R.string.hot_num,
-                                                item.get { hotNum }.getShortNumString()
-                                            ),
-                                            style = MaterialTheme.typography.caption,
-                                            color = ExtendedTheme.colors.textSecondary
-                                        )
-                                    }
-                                }
+            }
+            if (threads.items.size > 10) item("thread-expand") { RankExpand(expandThreads) { expandThreads = !expandThreads } }
+            item("forum-heading") { RankHeading(R.string.hot_rank_forums) }
+            item("forum-metrics") {
+                RankTabs(ForumMetric.entries, forumMetric, ForumMetric::label) { forumMetric = it }
+            }
+            rankStatus("forum", forums) { viewModel.forums(forumMetric, refresh = true) }
+            items(forums.items.take(if (expandForums) forums.items.size else 5), key = { "forum-${it.id}" }) { forum ->
+                val followed = authenticatedState.follows[forum.id] ?: forum.followed
+                Surface(
+                    color = ExtendedTheme.colors.floorCard,
+                    shape = RoundedCornerShape(16.dp),
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp),
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Row(
+                            modifier = Modifier.weight(1f).debounceClickable(onClick = {
+                                navigator.navigate(ForumPageDestination(forum.name))
+                            }).padding(vertical = 12.dp),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            RankBadge(rank = forum.rank)
+                            Avatar(data = forum.avatar, contentDescription = null, modifier = Modifier.size(36.dp))
+                            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                Text(stringResource(R.string.title_forum_name, forum.name), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                if (forum.reason.isNotBlank()) RankDetail(forum.reason)
+                                forum.members?.let { RankDetail(stringResource(R.string.forum_member_count, it.getShortNumString())) }
                             }
                         }
-//                        ThreadListItem(
-//                            index = index,
-//                            itemHolder = item,
-//                            onClick = {
-//                                navigator.navigate(
-//                                    ThreadPageDestination(
-//                                        threadId = it.id,
-//                                        threadInfo = it
-//                                    )
-//                                )
-//                            }
-//                        )
+                        TextButton(onClick = { if (account == null) promptLogin() else viewModel.follow(forum, account.tbs) }) {
+                            Text(stringResource(if (followed) R.string.text_followed else R.string.button_follow))
+                        }
                     }
                 }
             }
+            if (forums.items.size > 5) item("forum-expand") { RankExpand(expandForums) { expandForums = !expandForums } }
         }
-
-        }
-
         PullRefreshLogoIndicator(
-            refreshing = isLoading,
+            refreshing = refreshing,
             state = pullRefreshState,
             modifier = Modifier.align(Alignment.TopCenter),
             backgroundColor = ExtendedTheme.colors.pullRefreshIndicator,
@@ -449,57 +261,61 @@ fun HotPage(
 }
 
 @Composable
-private fun ThreadListItemPlaceholder() {
-    Row(modifier = Modifier.padding(all = 16.dp)) {
-        Row(
-            modifier = Modifier.weight(1f),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.Top
-        ) {
-            Text(
-                text = "1",
-                fontWeight = FontWeight.Bold,
-                fontSize = 10.sp,
-                color = ExtendedTheme.colors.background,
-                modifier = Modifier
-                    .padding(top = 3.dp)
-                    .clip(RoundedCornerShape(4.dp))
-                    .wrapContentSize()
-                    .placeholder(visible = true, color = MaterialTheme.colors.onSurface.copy(alpha = 0.08f))
-                    .padding(vertical = 1.dp, horizontal = 4.dp)
-            )
-            Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                Text(
-                    text = "",
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .placeholder(visible = true, color = MaterialTheme.colors.onSurface.copy(alpha = 0.08f))
-                )
-                Text(
-                    text = stringResource(id = R.string.hot_num, "666"),
-                    style = MaterialTheme.typography.caption,
-                    color = ExtendedTheme.colors.textSecondary,
-                    modifier = Modifier.placeholder(visible = true, color = MaterialTheme.colors.onSurface.copy(alpha = 0.08f))
-                )
+private fun RankHeading(@StringRes title: Int, action: @Composable () -> Unit = {}) {
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(stringResource(title), fontWeight = FontWeight.Bold, style = MaterialTheme.typography.h6, modifier = Modifier.weight(1f))
+        action()
+    }
+}
+
+@Composable
+private fun <Metric> RankTabs(options: List<Metric>, selected: Metric, title: (Metric) -> Int, select: (Metric) -> Unit) {
+    ScrollableTabRow(
+        selectedTabIndex = options.indexOf(selected),
+        backgroundColor = Color.Transparent,
+        contentColor = ExtendedTheme.colors.text,
+        edgePadding = 12.dp,
+        divider = {},
+    ) {
+        options.forEach { metric ->
+            Tab(selected = metric == selected, onClick = { select(metric) }, text = { Text(stringResource(title(metric))) })
+        }
+    }
+}
+
+private fun LazyListScope.rankStatus(key: String, section: RankSection<*>, retry: () -> Unit) {
+    if (section.items.isEmpty() || section.failed || section.rule.isNotBlank()) {
+        item("$key-status") {
+            Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
+                if (section.failed) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(stringResource(R.string.tip_load_failed_retry), modifier = Modifier.weight(1f))
+                        TextButton(onClick = retry) { Text(stringResource(R.string.button_retry)) }
+                    }
+                } else if (section.items.isEmpty()) {
+                    if (section.loading || !section.requested) {
+                        CircularProgressIndicator(Modifier.padding(12.dp).size(18.dp), strokeWidth = 2.dp)
+                    } else {
+                        EmptyState(title = stringResource(R.string.title_empty), illustration = EmptyIllustration.Box, scrollable = false)
+                    }
+                }
+                if (section.rule.isNotBlank()) RankDetail(section.rule)
             }
         }
     }
 }
+
 @Composable
-private fun ChipHeader(
-    text: String,
-    invert: Boolean = false,
-    modifier: Modifier = Modifier
-) {
-    Text(
-        color = if (invert) MaterialTheme.colors.onSecondary else ExtendedTheme.colors.onChip,
-        fontSize = 12.sp,
-        fontWeight = FontWeight.Bold,
-        text = text,
-        modifier = Modifier
-            .clip(RoundedCornerShape(100))
-            .then(modifier)
-            .background(color = if (invert) MaterialTheme.colors.secondary else ExtendedTheme.colors.chip)
-            .padding(horizontal = 16.dp, vertical = 4.dp)
-    )
+private fun RankDetail(text: String) {
+    Text(text, style = MaterialTheme.typography.caption, color = ExtendedTheme.colors.textSecondary, maxLines = 2, overflow = TextOverflow.Ellipsis)
+}
+
+@Composable
+private fun RankExpand(expanded: Boolean, onClick: () -> Unit) {
+    TextButton(onClick = onClick, modifier = Modifier.fillMaxWidth()) {
+        Text(stringResource(if (expanded) R.string.action_show_less else R.string.title_topic_rank_expand))
+    }
 }

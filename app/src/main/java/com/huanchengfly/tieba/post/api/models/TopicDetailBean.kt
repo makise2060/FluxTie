@@ -19,7 +19,7 @@ data class TopicDetailDataBean(
     val user: UserBean,
     val tbs: String,
     @SerialName("relate_forum")
-    val relateForum: List<RelateForumBean>,
+    val relateForum: List<RelateForumBean> = emptyList(),
 //    @SerialName("special_topic")
 //    val specialTopic: List<SpecialTopicBean>,
     @SerialName("relate_thread")
@@ -94,17 +94,17 @@ data class UserBean(
 @Serializable
 data class RelateForumBean(
     @SerialName("forum_id")
-    val forumId: Long,
+    val forumId: Long = 0,
     @SerialName("forum_name")
-    val forumName: String,
-    val avatar: String,
-    val desc: String,
+    val forumName: String = "",
+    val avatar: String = "",
+    val desc: String = "",
     @SerialName("member_num")
-    val memberNum: Long,
+    val memberNum: Long = 0,
     @SerialName("thread_num")
-    val threadNum: Long,
+    val threadNum: Long = 0,
     @SerialName("post_num")
-    val postNum: Long,
+    val postNum: Long = 0,
 )
 
 @Serializable

@@ -8,4 +8,5 @@ data class ThreadHistoryInfoBean(
     val pid: String? = null,
     val forumName: String? = null,
     val floor: String? = null,
+    val forumAvatar: String? = null,
 ) : BaseBean()

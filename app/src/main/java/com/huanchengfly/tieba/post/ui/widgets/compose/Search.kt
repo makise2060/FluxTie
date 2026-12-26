@@ -156,10 +156,10 @@ fun SearchThreadList(
     onItemClick: (SearchThreadBean.ThreadInfoBean) -> Unit,
     onItemUserClick: (SearchThreadBean.UserInfoBean) -> Unit,
     onItemForumClick: (SearchThreadBean.ForumInfo) -> Unit,
+    onItemReplyClick: (SearchThreadBean.ThreadInfoBean) -> Unit,
     modifier: Modifier = Modifier,
     onQuotePostClick: (SearchThreadBean.PostInfo) -> Unit = {},
     onMainPostClick: (SearchThreadBean.MainPost) -> Unit = {},
-    hideForum: Boolean = false,
     searchKeyword: String? = null,
     header: LazyListScope.() -> Unit = {},
 ) {
@@ -179,7 +179,7 @@ fun SearchThreadList(
                 onForumClick = onItemForumClick,
                 onQuotePostClick = onQuotePostClick,
                 onMainPostClick = onMainPostClick,
-                hideForum = hideForum,
+                onReplyClick = onItemReplyClick,
                 searchKeyword = searchKeyword
             )
         }
@@ -227,10 +227,10 @@ fun SearchThreadItem(
     onClick: (SearchThreadBean.ThreadInfoBean) -> Unit,
     onUserClick: (SearchThreadBean.UserInfoBean) -> Unit,
     onForumClick: (SearchThreadBean.ForumInfo) -> Unit,
+    onReplyClick: (SearchThreadBean.ThreadInfoBean) -> Unit,
     modifier: Modifier = Modifier,
     onQuotePostClick: (SearchThreadBean.PostInfo) -> Unit = {},
     onMainPostClick: (SearchThreadBean.MainPost) -> Unit = {},
-    hideForum: Boolean = false,
     searchKeyword: String? = null,
 ) {
     Card(
@@ -284,36 +284,18 @@ fun SearchThreadItem(
             } else {
                 SearchMedia(medias = item.media.toImmutableList())
             }
-            if (!hideForum && item.forumName.isNotEmpty()) {
-                ForumInfoChip(
-                    imageUriProvider = { item.forumInfo.avatar },
-                    nameProvider = { item.forumName }
-                ) {
-                    onForumClick(item.forumInfo)
-                }
-            }
         },
         action = {
-            Row(modifier = Modifier.fillMaxWidth()) {
-                ThreadReplyBtn(
-                    replyNum = item.postNum,
-                    onClick = {},
-                    modifier = Modifier.weight(1f)
-                )
-
-                ThreadAgreeBtn(
-                    hasAgree = false,
-                    agreeNum = item.likeNum,
-                    onClick = {},
-                    modifier = Modifier.weight(1f)
-                )
-
-                ThreadShareBtn(
-                    shareNum = item.shareNum,
-                    onClick = {},
-                    modifier = Modifier.weight(1f)
-                )
-            }
+            ThreadCardActionRow(
+                threadId = item.tid.toLongOrNull() ?: 0L,
+                forumName = item.forumName,
+                forumAvatar = item.forumInfo.avatar,
+                onForumClick = { onForumClick(item.forumInfo) },
+                onReply = if (item.tid.toLongOrNull()?.let { it > 0 } == true) ({ onReplyClick(item) }) else null,
+                shareCount = (item.mainPost?.shareNum ?: item.shareNum).toLongOrNull(),
+                replyCount = (item.mainPost?.postNum ?: item.postNum).toLongOrNull(),
+                agreeCount = (item.mainPost?.likeNum ?: item.likeNum).toLongOrNull(),
+            )
         },
         onClick = { onClick(item) },
     )

@@ -45,6 +45,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.huanchengfly.tieba.post.R
 import com.huanchengfly.tieba.post.api.models.protos.OriginThreadInfo
+import com.huanchengfly.tieba.post.api.models.protos.SimpleForum
 import com.huanchengfly.tieba.post.api.models.protos.ThreadInfo
 import com.huanchengfly.tieba.post.api.models.protos.User
 import com.huanchengfly.tieba.post.api.models.protos.abstractText
@@ -193,7 +194,7 @@ private fun TopThreadItem(
 private fun ThreadList(
     state: LazyListState,
     items: ImmutableList<ThreadItemData>,
-    forumName: String,
+    forum: SimpleForum,
     onItemClicked: (ThreadInfo) -> Unit,
     onItemReplyClicked: (ThreadInfo) -> Unit,
     onAgree: (ThreadInfo) -> Unit,
@@ -212,7 +213,7 @@ private fun ThreadList(
     val (pinned, normal) = remember(items) {
         items.partition { it.thread.get { isTop } == 1 }
     }
-    var pinnedExpanded by rememberSaveable(forumName) { mutableStateOf(true) }
+    var pinnedExpanded by rememberSaveable(forum.name) { mutableStateOf(true) }
     val hasPinnedSection = pinned.isNotEmpty() || ruleTitle != null
 
     MyLazyColumn(
@@ -255,6 +256,7 @@ private fun ThreadList(
             ) { _, data ->
                 ThreadRow(
                     data = data,
+                    forum = forum,
                     itemFraction = itemFraction,
                     onItemClicked = onItemClicked,
                     onItemReplyClicked = onItemReplyClicked,
@@ -271,6 +273,7 @@ private fun ThreadList(
         ) { _, data ->
             ThreadRow(
                 data = data,
+                forum = forum,
                 itemFraction = itemFraction,
                 onItemClicked = onItemClicked,
                 onItemReplyClicked = onItemReplyClicked,
@@ -297,6 +300,7 @@ private fun ThreadItemData.contentType(): ItemType {
 @Composable
 private fun ThreadRow(
     data: ThreadItemData,
+    forum: SimpleForum,
     itemFraction: Float,
     onItemClicked: (ThreadInfo) -> Unit,
     onItemReplyClicked: (ThreadInfo) -> Unit,
@@ -325,6 +329,7 @@ private fun ThreadRow(
             } else {
                 FeedCard(
                     item = data.thread,
+                    fallbackForum = forum,
                     onClick = onItemClicked,
                     onClickReply = onItemReplyClicked,
                     onAgree = onAgree,
@@ -379,8 +384,7 @@ private fun PinnedSectionHeader(
 @OptIn(ExperimentalMaterialApi::class)
 @Composable
 fun ForumThreadListPage(
-    forumId: Long,
-    forumName: String,
+    forum: SimpleForum,
     type: ForumThreadListType,
     viewModel: ForumThreadListViewModel = when (type) {
         ForumThreadListType.Good -> pageViewModel<GoodThreadListViewModel>()
@@ -389,6 +393,8 @@ fun ForumThreadListPage(
     },
     lazyListState: LazyListState = rememberLazyListState()
 ) {
+    val forumId = forum.id
+    val forumName = forum.name
     val isGood = type == ForumThreadListType.Good
     val context = LocalContext.current
     val navigator = LocalNavigator.current
@@ -514,7 +520,7 @@ fun ForumThreadListPage(
                 ThreadList(
                     state = lazyListState,
                     items = threadList,
-                    forumName = forumName,
+                    forum = forum,
                     onItemClicked = {
                         navigator.navigate(
                             ThreadPageDestination(

@@ -73,6 +73,7 @@ private class NotificationsListPartialChangeProducer(private val type: Notificat
         (when (type) {
             NotificationsType.ReplyMe -> TiebaApi.getInstance().replyMeFlow()
             NotificationsType.AtMe -> TiebaApi.getInstance().atMeFlow()
+            NotificationsType.Likes -> error("点赞使用独立游标 ViewModel")
         }).map<MessageListBean, NotificationsListPartialChange.Refresh> { messageListBean ->
             val data =
                 ((if (type == NotificationsType.ReplyMe) messageListBean.replyList else messageListBean.atList)
@@ -91,6 +92,7 @@ private class NotificationsListPartialChangeProducer(private val type: Notificat
         (when (type) {
             NotificationsType.ReplyMe -> TiebaApi.getInstance().replyMeFlow(page = page)
             NotificationsType.AtMe -> TiebaApi.getInstance().atMeFlow(page = page)
+            NotificationsType.Likes -> error("点赞使用独立游标 ViewModel")
         }).map<MessageListBean, NotificationsListPartialChange.LoadMore> { messageListBean ->
             val data =
                 ((if (type == NotificationsType.ReplyMe) messageListBean.replyList else messageListBean.atList)
@@ -108,7 +110,7 @@ private class NotificationsListPartialChangeProducer(private val type: Notificat
 }
 
 enum class NotificationsType {
-    ReplyMe, AtMe
+    ReplyMe, AtMe, Likes
 }
 
 sealed interface NotificationsListUiIntent : UiIntent {

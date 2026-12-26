@@ -1,0 +1,21 @@
+syntax = "proto3";
+
+package tieba.agreeMe;
+
+option java_package = "com.huanchengfly.tieba.post.api.models.protos.agreeMe";
+
+import "CommonRequest.proto";
+
+message AgreeMeRequest {
+  AgreeMeRequestData data = 1;
+}
+
+message AgreeMeRequestData {
+  CommonRequest common = 1;
+  optional uint64 id = 2;
+  optional int32 rn = 3;
+  optional int32 scr_w = 4;
+  optional int32 scr_h = 5;
+  optional int32 scr_dip = 6;
+  optional int32 q_type = 7;
+}

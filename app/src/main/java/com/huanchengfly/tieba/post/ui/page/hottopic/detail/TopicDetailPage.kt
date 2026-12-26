@@ -26,6 +26,7 @@ import androidx.compose.material.MaterialTheme
 import androidx.compose.material.ProvideTextStyle
 import androidx.compose.material.Surface
 import androidx.compose.material.Text
+import androidx.compose.material.TextButton
 import androidx.compose.material.rememberScaffoldState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -92,13 +93,12 @@ import kotlin.math.max
 import kotlin.math.min
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import com.huanchengfly.tieba.post.api.models.RelateForumBean
-import com.huanchengfly.tieba.post.ui.widgets.compose.ForumInfoChip
+import com.huanchengfly.tieba.post.ui.widgets.compose.Avatar
+import com.huanchengfly.tieba.post.ui.widgets.compose.debounceClickable
 import com.huanchengfly.tieba.post.ui.widgets.compose.feedCardListSpacing
 
 
@@ -341,9 +341,15 @@ fun TopicDetailPage(
                                         items = relateThread,
                                         key = { _, item -> "${item.feedId}" },
                                     ) { _, item ->
+                                        val thread = item.threadInfo
+                                        val relatedForum = relateForum.firstOrNull { forum ->
+                                            if (thread.forumId > 0L && forum.forumId > 0L) forum.forumId == thread.forumId
+                                            else forum.forumName.equals(thread.forumName, ignoreCase = true)
+                                        }
                                         Container {
                                             FeedCard(
                                                     item = wrapImmutable(item),
+                                                    forumAvatar = relatedForum?.avatar,
                                                     onClick = {
                                                         navigator.navigate(
                                                             ThreadPageDestination(
@@ -617,18 +623,45 @@ private fun TopicHeader(
                 )
             }
             if (relateForums.isNotEmpty()) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    relateForums.forEach { forum ->
-                        ForumInfoChip(
-                            imageUriProvider = { forum.avatar },
-                            nameProvider = { forum.forumName },
-                            onClick = { onForumClick(forum.forumName) }
+                var expanded by rememberSaveable(topicInfo.topicId) { mutableStateOf(false) }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        text = stringResource(R.string.title_fuzzy_match),
+                        style = MaterialTheme.typography.subtitle1,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.weight(1f)
+                    )
+                    if (relateForums.size > 3) {
+                        TextButton(onClick = { expanded = !expanded }) {
+                            Text(stringResource(if (expanded) R.string.action_show_less else R.string.text_all))
+                        }
+                    }
+                }
+                (if (expanded) relateForums else relateForums.take(3)).forEach { forum ->
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(ExtendedTheme.colors.chip)
+                            .debounceClickable(onClick = { onForumClick(forum.forumName.trim()) })
+                            .padding(horizontal = 10.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        Avatar(data = forum.avatar, contentDescription = null, modifier = Modifier.size(32.dp))
+                        Text(
+                            text = stringResource(R.string.title_forum_name, forum.forumName),
+                            modifier = Modifier.weight(1f),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
                         )
+                        if (forum.memberNum > 0) {
+                            Text(
+                                text = stringResource(R.string.forum_member_count, forum.memberNum.getShortNumString()),
+                                style = MaterialTheme.typography.caption,
+                                color = ExtendedTheme.colors.textSecondary,
+                            )
+                        }
                     }
                 }
             }

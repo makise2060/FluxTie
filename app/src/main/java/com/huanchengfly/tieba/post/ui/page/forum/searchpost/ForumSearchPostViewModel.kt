@@ -16,6 +16,7 @@ import com.huanchengfly.tieba.post.arch.UiIntent
 import com.huanchengfly.tieba.post.arch.UiState
 import com.huanchengfly.tieba.post.arch.wrapImmutable
 import com.huanchengfly.tieba.post.models.database.SearchPostHistory
+import com.huanchengfly.tieba.post.utils.appPreferences
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
@@ -97,7 +98,9 @@ class ForumSearchPostViewModel @Inject constructor() :
             flowOf(keyword.trim())
                 .filter { it.isNotBlank() }
                 .onEach {
-                    DatabaseUtil.saveSearchPostHistory(it, forumName)
+                    if (!App.INSTANCE.appPreferences.incognitoMode) {
+                        DatabaseUtil.saveSearchPostHistory(it, forumName)
+                    }
                 }
                 .flatMapConcat {
                     TiebaApi.getInstance()

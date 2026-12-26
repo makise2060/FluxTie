@@ -206,6 +206,7 @@ fun ForumSearchPostPage(
     forumName: String,
     forumId: Long,
     navigator: DestinationsNavigator,
+    initialKeyword: String = "",
     viewModel: ForumSearchPostViewModel = pageViewModel<ForumSearchPostUiIntent, ForumSearchPostViewModel>(
         listOf(ForumSearchPostUiIntent.Init)
     ),
@@ -261,7 +262,21 @@ fun ForumSearchPostPage(
     val isKeywordEmpty by remember {
         derivedStateOf { currentKeyword.isEmpty() }
     }
-    var inputKeyword by remember { mutableStateOf("") }
+    var inputKeyword by remember { mutableStateOf(initialKeyword) }
+
+    LaunchedEffect(initialKeyword) {
+        if (initialKeyword.isNotBlank()) {
+            viewModel.send(
+                ForumSearchPostUiIntent.Refresh(
+                    initialKeyword,
+                    forumName,
+                    forumId,
+                    currentSortType,
+                    currentFilterType,
+                )
+            )
+        }
+    }
 
     LaunchedEffect(currentKeyword) {
         if (currentKeyword.isNotEmpty() && currentKeyword != inputKeyword) {
@@ -463,7 +478,9 @@ fun ForumSearchPostPage(
                                             )
                                         )
                                     },
-                                    hideForum = true,
+                                    onItemReplyClick = { item ->
+                                        item.tid.toLongOrNull()?.let { navigator.navigate(ThreadPageDestination(it, scrollToReply = true)) }
+                                    },
                                     searchKeyword = currentKeyword,
                                 ) {
                                     stickyHeader(key = "Sort&Filter") {

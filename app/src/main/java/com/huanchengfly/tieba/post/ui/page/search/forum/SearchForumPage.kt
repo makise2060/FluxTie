@@ -57,6 +57,7 @@ import kotlinx.collections.immutable.persistentListOf
 @Composable
 fun SearchForumPage(
     keyword: String,
+    onForumSelected: ((SearchForumBean.ForumInfoBean) -> Unit)? = null,
     viewModel: SearchForumViewModel = pageViewModel(),
 ) {
     val navigator = LocalNavigator.current
@@ -152,7 +153,8 @@ fun SearchForumPage(
                         SearchForumItem(
                             item = exactMatchForum!!,
                             onClick = {
-                                navigator.navigate(ForumPageDestination(exactMatchForum!!.forumName.orEmpty()))
+                                onForumSelected?.invoke(exactMatchForum!!)
+                                    ?: navigator.navigate(ForumPageDestination(exactMatchForum!!.forumName.orEmpty()))
                             }
                         )
                     }
@@ -175,7 +177,8 @@ fun SearchForumPage(
                         SearchForumItem(
                             item = it,
                             onClick = {
-                                navigator.navigate(ForumPageDestination(it.forumName.orEmpty()))
+                                onForumSelected?.invoke(it)
+                                    ?: navigator.navigate(ForumPageDestination(it.forumName.orEmpty()))
                             }
                         )
                     }

@@ -15,6 +15,7 @@ import com.huanchengfly.tieba.post.arch.UiEvent
 import com.huanchengfly.tieba.post.arch.UiIntent
 import com.huanchengfly.tieba.post.arch.UiState
 import com.huanchengfly.tieba.post.models.database.SearchHistory
+import com.huanchengfly.tieba.post.utils.appPreferences
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
@@ -103,7 +104,7 @@ class SearchViewModel :
         private fun SearchUiIntent.SubmitKeyword.producePartialChange() =
             flowOf(keyword.trim())
                 .onEach {
-                    if (it.isNotBlank()) {
+                    if (it.isNotBlank() && !App.INSTANCE.appPreferences.incognitoMode) {
                         DatabaseUtil.saveSearchHistory(it)
                     }
                 }

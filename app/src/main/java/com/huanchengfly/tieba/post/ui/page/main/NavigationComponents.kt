@@ -26,12 +26,15 @@ import androidx.compose.material.BottomNavigation
 import androidx.compose.material.BottomNavigationItem
 import androidx.compose.material.ExperimentalMaterialApi
 import androidx.compose.material.Icon
+import androidx.compose.material.IconButton
 import androidx.compose.material.LocalContentColor
 import androidx.compose.material.MaterialTheme
 import androidx.compose.material.NavigationRail
 import androidx.compose.material.NavigationRailItem
 import androidx.compose.material.Surface
 import androidx.compose.material.Text
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Search
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
@@ -153,7 +156,8 @@ fun NavigationDrawerContent(
     onChangePosition: (position: Int) -> Unit,
     onReselected: (position: Int) -> Unit,
     navigationItems: ImmutableList<NavigationItem>,
-    navigationContentPosition: MainNavigationContentPosition
+    navigationContentPosition: MainNavigationContentPosition,
+    onSearchClick: () -> Unit,
 ) {
     PositionLayout(
         modifier = Modifier
@@ -252,6 +256,12 @@ fun NavigationDrawerContent(
                         }
                     )
                 }
+                NavigationDrawerItem(
+                    selected = false,
+                    onClick = onSearchClick,
+                    label = { Text(stringResource(R.string.title_search)) },
+                    icon = { Icon(Icons.Rounded.Search, contentDescription = null) },
+                )
             }
         },
         navigationContentPosition = navigationContentPosition
@@ -311,7 +321,8 @@ fun NavigationRail(
     onChangePosition: (position: Int) -> Unit,
     onReselected: (position: Int) -> Unit,
     navigationItems: ImmutableList<NavigationItem>,
-    navigationContentPosition: MainNavigationContentPosition
+    navigationContentPosition: MainNavigationContentPosition,
+    onSearchClick: () -> Unit,
 ) {
     NavigationRail(
         backgroundColor = ExtendedTheme.colors.bottomBar,
@@ -324,11 +335,12 @@ fun NavigationRail(
             AccountNavIcon(spacer = false)
         }
     ) {
-        Column(
-            modifier = Modifier.fillMaxHeight(),
-            verticalArrangement = if (navigationContentPosition == MainNavigationContentPosition.TOP) Arrangement.Top else Arrangement.Center
-        ) {
-            navigationItems.forEachIndexed { index, navigationItem ->
+        Column(modifier = Modifier.fillMaxHeight()) {
+            Column(
+                modifier = Modifier.fillMaxWidth().weight(1f),
+                verticalArrangement = if (navigationContentPosition == MainNavigationContentPosition.TOP) Arrangement.Top else Arrangement.Center,
+            ) {
+                navigationItems.forEachIndexed { index, navigationItem ->
                 NavigationRailItem(
                     selected = index == currentPosition,
                     onClick = {
@@ -367,7 +379,14 @@ fun NavigationRail(
                         }
                     }
                 )
+                }
             }
+            NavigationRailItem(
+                selected = false,
+                onClick = onSearchClick,
+                icon = { Icon(Icons.Rounded.Search, contentDescription = null) },
+                label = { Text(stringResource(R.string.title_search)) },
+            )
         }
     }
 }
@@ -393,14 +412,17 @@ fun BottomNavigation(
     onChangePosition: (position: Int) -> Unit,
     onReselected: (position: Int) -> Unit,
     navigationItems: ImmutableList<NavigationItem>,
-    themeColors: ExtendedColors = ExtendedTheme.colors
+    themeColors: ExtendedColors = ExtendedTheme.colors,
+    onSearchClick: () -> Unit,
 ) {
     Column(modifier = Modifier.navigationBarsPadding()) {
         // 贴底底栏不再加分隔线：底栏自身底色与内容区已有对比，那根 1.5dp 线观感突兀
-        BottomNavigation(
-            backgroundColor = themeColors.bottomBar,
-            elevation = 0.dp,
-        ) {
+        Row(Modifier.fillMaxWidth().background(themeColors.bottomBar), verticalAlignment = Alignment.CenterVertically) {
+            BottomNavigation(
+                modifier = Modifier.weight(1f),
+                backgroundColor = themeColors.bottomBar,
+                elevation = 0.dp,
+            ) {
             navigationItems.fastForEachIndexed { index, navigationItem ->
                 BottomNavigationItem(
                     selected = index == currentPosition,
@@ -444,6 +466,10 @@ fun BottomNavigation(
                     unselectedContentColor = themeColors.unselected,
                     alwaysShowLabel = false
                 )
+            }
+            }
+            IconButton(onClick = onSearchClick, modifier = Modifier.size(56.dp)) {
+                Icon(Icons.Rounded.Search, contentDescription = stringResource(R.string.title_search), tint = themeColors.unselected)
             }
         }
     }

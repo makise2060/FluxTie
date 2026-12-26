@@ -69,11 +69,13 @@ import com.huanchengfly.tieba.post.arch.emitGlobalEventSuspend
 import com.huanchengfly.tieba.post.arch.onEvent
 import com.huanchengfly.tieba.post.arch.pageViewModel
 import com.huanchengfly.tieba.post.models.database.SearchHistory
+import com.huanchengfly.tieba.post.api.models.SearchForumBean
 import com.huanchengfly.tieba.post.ui.common.theme.compose.ExtendedTheme
 import com.huanchengfly.tieba.post.ui.common.theme.compose.TiebaLiteTheme
 import com.huanchengfly.tieba.post.ui.page.ProvideNavigator
 import com.huanchengfly.tieba.post.ui.page.destinations.SearchPageDestination
 import com.huanchengfly.tieba.post.ui.page.search.forum.SearchForumPage
+import com.huanchengfly.tieba.post.ui.page.destinations.ForumSearchPostPageDestination
 import com.huanchengfly.tieba.post.ui.page.search.thread.SearchThreadPage
 import com.huanchengfly.tieba.post.ui.page.search.thread.SearchThreadSortType
 import com.huanchengfly.tieba.post.ui.page.search.thread.SearchThreadUiEvent
@@ -229,6 +231,30 @@ fun SearchPage(
                         )
                     },
                     content = { SearchUserPage(keyword = keyword) }
+                ),
+                SearchPageItem(
+                    id = "forum_threads",
+                    text = {
+                        Text(
+                            text = stringResource(R.string.title_search_forum_threads),
+                            fontWeight = if (it) FontWeight.Bold else FontWeight.Normal,
+                        )
+                    },
+                    content = {
+                        SearchForumPage(keyword = keyword, onForumSelected = { forum ->
+                            val forumId = forum.forumId ?: 0L
+                            val forumName = forum.forumNameShow ?: forum.forumName.orEmpty()
+                            if (forumId > 0L && forumName.isNotBlank()) {
+                                navigator.navigate(
+                                    ForumSearchPostPageDestination(
+                                        forumName = forumName,
+                                        forumId = forumId,
+                                        initialKeyword = keyword,
+                                    )
+                                )
+                            }
+                        })
+                    },
                 ),
             )
         }

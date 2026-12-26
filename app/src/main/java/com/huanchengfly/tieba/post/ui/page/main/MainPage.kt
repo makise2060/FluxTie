@@ -14,6 +14,7 @@ import androidx.compose.animation.graphics.res.animatedVectorResource
 import androidx.compose.animation.graphics.vector.AnimatedImageVector
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -24,6 +25,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.CompositionLocalProvider
@@ -76,14 +78,17 @@ import com.huanchengfly.tieba.post.ui.page.main.home.HomePage
 import com.huanchengfly.tieba.post.ui.page.main.home.HomeUiIntent
 import com.huanchengfly.tieba.post.ui.page.main.home.HomeViewModel
 import com.huanchengfly.tieba.post.ui.page.main.notifications.NotificationsPage
+import com.huanchengfly.tieba.post.ui.page.destinations.SearchPageDestination
 import com.huanchengfly.tieba.post.ui.page.main.user.UserPage
 import com.huanchengfly.tieba.post.ui.utils.DevicePosture
 import com.huanchengfly.tieba.post.ui.utils.MainNavigationContentPosition
 import com.huanchengfly.tieba.post.ui.utils.MainNavigationType
 import com.huanchengfly.tieba.post.ui.widgets.compose.FloatingDock
+import com.huanchengfly.tieba.post.ui.widgets.compose.FloatingDockSearchButton
 import com.huanchengfly.tieba.post.ui.widgets.compose.MyScaffold
 import com.huanchengfly.tieba.post.ui.widgets.compose.SplashState
 import com.huanchengfly.tieba.post.utils.appPreferences
+import com.huanchengfly.tieba.post.utils.StartupMetrics
 import com.ramcosta.composedestinations.annotation.Destination
 import com.ramcosta.composedestinations.annotation.RootNavGraph
 import com.ramcosta.composedestinations.navigation.DestinationsNavigator
@@ -107,6 +112,7 @@ private fun NavigationWrapper(
     navigationItems: ImmutableList<NavigationItem>,
     navigationType: MainNavigationType,
     navigationContentPosition: MainNavigationContentPosition,
+    onSearchClick: () -> Unit,
     content: @Composable () -> Unit,
 ) {
     Row(modifier = Modifier.fillMaxSize()) {
@@ -116,7 +122,8 @@ private fun NavigationWrapper(
                 onChangePosition = onChangePosition,
                 onReselected = onReselected,
                 navigationItems = navigationItems,
-                navigationContentPosition = navigationContentPosition
+                navigationContentPosition = navigationContentPosition,
+                onSearchClick = onSearchClick,
             )
         }
         AnimatedVisibility(visible = navigationType == MainNavigationType.NAVIGATION_RAIL) {
@@ -125,7 +132,8 @@ private fun NavigationWrapper(
                 onChangePosition = onChangePosition,
                 onReselected = onReselected,
                 navigationItems = navigationItems,
-                navigationContentPosition = navigationContentPosition
+                navigationContentPosition = navigationContentPosition,
+                onSearchClick = onSearchClick,
             )
         }
         Column(
@@ -192,6 +200,7 @@ fun MainPage(
     val accountsLoaded by AccountUtil.accountsLoaded.collectAsState()
     LaunchedEffect(currentPosition != 0, accountsLoaded) {
         if (currentPosition != 0 && accountsLoaded) {
+            StartupMetrics.markOnce("main_interactive")
             SplashState.markReady()
         }
     }
@@ -393,7 +402,8 @@ fun MainPage(
             onReselected = onReselected,
             navigationItems = navigationItems,
             navigationType = navigationType,
-            navigationContentPosition = navigationContentPosition
+            navigationContentPosition = navigationContentPosition,
+            onSearchClick = { navigator.navigate(SearchPageDestination) },
         ) {
             CompositionLocalProvider(
                 LocalMainBottomInsets provides if (floatingLayout) {
@@ -415,6 +425,7 @@ fun MainPage(
                                 onReselected = onReselected,
                                 navigationItems = navigationItems,
                                 themeColors = themeColors,
+                                onSearchClick = { navigator.navigate(SearchPageDestination) },
                             )
                         }
                     }
@@ -459,14 +470,28 @@ fun MainPage(
                                         IntOffset(0, (dockHideTranslatePx * dockHideProgress).roundToInt())
                                     }
                             ) {
-                                FloatingDock(
-                                    currentPosition = safeCurrentPosition,
-                                    onChangePosition = onChangePosition,
-                                    onReselected = onReselected,
-                                    navigationItems = navigationItems,
-                                    backdrop = glassBackdrop,
-                                    themeColors = themeColors,
-                                )
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 12.dp),
+                                    horizontalArrangement = Arrangement.Center,
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    FloatingDock(
+                                        currentPosition = safeCurrentPosition,
+                                        onChangePosition = onChangePosition,
+                                        onReselected = onReselected,
+                                        navigationItems = navigationItems,
+                                        backdrop = glassBackdrop,
+                                        modifier = Modifier.weight(1f, fill = false),
+                                        themeColors = themeColors,
+                                        compactTabs = navigationType == MainNavigationType.BOTTOM_NAVIGATION,
+                                    )
+                                    androidx.compose.foundation.layout.Spacer(Modifier.width(8.dp))
+                                    FloatingDockSearchButton(
+                                        backdrop = glassBackdrop,
+                                        themeColors = themeColors,
+                                        onClick = { navigator.navigate(SearchPageDestination) },
+                                    )
+                                }
                             }
                         }
                     }

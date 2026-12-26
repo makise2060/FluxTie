@@ -146,6 +146,9 @@ fun SearchThreadPage(
                     onItemUserClick = {
                         if(!it.userId.isNullOrEmpty())navigator.navigate(UserProfilePageDestination(it.userId.toLong()))
                     },
+                    onItemReplyClick = { item ->
+                        item.tid.toLongOrNull()?.let { navigator.navigate(ThreadPageDestination(it, scrollToReply = true)) }
+                    },
                     onItemForumClick = {
                         navigator.navigate(
                             ForumPageDestination(

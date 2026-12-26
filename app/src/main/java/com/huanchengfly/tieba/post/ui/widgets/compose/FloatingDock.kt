@@ -11,9 +11,7 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -26,9 +24,12 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.Badge
 import androidx.compose.material.BadgedBox
 import androidx.compose.material.Icon
+import androidx.compose.material.IconButton
 import androidx.compose.material.LocalContentColor
 import androidx.compose.material.MaterialTheme
 import androidx.compose.material.Text
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Search
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -54,6 +55,7 @@ import androidx.compose.ui.graphics.shadow.Shadow
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.onClick
@@ -68,6 +70,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.util.fastCoerceIn
 import androidx.compose.ui.util.lerp
 import com.huanchengfly.tieba.post.ui.common.theme.compose.ExtendedColors
+import com.huanchengfly.tieba.post.R
 import com.huanchengfly.tieba.post.ui.common.theme.compose.ExtendedTheme
 import com.huanchengfly.tieba.post.ui.page.main.NavigationItem
 import com.huanchengfly.tieba.post.ui.widgets.compose.dock.DampedDragAnimation
@@ -104,6 +107,28 @@ internal val DockBottomMargin = 12.dp
 
 /** 底栏滚动自动隐藏的位移距离：胶囊高 + 底边距（调用方另加系统导航栏 inset）。 */
 internal val DockAutoHideTranslate = DockShellHeight + DockBottomMargin
+
+@Composable
+internal fun FloatingDockSearchButton(
+    backdrop: Backdrop,
+    themeColors: ExtendedColors,
+    onClick: () -> Unit,
+) {
+    IconButton(
+        onClick = onClick,
+        modifier = Modifier
+            .size(DockShellHeight)
+            .dockShell(backdrop, themeColors, isRuntimeShaderSupported())
+            .clip(CircleShape),
+    ) {
+        Icon(
+            imageVector = Icons.Rounded.Search,
+            contentDescription = stringResource(R.string.title_search),
+            tint = MaterialTheme.colors.onSurface,
+            modifier = Modifier.size(22.dp),
+        )
+    }
+}
 
 private val indicatorSpecular = Highlight(
     width = 1.dp,
@@ -169,6 +194,48 @@ private fun rememberGravityRotatedHighlight(base: Highlight, extraDegrees: Float
     }
 }
 
+private fun ExtendedColors.dockShellColor(isBlurEnabled: Boolean): Color =
+    if (isBlurEnabled) bottomBarSurface.copy(alpha = 0.4f) else bottomBarSurface
+
+@Composable
+private fun Modifier.dockShell(
+    backdrop: Backdrop,
+    themeColors: ExtendedColors,
+    isBlurEnabled: Boolean,
+    pressProgress: () -> Float = { 0f },
+): Modifier {
+    val containerColor = themeColors.dockShellColor(isBlurEnabled)
+    val shell = dropShadow(
+        shape = CircleShape,
+        shadow = Shadow(
+            radius = 10.dp,
+            color = Color.Black,
+            alpha = if (themeColors.isNightMode) 0.2f else 0.1f,
+        ),
+    )
+    if (!isBlurEnabled) return shell.background(containerColor, CircleShape)
+
+    val highlight = rememberGravityRotatedHighlight(indicatorSpecular, extraDegrees = -45f)
+    return shell.drawBackdrop(
+        backdrop = backdrop,
+        shape = { CircleShape },
+        effects = {
+            padding = maxOf(padding, 40.dp.toPx())
+            vibrancy()
+            blur(4.dp.toPx(), 4.dp.toPx())
+            lens(refractionHeight = 24.dp.toPx(), refractionAmount = 24.dp.toPx())
+        },
+        highlight = { highlight.value.copy(alpha = 0.75f) },
+        layerBlock = {
+            val width = size.width.coerceAtLeast(1f)
+            val scale = lerp(1f, 1f + 16.dp.toPx() / width, pressProgress())
+            scaleX = scale
+            scaleY = scale
+        },
+        onDrawSurface = { drawRect(containerColor) },
+    )
+}
+
 /**
  * 悬浮液态玻璃 Dock（IosLiquidGlassNavigationBar 全特性版）：
  * 壳体 vibrancy + 4dp 模糊 + 24dp 边缘折射透镜 + 重力感高光；
@@ -184,6 +251,7 @@ fun FloatingDock(
     backdrop: Backdrop,
     modifier: Modifier = Modifier,
     themeColors: ExtendedColors = ExtendedTheme.colors,
+    compactTabs: Boolean = false,
 ) {
     // 条目数变化时整体重建：DampedDragAnimation.modifier 的 pointerInput(Unit)
     // 不随实例重启，否则手势沿用旧的 valueRange，指示器与宽度计算全部错位
@@ -196,6 +264,7 @@ fun FloatingDock(
             backdrop = backdrop,
             modifier = modifier,
             themeColors = themeColors,
+            compactTabs = compactTabs,
             isBlurEnabled = isRuntimeShaderSupported(),
         )
     }
@@ -211,13 +280,13 @@ private fun FloatingDockImpl(
     modifier: Modifier,
     themeColors: ExtendedColors,
     isBlurEnabled: Boolean,
+    compactTabs: Boolean,
 ) {
     val isDark = themeColors.isNightMode
     val pillShape = remember { CircleShape }
     val accentColor = MaterialTheme.colors.secondary
     val tabContentColor = MaterialTheme.colors.onSurface
-    val surfaceContainer = themeColors.bottomBarSurface
-    val containerColor = if (isBlurEnabled) surfaceContainer.copy(alpha = 0.4f) else surfaceContainer
+    val containerColor = themeColors.dockShellColor(isBlurEnabled)
     val tabsBackdrop = rememberLayerBackdrop()
     val density = LocalDensity.current
     val isLtr = LocalLayoutDirection.current == LayoutDirection.Ltr
@@ -320,7 +389,6 @@ private fun FloatingDockImpl(
             },
         )
     }
-    val baseHighlight = rememberGravityRotatedHighlight(indicatorSpecular, extraDegrees = -45f)
     val pillHighlight = rememberGravityRotatedHighlight(indicatorSpecular, extraDegrees = 90f)
     val combinedBackdrop = rememberCombinedBackdrop(backdrop, tabsBackdrop)
 
@@ -357,7 +425,15 @@ private fun FloatingDockImpl(
         )
     }
 
-    Box(modifier = modifier.width(IntrinsicSize.Min), contentAlignment = Alignment.CenterStart) {
+    val preferredTabWidth = when {
+        navigationItems.size > 4 -> 56.dp
+        compactTabs -> 62.dp
+        else -> 76.dp
+    }
+    Box(
+        modifier = modifier.width(preferredTabWidth * navigationItems.size + 8.dp),
+        contentAlignment = Alignment.CenterStart,
+    ) {
         // 壳体：玻璃材质 + 槽位内容
         Row(
             modifier = Modifier
@@ -367,38 +443,7 @@ private fun FloatingDockImpl(
                     tabWidthPx = ((totalWidthPx - with(density) { 8.dp.toPx() }) / navigationItems.size).coerceAtLeast(0f)
                 }
                 .graphicsLayer { translationX = panelOffset }
-                .dropShadow(
-                    shape = pillShape,
-                    shadow = Shadow(
-                        radius = 10.dp,
-                        color = Color.Black,
-                        alpha = if (isDark) 0.2f else 0.1f,
-                    ),
-                )
-                .then(
-                    if (isBlurEnabled) {
-                        Modifier.drawBackdrop(
-                            backdrop = backdrop,
-                            shape = { pillShape },
-                            effects = {
-                                padding = maxOf(padding, 40.dp.toPx())
-                                vibrancy()
-                                blur(4.dp.toPx(), 4.dp.toPx())
-                                lens(refractionHeight = 24.dp.toPx(), refractionAmount = 24.dp.toPx())
-                            },
-                            highlight = { baseHighlight.value.copy(alpha = 0.75f) },
-                            layerBlock = {
-                                val width = size.width.coerceAtLeast(1f)
-                                val scale = lerp(1f, 1f + 16.dp.toPx() / width, dampedDragAnimation.pressProgress)
-                                scaleX = scale
-                                scaleY = scale
-                            },
-                            onDrawSurface = { drawRect(containerColor) },
-                        )
-                    } else {
-                        Modifier.background(containerColor, pillShape)
-                    },
-                )
+                .dockShell(backdrop, themeColors, isBlurEnabled) { dampedDragAnimation.pressProgress }
                 .then(
                     if (isBlurEnabled) {
                         interactiveHighlight.modifier.then(interactiveHighlight.gestureModifier)
@@ -433,7 +478,6 @@ private fun FloatingDockImpl(
                             }
                         }
                         .focusable()
-                        .defaultMinSize(minWidth = if (navigationItems.size > 4) 56.dp else 76.dp)
                         .fillMaxHeight()
                         .weight(1f)
                         .graphicsLayer {
@@ -477,7 +521,6 @@ private fun FloatingDockImpl(
                 navigationItems.forEachIndexed { index, _ ->
                     Column(
                         modifier = Modifier
-                            .defaultMinSize(minWidth = if (navigationItems.size > 4) 56.dp else 76.dp)
                             .fillMaxHeight()
                             .weight(1f),
                         verticalArrangement = Arrangement.spacedBy(1.dp, Alignment.CenterVertically),
@@ -570,7 +613,6 @@ private fun FloatingDockImpl(
                         navigationItems.forEachIndexed { index, _ ->
                             Column(
                                 modifier = Modifier
-                                    .defaultMinSize(minWidth = if (navigationItems.size > 4) 56.dp else 76.dp)
                                     .fillMaxHeight()
                                     .weight(1f),
                                 verticalArrangement = Arrangement.spacedBy(1.dp, Alignment.CenterVertically),

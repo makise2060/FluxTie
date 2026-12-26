@@ -1,5 +1,10 @@
 package com.huanchengfly.tieba.post.ui.widgets.compose
 
+import android.graphics.Matrix
+import android.graphics.RectF
+import android.graphics.drawable.AdaptiveIconDrawable
+import android.os.Build
+import android.os.SystemClock
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -10,7 +15,6 @@ import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.keyframes
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.updateTransition
@@ -29,11 +33,11 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -48,9 +52,11 @@ import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.asComposePath
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
@@ -59,12 +65,14 @@ import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.huanchengfly.tieba.post.BuildConfig
@@ -79,9 +87,23 @@ import com.huanchengfly.tieba.post.utils.StartupMetrics
 import com.huanchengfly.tieba.post.utils.appPreferences
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.math.PI
+import kotlin.math.abs
 import kotlin.math.cos
+import kotlin.math.roundToInt
 import kotlin.math.sin
+
+/**
+ * 系统启动窗中图标的真实可见尺寸与相对窗口中心的偏移，用于 Compose 首帧 1:1 零缝接管。
+ */
+data class SystemSplashIconMetrics(
+    val sizePx: Int,
+    val offsetXPx: Float,
+    val offsetYPx: Float,
+)
 
 /**
  * 启动屏就绪信号：首页数据加载完成后置位，启动屏随之淡出。
@@ -95,6 +117,9 @@ object SplashState {
     /** 启动屏是否已结束（退场触发）——供启动静默检查等待，避免弹窗被遮挡。 */
     val finished = MutableStateFlow(false)
 
+    /** 系统启动窗图标实测几何信息（若系统未提供则回退 160dp 居中） */
+    val systemIconMetrics = MutableStateFlow<SystemSplashIconMetrics?>(null)
+
     fun markReady() {
         StartupMetrics.mark("splash_ready")
         ready.value = true
@@ -104,10 +129,15 @@ object SplashState {
         systemSplashDismissed.value = true
     }
 
+    fun updateSystemIconMetrics(metrics: SystemSplashIconMetrics) {
+        systemIconMetrics.value = metrics
+    }
+
     fun resetForLaunch() {
         ready.value = false
         systemSplashDismissed.value = false
         finished.value = false
+        systemIconMetrics.value = null
     }
 
     fun reset() {
@@ -116,13 +146,63 @@ object SplashState {
     }
 }
 
+/**
+ * 与当前设备桌面及 Android 12+ 系统启动屏完全一致的 AdaptiveIcon 原生裁切轮廓：
+ * - Pixel 等原生圆形桌面设备自动呈现正圆；
+ * - HyperOS / MIUI / ColorOS / OneUI / MuMu 等圆角方块桌面设备自动呈现同款圆角/超椭圆轮廓。
+ */
+private fun createSystemAdaptiveIconShape(): Shape {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) {
+        return RoundedCornerShape(percent = 22)
+    }
+    return object : Shape {
+        override fun createOutline(
+            size: Size,
+            layoutDirection: LayoutDirection,
+            density: Density
+        ): Outline {
+            val w = size.width.roundToInt().coerceAtLeast(1)
+            val h = size.height.roundToInt().coerceAtLeast(1)
+            val maskPath = runCatching {
+                val adaptive = AdaptiveIconDrawable(null, null)
+                adaptive.setBounds(0, 0, w, h)
+                val path = android.graphics.Path(adaptive.iconMask)
+                val bounds = RectF()
+                path.computeBounds(bounds, true)
+                if (bounds.isEmpty || bounds.width() < 1f || bounds.height() < 1f) {
+                    null
+                } else {
+                    val scaleX = size.width / bounds.width()
+                    val scaleY = size.height / bounds.height()
+                    if (abs(scaleX - 1f) > 0.02f || abs(scaleY - 1f) > 0.02f ||
+                        abs(bounds.left) > 1f || abs(bounds.top) > 1f
+                    ) {
+                        val matrix = Matrix().apply {
+                            postTranslate(-bounds.left, -bounds.top)
+                            postScale(scaleX, scaleY)
+                        }
+                        path.transform(matrix)
+                    }
+                    path
+                }
+            }.getOrNull()
+
+            return if (maskPath != null) {
+                Outline.Generic(maskPath.asComposePath())
+            } else {
+                RoundedCornerShape(percent = 22).createOutline(size, layoutDirection, density)
+            }
+        }
+    }
+}
+
 private val SplashFontFamily = FontFamily(
     Font(R.font.roboto_regular),
     Font(R.font.roboto_medium, FontWeight.Medium),
 )
 
-// 物理流体浮力阻尼曲线：起步推力充沛，末端舒缓柔和
-private val FluidBuoyancyEasing = CubicBezierEasing(0.18f, 1.0f, 0.22f, 1.0f)
+// 零初速平滑起飞曲线：从系统启动窗静止态无突变柔和加速，中段舒展升腾，末端绵长稳停
+private val FluidBuoyancyEasing = CubicBezierEasing(0.32f, 0.0f, 0.16f, 1.0f)
 
 private data class BrandColorTokens(
     val primary: Color,
@@ -159,12 +239,13 @@ private fun rememberBrandColorTokens(spec: IconSpec, isDarkSurface: Boolean): Br
 }
 
 /**
- * 应用内启动屏（完全同步当前所选图标造型与色阶的确定性双阶段编排）：
- * 1. 系统启动窗零延迟交接后，按当前用户选中的 [IconSpec]（几何图形 / 液态文字 × 4 色阶 × 浅暗双态）
- *    确定性播放 560ms 专属分层矢量展开动效；
- * 2. 紧接着伴随流体浮力曲线平滑升腾至顶部徽标位，展开 FluxTie 品牌大标、同步图标三色阶的
- *    「为兴趣而生」流光徽章与液态水球 Loading；
- * 3. 首页数据就绪后轻柔上浮淡出，无闪烁、不随机、全造型严格同步。
+ * 应用内启动屏（与系统 SplashScreen 零缝交接的一镜到底编排）：
+ * 1. 首帧与系统启动窗 1:1 对齐：同背景色、同实测位置与尺寸、同设备原生 AdaptiveIcon 轮廓、
+ *    完整呈现当前所选图标（不擦空重画），消除「方块跳变正圆」与「图案闪空重绘」的割裂；
+ * 2. 系统启动窗撤离瞬间零延迟接管：沿同一设备图标轮廓荡出极光波纹与液态高光掠过，
+ *    同步以流体浮力曲线平滑升腾至顶部徽标位，展开 FluxTie 品牌大标、同色系「为兴趣而生」
+ *    流光徽章、液态水球 Loading 与底部版本号；
+ * 3. 首页数据就绪后轻柔上浮淡出，全造型与浅暗模式严格同步。
  */
 @Composable
 fun AppSplashOverlay() {
@@ -185,61 +266,77 @@ fun AppSplashOverlay() {
     }
     val systemDark = isSystemInDarkTheme()
     val effectiveIconDark = activeSpec.pinnedDark || (activeSpec.palette != IconPalette.MONET && systemDark)
-    val brandTokens = rememberBrandColorTokens(activeSpec, isDarkSurface = ExtendedTheme.colors.isNightMode)
+    // 启动屏底色 colorSplashBg 跟随系统日夜模式，文字与徽章明暗随之对齐，避免与 App 内主题反色撞色
+    val brandTokens = rememberBrandColorTokens(activeSpec, isDarkSurface = systemDark)
+    val systemIconShape = remember { createSystemAdaptiveIconShape() }
+    val iconMetrics by SplashState.systemIconMetrics.collectAsState()
+    val density = LocalDensity.current
+
+    val startIconSizeDp = remember(iconMetrics, density) {
+        val px = iconMetrics?.sizePx
+        if (px != null && px > 0) {
+            with(density) { px.toDp() }.coerceIn(96.dp, 192.dp)
+        } else {
+            160.dp
+        }
+    }
+    val startOffsetXDp = remember(iconMetrics, density) {
+        with(density) { (iconMetrics?.offsetXPx ?: 0f).toDp() }
+    }
+    val startOffsetYDp = remember(iconMetrics, density) {
+        with(density) { (iconMetrics?.offsetYPx ?: 0f).toDp() }
+    }
+    val targetHeaderScale = remember(startIconSizeDp) {
+        (90.dp / startIconSizeDp).coerceIn(0.45f, 0.78f)
+    }
 
     var visible by remember { mutableStateOf(true) }
     var isHeaderStage by remember { mutableStateOf(false) }
 
-    // 阶段一：图标内部元素专属分层入场进度（0f -> 1f，580ms 确定性完整播放）
-    val iconIntro = remember { Animatable(0f) }
+    // 唤醒微动效进度（0f -> 1f）：沿同一图标轮廓荡出极光波纹 + 玻璃高光掠过，不擦空原图案
+    val wakeProgress = remember { Animatable(0f) }
 
-    // 阶段二：一镜到底流体浮力升腾至头部徽标位
+    // 一镜到底流体浮力升腾至头部徽标位
+    val logoTranslateX by animateDpAsState(
+        targetValue = if (isHeaderStage) 0.dp else startOffsetXDp,
+        animationSpec = tween(durationMillis = 620, easing = FluidBuoyancyEasing),
+        label = "logoTranslateX"
+    )
     val logoTranslateY by animateDpAsState(
-        targetValue = if (isHeaderStage) (-136).dp else 0.dp,
-        animationSpec = tween(durationMillis = 640, easing = FluidBuoyancyEasing),
+        targetValue = if (isHeaderStage) (-132).dp else startOffsetYDp,
+        animationSpec = tween(durationMillis = 620, easing = FluidBuoyancyEasing),
         label = "logoTranslateY"
     )
     val logoScale by animateFloatAsState(
-        targetValue = if (isHeaderStage) 0.56f else 1.0f,
-        animationSpec = tween(durationMillis = 640, easing = FluidBuoyancyEasing),
+        targetValue = if (isHeaderStage) targetHeaderScale else 1.0f,
+        animationSpec = tween(durationMillis = 620, easing = FluidBuoyancyEasing),
         label = "logoScale"
     )
-    val logoRotation by animateFloatAsState(
-        targetValue = if (isHeaderStage) 0.0f else 0.0f,
-        animationSpec = keyframes {
-            durationMillis = 640
-            0.0f at 0
-            -2.2f at 210
-            0.7f at 460
-            0.0f at 640
-        },
-        label = "logoRotation"
-    )
 
-    // 品牌文字与流光徽章展开
+    // 品牌文字、流光徽章与版本号同步柔滑展开
     val brandLetterSpacing by animateFloatAsState(
-        targetValue = if (isHeaderStage) 3.5f else 1.0f,
-        animationSpec = tween(durationMillis = 520, delayMillis = 160, easing = FluidBuoyancyEasing),
+        targetValue = if (isHeaderStage) 3.5f else 1.2f,
+        animationSpec = tween(durationMillis = 480, delayMillis = 120, easing = FluidBuoyancyEasing),
         label = "brandLetterSpacing"
     )
     val brandScale by animateFloatAsState(
-        targetValue = if (isHeaderStage) 1.0f else 0.90f,
-        animationSpec = tween(durationMillis = 520, delayMillis = 160, easing = FluidBuoyancyEasing),
+        targetValue = if (isHeaderStage) 1.0f else 0.92f,
+        animationSpec = tween(durationMillis = 480, delayMillis = 120, easing = FluidBuoyancyEasing),
         label = "brandScale"
     )
     val contentRevealAlpha by animateFloatAsState(
         targetValue = if (isHeaderStage) 1.0f else 0.0f,
-        animationSpec = tween(durationMillis = 420, delayMillis = 180, easing = FluidBuoyancyEasing),
+        animationSpec = tween(durationMillis = 380, delayMillis = 120, easing = FluidBuoyancyEasing),
         label = "contentRevealAlpha"
     )
     val contentRevealSlide by animateDpAsState(
-        targetValue = if (isHeaderStage) 0.dp else 22.dp,
-        animationSpec = tween(durationMillis = 480, delayMillis = 180, easing = FluidBuoyancyEasing),
+        targetValue = if (isHeaderStage) 0.dp else 20.dp,
+        animationSpec = tween(durationMillis = 440, delayMillis = 120, easing = FluidBuoyancyEasing),
         label = "contentRevealSlide"
     )
     val badgeExpansion by animateFloatAsState(
         targetValue = if (isHeaderStage) 1.0f else 0.0f,
-        animationSpec = tween(durationMillis = 460, delayMillis = 220, easing = FluidBuoyancyEasing),
+        animationSpec = tween(durationMillis = 420, delayMillis = 160, easing = FluidBuoyancyEasing),
         label = "badgeExpansion"
     )
 
@@ -263,11 +360,9 @@ fun AppSplashOverlay() {
     ) { if (it) 0.dp else (-18).dp }
 
     LaunchedEffect(Unit) {
-        SplashState.reset()
-        // 等待系统启动窗交接（短超时兜底避免阻塞）
-        val waitStart = System.currentTimeMillis()
-        while (!SplashState.systemSplashDismissed.value && (System.currentTimeMillis() - waitStart) < 1200L) {
-            delay(20)
+        // 零轮询延迟等待系统启动窗交接（短超时兜底避免旧系统阻塞）
+        withTimeoutOrNull(1200L) {
+            SplashState.systemSplashDismissed.first { it }
         }
         if (!context.appPreferences.splashAnimationEnabled) {
             visible = false
@@ -275,21 +370,25 @@ fun AppSplashOverlay() {
             return@LaunchedEffect
         }
 
-        // 1. 完整确定性播放当前所选图标的专属分层展开动画（580ms）
-        iconIntro.animateTo(
-            targetValue = 1f,
-            animationSpec = tween(durationMillis = 580, easing = LinearEasing)
-        )
+        // 1. 系统启动窗撤离后立即并行触发同轮廓唤醒光晕与流光掠过
+        launch {
+            wakeProgress.animateTo(
+                targetValue = 1f,
+                animationSpec = tween(durationMillis = 520, easing = FastOutSlowInEasing)
+            )
+        }
 
-        // 2. 图标优雅上浮，同步展开品牌大标与同色系流光徽章
+        // 2. 极短唤醒缓冲后即刻无缝升腾展开品牌与内容，无停顿割裂
+        delay(40L)
         isHeaderStage = true
-        val headerStart = System.currentTimeMillis()
-        val minHeaderDuration = 820L
-        val timeout = 2400L
+
+        val headerStart = SystemClock.elapsedRealtime()
+        val minHeaderDuration = 720L
+        val timeout = 2200L
         while (true) {
-            val elapsed = System.currentTimeMillis() - headerStart
+            val elapsed = SystemClock.elapsedRealtime() - headerStart
             if ((SplashState.ready.value && elapsed >= minHeaderDuration) || elapsed >= timeout) break
-            delay(80)
+            delay(50)
         }
         visible = false
         SplashState.finished.value = true
@@ -297,45 +396,51 @@ fun AppSplashOverlay() {
 
     if (bgAlpha > 0.01f) {
         val splashBg = colorResource(id = R.color.colorSplashBg)
+        val titleColor = if (systemDark) Color(0xFFF3F4F6) else Color(0xFF111827)
+        val versionColor = if (systemDark) Color(0xFF9CA3AF) else Color(0xFF6B7280)
         Box(
             modifier = Modifier
                 .fillMaxSize()
                 .graphicsLayer { alpha = bgAlpha }
                 .background(splashBg)
         ) {
-            // 居中脉冲光晕 + 专属动态品牌图标
+            // 居中同轮廓脉冲波纹 + 与系统启动窗像素级一致的品牌图标
             Box(
                 modifier = Modifier
                     .align(Alignment.Center)
                     .graphicsLayer {
+                        translationX = logoTranslateX.toPx()
                         translationY = (logoTranslateY + exitTranslateY).toPx()
                         scaleX = logoScale * exitScale
                         scaleY = logoScale * exitScale
-                        rotationZ = logoRotation
                         alpha = exitAlpha
                     },
                 contentAlignment = Alignment.Center
             ) {
-                // 柔和外圈极光脉冲波纹（随 introProgress 同步扩散淡出）
-                val haloProgress = iconIntro.value
-                val haloAlpha = (1f - haloProgress).coerceIn(0f, 1f) * 0.34f
+                // 沿同一设备图标轮廓柔和扩散的极光波纹（sin 曲线柔和起亮再消散，无硬闪）
+                val wp = wakeProgress.value
+                val haloAlpha = if (wp > 0.005f && wp < 0.995f) {
+                    (sin(wp * PI).toFloat() * 0.34f).coerceIn(0f, 0.34f)
+                } else {
+                    0f
+                }
                 if (haloAlpha > 0.01f) {
                     Box(
                         modifier = Modifier
-                            .size(160.dp)
+                            .size(startIconSizeDp)
                             .graphicsLayer {
-                                val s = 0.96f + 0.36f * haloProgress
+                                val s = 1.0f + 0.24f * wp
                                 scaleX = s
                                 scaleY = s
                                 alpha = haloAlpha
                             }
-                            .clip(CircleShape)
+                            .clip(systemIconShape)
                             .border(
                                 width = 2.dp,
                                 brush = Brush.linearGradient(
                                     listOf(brandTokens.secondary, brandTokens.tertiary)
                                 ),
-                                shape = CircleShape
+                                shape = systemIconShape
                             )
                     )
                 }
@@ -343,10 +448,35 @@ fun AppSplashOverlay() {
                 FluxTieBrandIconCanvas(
                     spec = activeSpec,
                     isDark = effectiveIconDark,
-                    introProgress = iconIntro.value,
-                    shape = CircleShape,
-                    modifier = Modifier.size(160.dp)
+                    introProgress = 1f,
+                    shape = systemIconShape,
+                    modifier = Modifier.size(startIconSizeDp)
                 )
+
+                // 细腻液态玻璃高光掠过（覆盖于完整图标之上，唤醒质感且绝不擦空原图案）
+                if (wp > 0.01f && wp < 0.99f) {
+                    Canvas(
+                        modifier = Modifier
+                            .size(startIconSizeDp)
+                            .clip(systemIconShape)
+                    ) {
+                        val span = size.width + size.height
+                        val centerPos = -size.height * 0.35f + wp * (span + size.height * 0.7f)
+                        val bandHalf = size.minDimension * 0.26f
+                        val peakAlpha = sin(wp * PI).toFloat().coerceIn(0f, 1f) * 0.24f
+                        drawRect(
+                            brush = Brush.linearGradient(
+                                colorStops = arrayOf(
+                                    0.0f to Color.Transparent,
+                                    0.5f to Color.White.copy(alpha = peakAlpha),
+                                    1.0f to Color.Transparent,
+                                ),
+                                start = Offset(centerPos - bandHalf, 0f),
+                                end = Offset(centerPos + bandHalf, size.height)
+                            )
+                        )
+                    }
+                }
             }
 
             // 品牌文案与液态水球 Loading
@@ -368,7 +498,7 @@ fun AppSplashOverlay() {
                     fontWeight = FontWeight.Bold,
                     letterSpacing = brandLetterSpacing.sp,
                     fontFamily = SplashFontFamily,
-                    color = ExtendedTheme.colors.text,
+                    color = titleColor,
                     modifier = Modifier.graphicsLayer {
                         scaleX = brandScale
                         scaleY = brandScale
@@ -380,6 +510,7 @@ fun AppSplashOverlay() {
                 LiquidSloganBadge(
                     text = stringResource(id = R.string.splash_tagline),
                     tokens = brandTokens,
+                    isDarkSurface = systemDark,
                     expansionProgress = badgeExpansion
                 )
 
@@ -393,7 +524,7 @@ fun AppSplashOverlay() {
                 fontSize = 13.sp,
                 fontWeight = FontWeight.Medium,
                 fontFamily = SplashFontFamily,
-                color = ExtendedTheme.colors.textSecondary.copy(alpha = exitAlpha),
+                color = versionColor.copy(alpha = contentRevealAlpha * exitAlpha),
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .padding(bottom = 32.dp)
@@ -970,6 +1101,7 @@ private fun LiquidSloganBadge(
     text: String,
     tokens: BrandColorTokens,
     modifier: Modifier = Modifier,
+    isDarkSurface: Boolean = ExtendedTheme.colors.isNightMode,
     expansionProgress: Float = 1.0f
 ) {
     val infiniteTransition = rememberInfiniteTransition(label = "sloganFlow")
@@ -1001,7 +1133,7 @@ private fun LiquidSloganBadge(
         label = "pulseScale"
     )
 
-    val isNight = ExtendedTheme.colors.isNightMode
+    val isNight = isDarkSurface
     val animatedTextColor = run {
         val palette = listOf(tokens.primary, tokens.secondary, tokens.tertiary, tokens.secondary, tokens.primary)
         val t = colorPhase * (palette.size - 1)

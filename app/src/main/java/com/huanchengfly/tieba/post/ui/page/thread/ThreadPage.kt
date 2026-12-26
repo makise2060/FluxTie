@@ -63,7 +63,6 @@ import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.Report
 import androidx.compose.material.icons.rounded.RocketLaunch
 import androidx.compose.material.icons.rounded.Share
-import androidx.compose.material.icons.rounded.LocalFireDepartment
 import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material.icons.rounded.StarBorder
 import androidx.compose.material.pullrefresh.pullRefresh
@@ -83,6 +82,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
@@ -93,6 +93,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.util.fastForEach
+import androidx.compose.runtime.saveable.rememberSaveable
 import com.airbnb.lottie.compose.LottieAnimation
 import com.airbnb.lottie.compose.LottieCompositionSpec
 import com.airbnb.lottie.compose.LottieConstants
@@ -688,10 +689,13 @@ fun ThreadPage(
     var waitLoadSuccessAndScrollToFirstReply by remember { mutableStateOf(scrollToReply) }
 
     val lazyListState = rememberLazyListState()
+    var sortMenuOpen by remember { mutableStateOf(false) }
+    val replyHeaderPassed by remember { derivedStateOf { lazyListState.firstVisibleItemIndex > 1 } }
     val bottomSheetState = rememberModalBottomSheetState(
         initialValue = ModalBottomSheetValue.Hidden,
         skipHalfExpanded = true
     )
+    val chrome = rememberThreadChrome(lazyListState, pinned = sortMenuOpen || bottomSheetState.isVisible)
     val lastVisibilityPost by remember {
         derivedStateOf {
             data.firstOrNull { (post) ->
@@ -745,8 +749,19 @@ fun ThreadPage(
         closeBottomSheet()
     }
 
+    fun postListIndex(targetId: Long): Int? {
+        if (firstPost?.get { id } == targetId) return 0
+        val desc = curSortType == ThreadSortType.SORT_TYPE_DESC
+        val latestIndex = latestPosts.indexOfFirst { it.post.get { id } == targetId }
+        if (desc && latestIndex >= 0) return 2 + latestIndex
+        val beforePosts = 3 + if (desc && latestPosts.isNotEmpty()) latestPosts.size + 1 else 0
+        val index = data.indexOfFirst { it.post.get { id } == targetId }
+        if (index >= 0) return beforePosts + index
+        return if (!desc && latestIndex >= 0) beforePosts + data.size + 1 + latestIndex else null
+    }
+    var waitScrollToPostId by rememberSaveable(threadId, postId) { mutableStateOf(postId) }
     viewModel.onEvent<ThreadUiEvent.ScrollToFirstReply> {
-        lazyListState.animateScrollToItem(1)
+        if (waitScrollToPostId == 0L) lazyListState.animateScrollToItem(1)
     }
     viewModel.onEvent<ThreadUiEvent.ScrollToLatestReply> {
         if (curSortType != ThreadSortType.SORT_TYPE_DESC) {
@@ -755,8 +770,6 @@ fun ThreadPage(
             lazyListState.animateScrollToItem(1)
         }
     }
-    // 图片查看器「查看楼层」目标（issue #17）：未加载时经 Load(page=0, postId) 定位页加载
-    var waitScrollToPostId by remember { mutableStateOf(0L) }
     // 续看入口只在首屏加载后提供一次；指定楼层跳转/回复定位场景不打扰
     var readMarkConsumed by remember { mutableStateOf(false) }
     viewModel.onEvent<ThreadUiEvent.LoadSuccess> {
@@ -783,12 +796,7 @@ fun ThreadPage(
             // 「查看楼层」按 postId 定位页加载完成：滚到目标楼层（issue #17）
             val targetPostId = waitScrollToPostId
             waitScrollToPostId = 0L
-            val index = data.indexOfFirst { it.post.get { id } == targetPostId }
-            if (index >= 0) {
-                coroutineScope.launch { lazyListState.animateScrollToItem(2 + index) }
-            } else {
-                lazyListState.animateScrollToItem(1)
-            }
+            lazyListState.requestScrollToItem(postListIndex(targetPostId) ?: 1)
         } else if (it.page > 1 || waitLoadSuccessAndScrollToFirstReply) {
             waitLoadSuccessAndScrollToFirstReply = false
             lazyListState.animateScrollToItem(1)
@@ -828,9 +836,9 @@ fun ThreadPage(
     onGlobalEvent<GlobalEvent.ScrollToPost>(
         filter = { it.threadId == threadId }
     ) { event ->
-        val index = data.indexOfFirst { it.post.get { id } == event.postId }
-        if (index >= 0) {
-            coroutineScope.launch { lazyListState.animateScrollToItem(2 + index) }
+        val index = postListIndex(event.postId)
+        if (index != null) {
+            coroutineScope.launch { lazyListState.animateScrollToItem(index) }
         } else {
             waitScrollToPostId = event.postId
             viewModel.send(
@@ -1001,6 +1009,7 @@ fun ThreadPage(
                                 isSeeLz = isSeeLz,
                                 pid = lastVisibilityPostId.toString(),
                                 forumName = forum?.get { name },
+                                forumAvatar = forum?.get { avatar }?.takeIf(String::isNotBlank),
                                 floor = lastVisibilityPost?.get { floor }?.toString()
                             ).toJson(),
                             avatar = StringUtil.getAvatarUrl(author?.get { portrait }),
@@ -1387,6 +1396,40 @@ fun ThreadPage(
         }
     }
 
+    var filterAnchor by remember { mutableStateOf<FilterAnchor?>(null) }
+    val changeFilter: (Int, Boolean) -> Unit = { sort, onlyAuthor ->
+        if (!isRefreshing && (sort != curSortType || onlyAuthor != isSeeLz)) {
+            val visiblePost = lazyListState.layoutInfo.visibleItemsInfo.firstNotNullOfOrNull { item ->
+                val key = item.key as? String ?: return@firstNotNullOfOrNull null
+                if (!key.startsWith("Post_") && !key.startsWith("LatestPost_")) return@firstNotNullOfOrNull null
+                val id = key.substringAfter('_').toLongOrNull() ?: return@firstNotNullOfOrNull null
+                val floor = (data + latestPosts).firstOrNull { it.post.get { id } == id }?.post?.get { floor }
+                    ?: return@firstNotNullOfOrNull null
+                FilterAnchor(sort, onlyAuthor, id, floor, (-item.offset).coerceAtLeast(0))
+            }
+            filterAnchor = visiblePost
+            viewModel.send(ThreadUiIntent.LoadFirstPage(threadId, forumId, onlyAuthor, sort))
+        }
+    }
+    LaunchedEffect(curSortType, isSeeLz, isRefreshing, isError) {
+        val anchor = filterAnchor ?: return@LaunchedEffect
+        if (isRefreshing) return@LaunchedEffect
+        if (isError) {
+            filterAnchor = null
+        } else if (curSortType == anchor.sort && isSeeLz == anchor.onlyAuthor) {
+            filterAnchor = null
+            val exact = postListIndex(anchor.postId)
+            if (exact != null) {
+                lazyListState.requestScrollToItem(exact, anchor.offset)
+            } else {
+                val nearest = data.minByOrNull { kotlin.math.abs(it.post.get { floor } - anchor.floor) }
+                    ?.post?.get { id }?.let(::postListIndex)
+                lazyListState.requestScrollToItem(nearest ?: 1)
+                scaffoldState.snackbarHostState.showSnackbar(context.getString(R.string.thread_filter_anchor_missing))
+            }
+        }
+    }
+
     ProvideNavigator(navigator = navigator) {
         StateScreen(
             modifier = Modifier.fillMaxSize(),
@@ -1433,18 +1476,19 @@ fun ThreadPage(
                         }
                     },
                 topBar = {
-                    TopBar(
-                        forum = forum,
-                        onBack = { navigator.navigateUp() },
-                        onForumClick = {
-                            val forumName = forum?.get { name }
-                            if (forumName != null) navigator.navigate(
-                                ForumPageDestination(
-                                    forumName
+                    CollapsibleThreadToolbar(chrome.visible) {
+                        TopBar(
+                            forum = forum,
+                            onBack = { navigator.navigateUp() },
+                            onForumClick = { curForumName?.let { navigator.navigate(ForumPageDestination(it)) } },
+                            actions = {
+                                if (replyHeaderPassed) ThreadReplyControls(
+                                    curSortType, isSeeLz, !isRefreshing, sortMenuOpen,
+                                    { sortMenuOpen = it }, changeFilter,
                                 )
-                            )
-                        }
-                    )
+                            },
+                        )
+                    }
                 },
                 bottomBar = {
                     BottomBar(
@@ -1663,7 +1707,7 @@ fun ThreadPage(
                             MyLazyColumn(
                                 state = lazyListState,
                                 verticalArrangement = Arrangement.spacedBy(12.dp),
-                                modifier = Modifier.fillMaxWidth()
+                                modifier = Modifier.fillMaxWidth().nestedScroll(chrome.scroll)
                             ) {
                                 item(key = "FirstPost") {
                                     if (firstPost != null) {
@@ -1755,162 +1799,29 @@ fun ThreadPage(
                                         }
                                     }
                                 }
-                                stickyHeader(key = "ThreadHeader") {
+                                item(key = "ThreadHeader") {
                                     Container {
                                         Row(
-                                            modifier = Modifier
-                                                .background(MaterialTheme.colors.background)
-                                                .padding(8.dp),
-                                            verticalAlignment = Alignment.CenterVertically
+                                            modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
                                         ) {
-//                                            Text(
-//                                                text = stringResource(
-//                                                    R.string.title_thread_header,
-//                                                    "${thread?.get { replyNum - 1 } ?: 0}"),
-//                                                fontSize = 13.sp,
-//                                                fontWeight = FontWeight.Bold,
-//                                                color = ExtendedTheme.colors.text,
-//                                                modifier = Modifier.padding(horizontal = 8.dp),
-//                                            )
-                                            Row(
-                                                verticalAlignment = Alignment.CenterVertically,
-                                                modifier = Modifier.height(IntrinsicSize.Min)
-                                            ) {
-                                                Text(
-                                                    text = stringResource(
-                                                        R.string.title_thread_header,
-                                                        "${thread?.get { replyNum - 1 } ?: 0}"),
-                                                    modifier = Modifier
-                                                        .padding(horizontal = 8.dp)
-                                                        .debounceClickable(
-                                                            interactionSource = remember { MutableInteractionSource() },
-                                                            indication = null,
-                                                            enabled = isSeeLz,
-                                                            onClick = {
-                                                                if (isSeeLz) {
-                                                                    viewModel.send(
-                                                                        ThreadUiIntent.LoadFirstPage(
-                                                                            threadId = threadId,
-                                                                            forumId = forumId,
-                                                                            seeLz = false,
-                                                                            sortType = curSortType
-                                                                        )
-                                                                    )
-                                                                }
-                                                            }),
-                                                    fontSize = 13.sp,
-                                                    fontWeight = if (!isSeeLz) FontWeight.SemiBold else FontWeight.Normal,
-                                                    color = if (!isSeeLz) ExtendedTheme.colors.text else ExtendedTheme.colors.textSecondary,
+                                            Text(
+                                                text = stringResource(
+                                                    R.string.title_thread_header,
+                                                    "${(thread?.get { replyNum - 1 } ?: 0).coerceAtLeast(0)}",
+                                                ),
+                                                modifier = Modifier.weight(1f).padding(start = 8.dp),
+                                                fontSize = 13.sp,
+                                                fontWeight = FontWeight.SemiBold,
+                                                color = ExtendedTheme.colors.text,
+                                            )
+                                            if (!replyHeaderPassed) {
+                                                ThreadReplyControls(
+                                                    curSortType, isSeeLz, !isRefreshing, sortMenuOpen,
+                                                    { sortMenuOpen = it }, changeFilter,
                                                 )
-                                                HorizontalDivider()
-                                                Text(
-                                                    text = stringResource(R.string.title_see_lz),
-                                                    modifier = Modifier
-                                                        .padding(horizontal = 8.dp)
-                                                        .debounceClickable(
-                                                            interactionSource = remember { MutableInteractionSource() },
-                                                            enabled = !isSeeLz,
-                                                            indication = null,
-                                                            onClick =
-                                                                {
-                                                                    if (!isSeeLz) {
-                                                                        viewModel.send(
-                                                                            ThreadUiIntent.LoadFirstPage(
-                                                                                threadId = threadId,
-                                                                                forumId = forumId,
-                                                                                seeLz = true,
-                                                                                sortType = curSortType
-                                                                            )
-                                                                        )
-                                                                    }
-                                                                }),
-                                                    fontSize = 13.sp,
-                                                    fontWeight = if (isSeeLz) FontWeight.SemiBold else FontWeight.Normal,
-                                                    color = if (isSeeLz) ExtendedTheme.colors.text else ExtendedTheme.colors.textSecondary,
-                                                )
-                                            }
-                                            Spacer(modifier = Modifier.weight(1f))
-                                            Row(
-                                                verticalAlignment = Alignment.CenterVertically,
-                                                modifier = Modifier.height(IntrinsicSize.Min)
-                                            ) {
-                                                Text(
-                                                    text = stringResource(R.string.title_hot_sort),
-                                                    modifier = Modifier
-                                                        .padding(horizontal = 8.dp)
-                                                        .debounceClickable(
-                                                            interactionSource = remember { MutableInteractionSource() },
-                                                            enabled = (curSortType != ThreadSortType.SORT_TYPE_HOT),
-                                                            indication = null,
-                                                            onClick = {
-                                                                if (curSortType != ThreadSortType.SORT_TYPE_HOT) {
-                                                                    viewModel.send(
-                                                                        ThreadUiIntent.LoadFirstPage(
-                                                                            threadId = threadId,
-                                                                            forumId = forumId,
-                                                                            seeLz = isSeeLz,
-                                                                            sortType = ThreadSortType.SORT_TYPE_HOT
-                                                                        )
-                                                                    )
-                                                                }
-                                                            }
-                                                        ),
-                                                    fontSize = 13.sp,
-                                                    fontWeight = if (curSortType == ThreadSortType.SORT_TYPE_HOT) FontWeight.SemiBold else FontWeight.Normal,
-                                                    color = if (curSortType == ThreadSortType.SORT_TYPE_HOT) ExtendedTheme.colors.text else ExtendedTheme.colors.textSecondary,
-                                                )
-                                                HorizontalDivider()
-                                                Text(
-                                                    text = stringResource(R.string.title_asc),
-                                                    modifier = Modifier
-                                                        .padding(horizontal = 8.dp)
-                                                        .debounceClickable(
-                                                            interactionSource = remember { MutableInteractionSource() },
-                                                            enabled = (curSortType != ThreadSortType.SORT_TYPE_DEFAULT),
-                                                            indication = null,
-                                                            onClick = {
-                                                                if (curSortType != ThreadSortType.SORT_TYPE_DEFAULT) {
-                                                                    viewModel.send(
-                                                                        ThreadUiIntent.LoadFirstPage(
-                                                                            threadId = threadId,
-                                                                            forumId = forumId,
-                                                                            seeLz = isSeeLz,
-                                                                            sortType = ThreadSortType.SORT_TYPE_DEFAULT
-                                                                        )
-                                                                    )
-                                                                }
-                                                            }
-                                                        ),
-                                                    fontSize = 13.sp,
-                                                    fontWeight = if (curSortType == ThreadSortType.SORT_TYPE_DEFAULT) FontWeight.SemiBold else FontWeight.Normal,
-                                                    color = if (curSortType == ThreadSortType.SORT_TYPE_DEFAULT) ExtendedTheme.colors.text else ExtendedTheme.colors.textSecondary,
-                                                )
-                                                HorizontalDivider()
-                                                Text(
-                                                    text = stringResource(R.string.title_desc),
-                                                    modifier = Modifier
-                                                        .padding(horizontal = 8.dp)
-                                                        .debounceClickable(
-                                                            interactionSource = remember { MutableInteractionSource() },
-                                                            enabled = (curSortType != ThreadSortType.SORT_TYPE_DESC),
-                                                            indication = null,
-                                                            onClick = {
-                                                                if (curSortType != ThreadSortType.SORT_TYPE_DESC) {
-                                                                    viewModel.send(
-                                                                        ThreadUiIntent.LoadFirstPage(
-                                                                            threadId = threadId,
-                                                                            forumId = forumId,
-                                                                            seeLz = isSeeLz,
-                                                                            sortType = ThreadSortType.SORT_TYPE_DESC
-                                                                        )
-                                                                    )
-                                                                }
-                                                            }
-                                                        ),
-                                                    fontSize = 13.sp,
-                                                    fontWeight = if (curSortType == ThreadSortType.SORT_TYPE_DESC) FontWeight.SemiBold else FontWeight.Normal,
-                                                    color = if (curSortType == ThreadSortType.SORT_TYPE_DESC) ExtendedTheme.colors.text else ExtendedTheme.colors.textSecondary,
-                                                )
+                                            } else {
+                                                Spacer(Modifier.height(48.dp))
                                             }
                                         }
                                     }
@@ -2026,20 +1937,24 @@ fun ThreadPage(
     }
 }
 
+private data class FilterAnchor(val sort: Int, val onlyAuthor: Boolean, val postId: Long, val floor: Int, val offset: Int)
+
 @Composable
 private fun TopBar(
     forum: ImmutableHolder<SimpleForum>?,
     onBack: () -> Unit,
     onForumClick: () -> Unit,
-    modifier: Modifier = Modifier
+    actions: @Composable () -> Unit,
 ) {
-    TitleCentredToolbar(
-        title = {
-            forum?.let {
-                if (forum.get { name }.isNotBlank()) {
+    Row(
+        Modifier.fillMaxWidth().height(56.dp).background(ExtendedTheme.colors.topBar),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        BackNavigationIcon(onBack)
+        Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
+            forum?.takeIf { it.get { name }.isNotBlank() }?.let {
                     Row(
                         modifier = Modifier
-                            .padding(horizontal = 48.dp)
                             .height(IntrinsicSize.Min)
                             .clip(RoundedCornerShape(100))
                             .background(ExtendedTheme.colors.chip)
@@ -2064,14 +1979,10 @@ private fun TopBar(
                             overflow = TextOverflow.Ellipsis,
                         )
                     }
-                }
             }
-        },
-        navigationIcon = {
-            BackNavigationIcon(onBack)
-        },
-        modifier = modifier
-    )
+        }
+        actions()
+    }
 }
 
 @Composable
@@ -2306,13 +2217,30 @@ fun PostCard(
                                 )
                             },
                             desc = {
-                                Text(
-                                    text = getDescText(
-                                        post.time.toLong(),
-                                        post.floor,
-                                        author.ip_address
-                                    )
-                                )
+                                val desc = getDescText(post.time.toLong(), post.floor, author.ip_address)
+                                val badge = replyBadgeLabel(post)
+                                if (badge == null) {
+                                    Text(desc)
+                                } else {
+                                    Row(
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                    ) {
+                                        Text(
+                                            text = desc,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                            modifier = Modifier.weight(1f, fill = false),
+                                        )
+                                        Text(
+                                            text = stringResource(badge),
+                                            color = ExtendedTheme.colors.accent,
+                                            fontWeight = FontWeight.Medium,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                        )
+                                    }
+                                }
                             },
                             onClick = {
                                 onUserClick(author)
@@ -2339,20 +2267,6 @@ fun PostCard(
                                 text = post.title,
                                 style = MaterialTheme.typography.subtitle1,
                                 fontSize = 15.sp
-                            )
-                        }
-
-                        if (post.floor != 1 && (post.is_wonderful_post == 1 || post.is_hot_post == 1 || post.is_top_agree_post == 1)) {
-                            Chip(
-                                text = stringResource(id = R.string.tag_hot_reply),
-                                invertColor = true,
-                                prefixIcon = {
-                                    Icon(
-                                        imageVector = Icons.Rounded.LocalFireDepartment,
-                                        contentDescription = null,
-                                        modifier = Modifier.size(14.dp)
-                                    )
-                                }
                             )
                         }
 

@@ -150,7 +150,7 @@
             </intent-filter>
         </activity>
 
-        <!-- 默认桌面图标别名：叠楼气泡帖 · 极光星云（与 MainActivityV2 解耦，切图标永不禁用宿主 Activity） -->
+        <!-- 默认桌面图标别名：浅色模式（C1 主帖与液态玻璃回帖，与 MainActivityV2 解耦，切图标永不禁用宿主 Activity） -->
         <activity-alias
             android:name=".MainActivityIconDefault"
             android:enabled="true"
@@ -260,8 +260,8 @@
             android:name=".MainActivityIconPrismThemed"
             android:enabled="false"
             android:exported="true"
-            android:icon="@mipmap/ic_launcher_prism_themed"
-            android:roundIcon="@mipmap/ic_launcher_prism_themed_round"
+            android:icon="@mipmap/ic_launcher_new"
+            android:roundIcon="@mipmap/ic_launcher_new_round"
             android:targetActivity=".MainActivityV2">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
@@ -285,8 +285,8 @@
             android:name=".MainActivityIconInvert"
             android:enabled="false"
             android:exported="true"
-            android:icon="@mipmap/ic_launcher_prism_aurora"
-            android:roundIcon="@mipmap/ic_launcher_prism_aurora_round"
+            android:icon="@mipmap/ic_launcher_new"
+            android:roundIcon="@mipmap/ic_launcher_new_round"
             android:targetActivity=".MainActivityV2">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
@@ -320,8 +320,8 @@
             android:name=".MainActivityIconDeckHorizon"
             android:enabled="false"
             android:exported="true"
-            android:icon="@mipmap/ic_launcher_deck_horizon"
-            android:roundIcon="@mipmap/ic_launcher_deck_horizon_round"
+            android:icon="@mipmap/ic_launcher_new"
+            android:roundIcon="@mipmap/ic_launcher_new_round"
             android:targetActivity=".MainActivityV2">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
@@ -345,8 +345,8 @@
             android:name=".MainActivityIconDeckGlacier"
             android:enabled="false"
             android:exported="true"
-            android:icon="@mipmap/ic_launcher_deck_glacier"
-            android:roundIcon="@mipmap/ic_launcher_deck_glacier_round"
+            android:icon="@mipmap/ic_launcher_new"
+            android:roundIcon="@mipmap/ic_launcher_new_round"
             android:targetActivity=".MainActivityV2">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
@@ -370,8 +370,8 @@
             android:name=".MainActivityIconPrismHorizon"
             android:enabled="false"
             android:exported="true"
-            android:icon="@mipmap/ic_launcher_prism_horizon"
-            android:roundIcon="@mipmap/ic_launcher_prism_horizon_round"
+            android:icon="@mipmap/ic_launcher_new"
+            android:roundIcon="@mipmap/ic_launcher_new_round"
             android:targetActivity=".MainActivityV2">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
@@ -395,8 +395,8 @@
             android:name=".MainActivityIconPrismGlacier"
             android:enabled="false"
             android:exported="true"
-            android:icon="@mipmap/ic_launcher_prism_glacier"
-            android:roundIcon="@mipmap/ic_launcher_prism_glacier_round"
+            android:icon="@mipmap/ic_launcher_new"
+            android:roundIcon="@mipmap/ic_launcher_new_round"
             android:targetActivity=".MainActivityV2">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
@@ -445,8 +445,8 @@
             android:name=".MainActivityIconDeckHorizonDark"
             android:enabled="false"
             android:exported="true"
-            android:icon="@mipmap/ic_launcher_deck_horizon_dark"
-            android:roundIcon="@mipmap/ic_launcher_deck_horizon_dark_round"
+            android:icon="@mipmap/ic_launcher_deck_aurora_dark"
+            android:roundIcon="@mipmap/ic_launcher_deck_aurora_dark_round"
             android:targetActivity=".MainActivityV2">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
@@ -470,8 +470,8 @@
             android:name=".MainActivityIconDeckGlacierDark"
             android:enabled="false"
             android:exported="true"
-            android:icon="@mipmap/ic_launcher_deck_glacier_dark"
-            android:roundIcon="@mipmap/ic_launcher_deck_glacier_dark_round"
+            android:icon="@mipmap/ic_launcher_deck_aurora_dark"
+            android:roundIcon="@mipmap/ic_launcher_deck_aurora_dark_round"
             android:targetActivity=".MainActivityV2">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
@@ -495,8 +495,8 @@
             android:name=".MainActivityIconPrismAuroraDark"
             android:enabled="false"
             android:exported="true"
-            android:icon="@mipmap/ic_launcher_prism_aurora_dark"
-            android:roundIcon="@mipmap/ic_launcher_prism_aurora_dark_round"
+            android:icon="@mipmap/ic_launcher_deck_aurora_dark"
+            android:roundIcon="@mipmap/ic_launcher_deck_aurora_dark_round"
             android:targetActivity=".MainActivityV2">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
@@ -520,8 +520,8 @@
             android:name=".MainActivityIconPrismHorizonDark"
             android:enabled="false"
             android:exported="true"
-            android:icon="@mipmap/ic_launcher_prism_horizon_dark"
-            android:roundIcon="@mipmap/ic_launcher_prism_horizon_dark_round"
+            android:icon="@mipmap/ic_launcher_deck_aurora_dark"
+            android:roundIcon="@mipmap/ic_launcher_deck_aurora_dark_round"
             android:targetActivity=".MainActivityV2">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
@@ -545,8 +545,8 @@
             android:name=".MainActivityIconPrismGlacierDark"
             android:enabled="false"
             android:exported="true"
-            android:icon="@mipmap/ic_launcher_prism_glacier_dark"
-            android:roundIcon="@mipmap/ic_launcher_prism_glacier_dark_round"
+            android:icon="@mipmap/ic_launcher_deck_aurora_dark"
+            android:roundIcon="@mipmap/ic_launcher_deck_aurora_dark_round"
             android:targetActivity=".MainActivityV2">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />

@@ -15,6 +15,6 @@
         android:width="120dp"
         android:height="120dp"
         android:gravity="center">
-        <bitmap android:src="@drawable/ic_splash" />
+        <bitmap android:src="@drawable/ic_launcher_new_round" />
     </item>
 </layer-list>

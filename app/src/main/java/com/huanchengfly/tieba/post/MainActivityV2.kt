@@ -109,9 +109,6 @@ import com.huanchengfly.tieba.post.ui.utils.DevicePosture
 import com.huanchengfly.tieba.post.ui.utils.isBookPosture
 import com.huanchengfly.tieba.post.ui.utils.isSeparating
 import com.huanchengfly.tieba.post.update.UpdateManager
-import com.huanchengfly.tieba.post.ui.widgets.compose.AppSplashOverlay
-import com.huanchengfly.tieba.post.ui.widgets.compose.SplashState
-import com.huanchengfly.tieba.post.ui.widgets.compose.SystemSplashIconMetrics
 import com.huanchengfly.tieba.post.ui.widgets.compose.AlertDialog
 import com.huanchengfly.tieba.post.ui.widgets.compose.Avatar
 import com.huanchengfly.tieba.post.ui.widgets.compose.AvatarIcon
@@ -439,49 +436,7 @@ class MainActivityV2 : BaseComposeActivity() {
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        SplashState.resetForLaunch()
-        val splashScreen = installSplashScreen()
-        splashScreen.setOnExitAnimationListener { splashScreenViewProvider ->
-            val splashView = splashScreenViewProvider.view
-            val iconView = runCatching { splashScreenViewProvider.iconView }.getOrNull()
-            if (iconView != null && iconView.width > 0 && iconView.height > 0 &&
-                splashView.width > 0 && splashView.height > 0
-            ) {
-                val rootLoc = IntArray(2)
-                val iconLoc = IntArray(2)
-                splashView.getLocationOnScreen(rootLoc)
-                iconView.getLocationOnScreen(iconLoc)
-                val offsetX = (iconLoc[0] + iconView.width / 2f) - (rootLoc[0] + splashView.width / 2f)
-                val offsetY = (iconLoc[1] + iconView.height / 2f) - (rootLoc[1] + splashView.height / 2f)
-                val rawSizePx = minOf(iconView.width, iconView.height)
-                val density = resources.displayMetrics.density.coerceAtLeast(1f)
-                val rawSizeDp = rawSizePx / density
-                // Android 12+ AdaptiveIcon 在 SplashScreen 中可能采用 240dp 容器（外含 108/72 安全边距，实际可见遮罩 160dp）
-                val visibleSizePx = if (rawSizeDp > 200f) {
-                    (rawSizePx * (2f / 3f)).toInt()
-                } else {
-                    rawSizePx
-                }
-                SplashState.updateSystemIconMetrics(
-                    SystemSplashIconMetrics(
-                        sizePx = visibleSizePx,
-                        offsetXPx = offsetX,
-                        offsetYPx = offsetY,
-                    )
-                )
-            }
-            if (!appPreferences.splashAnimationEnabled) {
-                SplashState.markSystemSplashDismissed()
-                splashScreenViewProvider.remove()
-            } else {
-                // 等待 Compose 首帧（与系统启动窗同位置、同轮廓、同完整图案）绘制就绪后再撤走系统启动窗，
-                // 避免交接瞬间出现闪烁或空帧，随后立即无缝启程
-                window.decorView.postOnAnimation {
-                    splashScreenViewProvider.remove()
-                    SplashState.markSystemSplashDismissed()
-                }
-            }
-        }
+        installSplashScreen()
         super.onCreate(savedInstanceState)
         StartupMetrics.mark("activity_created")
         window.decorView.setBackgroundColor(0)
@@ -494,12 +449,10 @@ class MainActivityV2 : BaseComposeActivity() {
             handleUpdateIntent(it)
         }
         launch {
-            // 延迟到应用内启动屏结束后再请求，避免弹窗被遮挡/打断
             delay(2600)
             requestNotificationPermission()
         }
         launch {
-            // 启动静默检查更新（内部等启动屏结束；开关关闭时不打扰）
             updateManager.autoCheckIfNeeded()
         }
     }
@@ -723,8 +676,6 @@ class MainActivityV2 : BaseComposeActivity() {
                 }
             }
         }
-
-        AppSplashOverlay()
     }
 
     @Composable

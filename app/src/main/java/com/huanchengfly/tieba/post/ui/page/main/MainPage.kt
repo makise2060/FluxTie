@@ -30,6 +30,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -86,7 +87,6 @@ import com.huanchengfly.tieba.post.ui.utils.MainNavigationType
 import com.huanchengfly.tieba.post.ui.widgets.compose.FloatingDock
 import com.huanchengfly.tieba.post.ui.widgets.compose.FloatingDockSearchButton
 import com.huanchengfly.tieba.post.ui.widgets.compose.MyScaffold
-import com.huanchengfly.tieba.post.ui.widgets.compose.SplashState
 import com.huanchengfly.tieba.post.utils.appPreferences
 import com.huanchengfly.tieba.post.utils.StartupMetrics
 import com.ramcosta.composedestinations.annotation.Destination
@@ -103,6 +103,8 @@ import com.huanchengfly.tieba.post.utils.AccountUtil.LocalAccount
 
 /** 底栏「消息」tab 的 id：外部入口（通知、快捷方式）按 id 定位，避免 hideExplore 造成的索引漂移。 */
 const val MAIN_TAB_ID_NOTIFICATION = "notification"
+
+internal val LocalShowMainPageSearch = compositionLocalOf { false }
 
 @Composable
 private fun NavigationWrapper(
@@ -194,14 +196,10 @@ fun MainPage(
 
     val onChangePosition: (Int) -> Unit = { currentPosition = it }
 
-    // 启动屏就绪兜底：起始页非首页时（动态/消息/我的），
-    // HomePage 不会组合、无法触发 markReady，此处补位避免启动屏只能等超时退场；
-    // 账号首轮加载（登录态冷启动改为后台读库）完成前不得退场，避免闪现未登录态
     val accountsLoaded by AccountUtil.accountsLoaded.collectAsState()
-    LaunchedEffect(currentPosition != 0, accountsLoaded) {
-        if (currentPosition != 0 && accountsLoaded) {
+    LaunchedEffect(accountsLoaded) {
+        if (accountsLoaded) {
             StartupMetrics.markOnce("main_interactive")
-            SplashState.markReady()
         }
     }
 
@@ -355,7 +353,9 @@ fun MainPage(
     }
     val saveableStateHolder = rememberSaveableStateHolder()
     // 真悬浮布局:胶囊叠于内容之上,内容 edge-to-edge;经典贴底/Rail 模式沿用 Scaffold 避让
-    val floatingLayout = navigationType == MainNavigationType.BOTTOM_NAVIGATION && floatingBottomNav
+    val usesBottomNavigation = navigationType == MainNavigationType.BOTTOM_NAVIGATION
+    val floatingLayout = usesBottomNavigation && floatingBottomNav
+    val fixedBottomLayout = usesBottomNavigation && !floatingBottomNav
     // M2 Scaffold 不做系统 insets 避让(contentWindowInsets 传的是全 0),悬浮模式下底部
     // 导航栏区域需在此统一补足:呼吸位 = 胶囊高 + 底边距 + 呼吸(84dp) + 系统导航栏,
     // 列表末项才能完整滚出胶囊,加载提示胶囊也停在这条线上。
@@ -406,9 +406,10 @@ fun MainPage(
             onSearchClick = { navigator.navigate(SearchPageDestination) },
         ) {
             CompositionLocalProvider(
-                LocalMainBottomInsets provides if (floatingLayout) {
+                LocalShowMainPageSearch provides fixedBottomLayout,
+                LocalMainBottomInsets provides (if (floatingLayout) {
                     MainBottomBreathing + navigationBarsInset
-                } else 0.dp
+                } else 0.dp),
             ) {
                 MyScaffold(
                     backgroundColor = Color.Transparent,
@@ -416,16 +417,13 @@ fun MainPage(
                     // 悬浮模式:bottomBar 槽留空,M2 Scaffold 内容自然 edge-to-edge,
                     // 底部由各列表的 LocalMainBottomInsets 呼吸位接管
                     bottomBar = {
-                        AnimatedVisibility(
-                            visible = navigationType == MainNavigationType.BOTTOM_NAVIGATION && !floatingBottomNav
-                        ) {
+                        AnimatedVisibility(visible = fixedBottomLayout) {
                             BottomNavigation(
                                 currentPosition = safeCurrentPosition,
                                 onChangePosition = onChangePosition,
                                 onReselected = onReselected,
                                 navigationItems = navigationItems,
                                 themeColors = themeColors,
-                                onSearchClick = { navigator.navigate(SearchPageDestination) },
                             )
                         }
                     }

@@ -83,6 +83,8 @@ import com.huanchengfly.tieba.post.ui.page.LocalNavigator
 import com.huanchengfly.tieba.post.ui.page.destinations.ForumPageDestination
 import com.huanchengfly.tieba.post.ui.page.main.LocalMainBottomInsets
 import com.huanchengfly.tieba.post.ui.page.destinations.LoginPageDestination
+import com.huanchengfly.tieba.post.ui.page.destinations.SearchPageDestination
+import com.huanchengfly.tieba.post.ui.page.main.LocalShowMainPageSearch
 import com.huanchengfly.tieba.post.ui.widgets.compose.ActionItem
 import com.huanchengfly.tieba.post.ui.widgets.compose.EmptyIllustration
 import com.huanchengfly.tieba.post.ui.widgets.compose.EmptyState
@@ -108,7 +110,6 @@ import com.huanchengfly.tieba.post.utils.AccountUtil
 import com.huanchengfly.tieba.post.utils.AccountUtil.LocalAccount
 import com.huanchengfly.tieba.post.utils.ImageUtil
 import com.huanchengfly.tieba.post.utils.StringUtil.getShortNumString
-import com.huanchengfly.tieba.post.utils.StartupMetrics
 import com.huanchengfly.tieba.post.utils.TiebaUtil
 import com.huanchengfly.tieba.post.utils.appPreferences
 import kotlinx.collections.immutable.persistentListOf
@@ -400,8 +401,6 @@ fun HomePage(
         initial = false
     )
     val isLoggedIn = remember(account) { account != null }
-    // 登录态冷启动时账号改为后台加载：未登录就绪信号必须等账号首轮加载完成，
-    // 否则首帧误判未登录会让启动屏提前退场、闪现「你还未登录」
     val accountsLoaded by AccountUtil.accountsLoaded.collectAsState()
     val isEmpty by remember { derivedStateOf { forums.isEmpty() } }
     val showEmptyState by remember {
@@ -412,13 +411,6 @@ fun HomePage(
     var listSingle by remember { mutableStateOf(context.appPreferences.listSingle) }
     val isError by remember { derivedStateOf { error != null } }
     val gridCells by remember { derivedStateOf { getGridCells(context, listSingle) } }
-
-    LaunchedEffect(accountsLoaded) {
-        if (accountsLoaded) {
-            StartupMetrics.markOnce("main_interactive")
-            com.huanchengfly.tieba.post.ui.widgets.compose.SplashState.markReady()
-        }
-    }
 
     onGlobalEvent<GlobalEvent.Refresh>(
         filter = { it.key == "home" }
@@ -502,10 +494,15 @@ fun HomePage(
                 .padding(contentPaddings)
         ) {
             Column {
+                if (LocalShowMainPageSearch.current) {
+                    SearchBox(modifier = Modifier.padding(bottom = 4.dp)) {
+                        navigator.navigate(SearchPageDestination)
+                    }
+                }
                 StateScreen(
                     isEmpty = showEmptyState,
                     isError = isError,
-                    isLoading = isLoading,
+                    isLoading = isLoading || !accountsLoaded,
                     modifier = Modifier
                         .fillMaxSize()
                         .weight(1f),

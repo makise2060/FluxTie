@@ -26,7 +26,6 @@ import androidx.compose.material.BottomNavigation
 import androidx.compose.material.BottomNavigationItem
 import androidx.compose.material.ExperimentalMaterialApi
 import androidx.compose.material.Icon
-import androidx.compose.material.IconButton
 import androidx.compose.material.LocalContentColor
 import androidx.compose.material.MaterialTheme
 import androidx.compose.material.NavigationRail
@@ -50,6 +49,7 @@ import androidx.compose.ui.layout.Measurable
 import androidx.compose.ui.layout.layoutId
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.offset
 import androidx.compose.ui.unit.sp
@@ -413,21 +413,15 @@ fun BottomNavigation(
     onReselected: (position: Int) -> Unit,
     navigationItems: ImmutableList<NavigationItem>,
     themeColors: ExtendedColors = ExtendedTheme.colors,
-    onSearchClick: () -> Unit,
 ) {
     Column(modifier = Modifier.navigationBarsPadding()) {
-        // 贴底底栏不再加分隔线：底栏自身底色与内容区已有对比，那根 1.5dp 线观感突兀
-        Row(Modifier.fillMaxWidth().background(themeColors.bottomBar), verticalAlignment = Alignment.CenterVertically) {
-            BottomNavigation(
-                modifier = Modifier.weight(1f),
-                backgroundColor = themeColors.bottomBar,
-                elevation = 0.dp,
-            ) {
+        BottomNavigation(backgroundColor = themeColors.bottomBar, elevation = 0.dp) {
             navigationItems.fastForEachIndexed { index, navigationItem ->
+                val selected = index == currentPosition
                 BottomNavigationItem(
-                    selected = index == currentPosition,
+                    selected = selected,
                     onClick = {
-                        if (index == currentPosition) {
+                        if (selected) {
                             onReselected(index)
                         } else {
                             onChangePosition(index)
@@ -439,9 +433,9 @@ fun BottomNavigation(
                             Icon(
                                 painter = rememberAnimatedVectorPainter(
                                     animatedImageVector = navigationItem.icon(),
-                                    atEnd = index == currentPosition
+                                    atEnd = selected,
                                 ),
-                                contentDescription = navigationItem.title(index == currentPosition),
+                                contentDescription = null,
                                 modifier = Modifier.size(24.dp),
                             )
                             if (navigationItem.badge) {
@@ -462,17 +456,18 @@ fun BottomNavigation(
                             }
                         }
                     },
+                    label = { BottomNavigationLabel(navigationItem.title(selected)) },
                     selectedContentColor = MaterialTheme.colors.secondary,
                     unselectedContentColor = themeColors.unselected,
-                    alwaysShowLabel = false
                 )
-            }
-            }
-            IconButton(onClick = onSearchClick, modifier = Modifier.size(56.dp)) {
-                Icon(Icons.Rounded.Search, contentDescription = stringResource(R.string.title_search), tint = themeColors.unselected)
             }
         }
     }
+}
+
+@Composable
+private fun BottomNavigationLabel(label: String) {
+    Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis)
 }
 
 @Immutable

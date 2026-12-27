@@ -13,6 +13,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.DropdownMenuItem
 import androidx.compose.material.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -34,7 +35,6 @@ import com.huanchengfly.tieba.post.ui.page.destinations.ThreadPageDestination
 import com.huanchengfly.tieba.post.ui.page.thread.ThreadPageFrom
 import com.huanchengfly.tieba.post.ui.widgets.compose.Avatar
 import com.huanchengfly.tieba.post.ui.widgets.compose.Chip
-import com.huanchengfly.tieba.post.ui.widgets.compose.LazyLoad
 import com.huanchengfly.tieba.post.ui.widgets.compose.LoadMoreLayout
 import com.huanchengfly.tieba.post.ui.widgets.compose.LocalSnackbarHostState
 import com.huanchengfly.tieba.post.ui.widgets.compose.LongClickMenu
@@ -50,11 +50,12 @@ import com.huanchengfly.tieba.post.utils.HistoryUtil
 @Composable
 fun HistoryListPage(
     type: Int,
+    searchQuery: String = "",
     viewModel: HistoryListViewModel = if (type == HistoryUtil.TYPE_THREAD) pageViewModel<ThreadHistoryListViewModel>() else pageViewModel<ForumHistoryListViewModel>()
 ) {
-    LazyLoad(loaded = viewModel.initialized) {
-        viewModel.send(HistoryListUiIntent.Refresh)
-        viewModel.initialized = true
+    LaunchedEffect(searchQuery) {
+        kotlinx.coroutines.delay(180)
+        viewModel.send(HistoryListUiIntent.Refresh(searchQuery))
     }
     onGlobalEvent<HistoryListUiEvent.DeleteAll> {
         viewModel.send(HistoryListUiIntent.DeleteAll)
@@ -101,7 +102,9 @@ fun HistoryListPage(
     ) {
         LoadMoreLayout(
             isLoading = isLoadingMore,
-            onLoadMore = { viewModel.send(HistoryListUiIntent.LoadMore(currentPage + 1)) },
+            onLoadMore = {
+                viewModel.send(HistoryListUiIntent.LoadMore(currentPage + 1, searchQuery))
+            },
             loadEnd = !hasMore,
             lazyListState = lazyListState,
             isEmpty = todayHistoryData.isEmpty() && beforeHistoryData.isEmpty()

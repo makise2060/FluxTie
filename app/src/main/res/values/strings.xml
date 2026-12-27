@@ -328,6 +328,7 @@
     <string name="title_history_before">昨天或更早</string>
     <string name="title_history_thread">贴子记录</string>
     <string name="title_history_forum">经过贴吧</string>
+    <string name="hint_history_search">搜索标题、用户名或贴吧</string>
     <string name="title_thread_header">回复 %1$s</string>
     <string name="title_oksign_slow_mode">慢速模式</string>
     <string name="summary_oksign_slow_mode">开启后，一键签到时签到每个吧的时间间隔将会更长</string>

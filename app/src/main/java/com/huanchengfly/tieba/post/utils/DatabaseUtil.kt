@@ -42,8 +42,17 @@ object DatabaseUtil {
     // ── History ─────────────────────────────────────────────────
     suspend fun getAllHistory(): List<History> = appDatabase.historyDao().getAll()
 
-    suspend fun getHistoryByType(type: Int, pageSize: Int = 100, offset: Int = 0): List<History> =
-        appDatabase.historyDao().getByType(type, pageSize, offset)
+    suspend fun getHistoryByType(
+        type: Int,
+        pageSize: Int = 100,
+        offset: Int = 0,
+        keyword: String = "",
+    ): List<History> =
+        if (keyword.isBlank()) {
+            appDatabase.historyDao().getByType(type, pageSize, offset)
+        } else {
+            appDatabase.historyDao().getByTypeAndKeyword(type, keyword, pageSize, offset)
+        }
 
     fun getHistoryFlowByType(type: Int, pageSize: Int = 100, offset: Int = 0): Flow<List<History>> =
         appDatabase.historyDao().getFlowByType(type, pageSize, offset)

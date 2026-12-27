@@ -17,6 +17,26 @@ interface HistoryDao {
     @Query("SELECT * FROM history WHERE type = :type ORDER BY timestamp DESC, count DESC LIMIT :pageSize OFFSET :offset")
     suspend fun getByType(type: Int, pageSize: Int = 100, offset: Int = 0): List<History>
 
+    @Query("""
+        SELECT * FROM history
+        WHERE type = :type
+          AND (
+              :keyword = ''
+              OR title LIKE '%' || :keyword || '%' COLLATE NOCASE
+              OR username LIKE '%' || :keyword || '%' COLLATE NOCASE
+              OR data LIKE '%' || :keyword || '%' COLLATE NOCASE
+              OR extras LIKE '%' || :keyword || '%' COLLATE NOCASE
+          )
+        ORDER BY timestamp DESC, count DESC
+        LIMIT :pageSize OFFSET :offset
+    """)
+    suspend fun getByTypeAndKeyword(
+        type: Int,
+        keyword: String,
+        pageSize: Int = 100,
+        offset: Int = 0,
+    ): List<History>
+
     @Query("SELECT * FROM history WHERE type = :type ORDER BY timestamp DESC, count DESC LIMIT :pageSize OFFSET :offset")
     fun getFlowByType(type: Int, pageSize: Int = 100, offset: Int = 0): Flow<List<History>>
 

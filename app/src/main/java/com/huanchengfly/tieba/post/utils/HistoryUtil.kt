@@ -22,8 +22,26 @@ object HistoryUtil {
 
     suspend fun getAll(): List<History> = DatabaseUtil.getAllHistory()
 
-    suspend fun get(type: Int, page: Int): List<History> =
-        DatabaseUtil.getHistoryByType(type, PAGE_SIZE, page * PAGE_SIZE)
+    suspend fun get(type: Int, page: Int, query: String = ""): List<History> {
+        val normalizedQuery = normalizeQuery(query)
+        return DatabaseUtil.getHistoryByType(
+            type = type,
+            pageSize = PAGE_SIZE,
+            offset = page * PAGE_SIZE,
+            keyword = normalizedQuery,
+        ).filter { matchesSearchQuery(it, normalizedQuery) }
+    }
+
+    fun normalizeQuery(query: String): String =
+        query.trim().replace(Regex("\\s+"), " ")
+
+    fun matchesSearchQuery(history: History, query: String): Boolean {
+        val normalizedQuery = normalizeQuery(query)
+        if (normalizedQuery.isBlank()) return true
+        return sequenceOf(history.title, history.username, history.data, history.extras)
+            .filterNotNull()
+            .any { it.contains(normalizedQuery, ignoreCase = true) }
+    }
 
     fun getFlow(type: Int, page: Int): Flow<List<History>> =
         DatabaseUtil.getHistoryFlowByType(type, PAGE_SIZE, page * PAGE_SIZE)

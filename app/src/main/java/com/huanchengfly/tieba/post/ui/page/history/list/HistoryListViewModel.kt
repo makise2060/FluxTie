@@ -63,7 +63,7 @@ private class HistoryListPartialChangeProducer(val type: Int) :
     override fun toPartialChangeFlow(intentFlow: Flow<HistoryListUiIntent>): Flow<HistoryListPartialChange> =
         merge(
             intentFlow.filterIsInstance<HistoryListUiIntent.Refresh>()
-                .flatMapConcat { produceRefreshPartialChange() },
+                .flatMapConcat { produceRefreshPartialChange(it.query) },
             intentFlow.filterIsInstance<HistoryListUiIntent.LoadMore>()
                 .flatMapConcat { it.producePartialChange() },
             intentFlow.filterIsInstance<HistoryListUiIntent.Delete>()
@@ -74,9 +74,9 @@ private class HistoryListPartialChangeProducer(val type: Int) :
 
     private fun produceDeleteAllPartialChange() = flowOf(HistoryListPartialChange.DeleteAll)
 
-    private fun produceRefreshPartialChange(): Flow<HistoryListPartialChange.Refresh> =
+    private fun produceRefreshPartialChange(query: String): Flow<HistoryListPartialChange.Refresh> =
         flow<HistoryListPartialChange.Refresh> {
-            val histories = HistoryUtil.get(type, 0)
+            val histories = HistoryUtil.get(type, 0, query)
             emit(
                 HistoryListPartialChange.Refresh.Success(
                     todayHistoryData = histories.filter { DateTimeUtils.isToday(it.timestamp) },
@@ -90,7 +90,7 @@ private class HistoryListPartialChangeProducer(val type: Int) :
 
     private fun HistoryListUiIntent.LoadMore.producePartialChange(): Flow<HistoryListPartialChange.LoadMore> =
         flow<HistoryListPartialChange.LoadMore> {
-            val histories = HistoryUtil.get(type, page)
+            val histories = HistoryUtil.get(type, page, query)
             emit(
                 HistoryListPartialChange.LoadMore.Success(
                     todayHistoryData = histories.filter { DateTimeUtils.isToday(it.timestamp) },
@@ -118,9 +118,9 @@ private class HistoryListPartialChangeProducer(val type: Int) :
 }
 
 sealed interface HistoryListUiIntent : UiIntent {
-    object Refresh : HistoryListUiIntent
+    data class Refresh(val query: String = "") : HistoryListUiIntent
 
-    data class LoadMore(val page: Int) : HistoryListUiIntent
+    data class LoadMore(val page: Int, val query: String = "") : HistoryListUiIntent
 
     data class Delete(val id: Long) : HistoryListUiIntent
 

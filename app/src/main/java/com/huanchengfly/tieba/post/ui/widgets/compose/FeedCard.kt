@@ -130,6 +130,7 @@ import com.huanchengfly.tieba.post.ui.widgets.compose.video.rememberVideoPlayerC
 import com.huanchengfly.tieba.post.utils.DateTimeUtils
 import com.huanchengfly.tieba.post.utils.EmoticonUtil.emoticonString
 import com.huanchengfly.tieba.post.utils.ImageUtil
+import com.huanchengfly.tieba.post.utils.LocalReadThreadIds
 import com.huanchengfly.tieba.post.utils.StringUtil
 import com.huanchengfly.tieba.post.utils.StringUtil.getShortNumString
 import com.huanchengfly.tieba.post.utils.appPreferences
@@ -335,6 +336,7 @@ fun Badge(
 fun ThreadContent(
     modifier: Modifier = Modifier,
     title: String = "",
+    threadId: Long? = null,
     abstractText: String = "",
     tabName: String = "",
     showTitle: Boolean = true,
@@ -343,9 +345,14 @@ fun ThreadContent(
     maxLines: Int = 5,
     highlightKeywords: ImmutableList<String> = persistentListOf(),
 ) {
+    val titleColor = if (threadId != null && threadId in LocalReadThreadIds.current) {
+        ExtendedTheme.colors.textSecondary
+    } else {
+        Color.Unspecified
+    }
     val content = buildAnnotatedString {
         if (showTitle) {
-            withStyle(style = SpanStyle(fontWeight = FontWeight.Bold)) {
+            withStyle(style = SpanStyle(fontWeight = FontWeight.Bold, color = titleColor)) {
                 if (isGood) {
                     withStyle(style = SpanStyle(color = ExtendedTheme.colors.accent)) {
                         append(stringResource(id = R.string.tip_good))
@@ -976,6 +983,7 @@ fun FeedCard(
         content = {
             ThreadContent(
                 title = item.get { title },
+                threadId = item.get { threadId },
                 abstractText = item.get { abstractText },
                 tabName = item.get { tabName },
                 showTitle = item.get { isNoTitle != 1 && title.isNotBlank() },
@@ -1058,6 +1066,7 @@ fun FeedCard(
         content = {
             ThreadContent(
                 title = item.get { threadInfo.title.orEmpty() },
+                threadId = item.get { threadInfo.threadId },
                 abstractText = item.get { threadInfo.abstractText },
                 showTitle = item.get { threadInfo.title?.isNotBlank() == true },
                 showAbstract = item.get { threadInfo.abstractText.isNotBlank() },
@@ -1113,6 +1122,7 @@ fun FeedCard(
         content = {
             ThreadContent(
                 title = item.get { title },
+                threadId = item.get { thread_id },
                 abstractText = item.get { abstractText },
                 showTitle = item.get { is_ntitle != 1 && title.isNotBlank() },
                 showAbstract = item.get { abstractText.isNotBlank() },

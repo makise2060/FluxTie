@@ -245,6 +245,7 @@ fun SearchThreadItem(
         content = {
             ThreadContent(
                 title = item.title,
+                threadId = item.tid.toLongOrNull(),
                 abstractText = item.content,
                 showTitle = item.mainPost == null && item.title.isNotBlank(),
                 showAbstract = item.content.isNotBlank(),

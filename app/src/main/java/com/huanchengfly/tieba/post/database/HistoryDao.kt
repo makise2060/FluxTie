@@ -20,6 +20,9 @@ interface HistoryDao {
     @Query("SELECT * FROM history WHERE type = :type ORDER BY timestamp DESC, count DESC LIMIT :pageSize OFFSET :offset")
     fun getFlowByType(type: Int, pageSize: Int = 100, offset: Int = 0): Flow<List<History>>
 
+    @Query("SELECT data FROM history WHERE type = :type")
+    fun getDataFlowByType(type: Int): Flow<List<String>>
+
     @Query("SELECT * FROM history WHERE data = :data LIMIT 1")
     suspend fun getByData(data: String): History?
 

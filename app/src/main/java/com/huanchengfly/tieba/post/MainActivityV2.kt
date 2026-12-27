@@ -122,6 +122,8 @@ import com.huanchengfly.tieba.post.utils.AccountUtil
 import com.huanchengfly.tieba.post.utils.ClientUtils
 import com.huanchengfly.tieba.post.utils.ImageCacheUtil
 import com.huanchengfly.tieba.post.utils.JobServiceUtil
+import com.huanchengfly.tieba.post.utils.HistoryUtil
+import com.huanchengfly.tieba.post.utils.LocalReadThreadIds
 import com.huanchengfly.tieba.post.utils.PermissionUtils
 import com.huanchengfly.tieba.post.utils.PickMediasRequest
 import com.huanchengfly.tieba.post.utils.QuickPreviewUtil
@@ -726,10 +728,13 @@ class MainActivityV2 : BaseComposeActivity() {
 
     @Composable
     fun TiebaLiteLocalProvider(content: @Composable () -> Unit) {
+        val readThreadIdsFlow = remember { HistoryUtil.getThreadIdsFlow() }
+        val readThreadIds by readThreadIdsFlow.collectAsState(initial = emptySet())
         CompositionLocalProvider(
             LocalNotificationCountFlow provides notificationCountFlow,
             LocalDevicePosture provides devicePostureFlow.collectAsState(),
             LocalMainTabRequest provides mainTabRequest,
+            LocalReadThreadIds provides readThreadIds,
         ) {
             content()
         }

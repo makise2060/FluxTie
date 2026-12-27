@@ -48,6 +48,9 @@ object DatabaseUtil {
     fun getHistoryFlowByType(type: Int, pageSize: Int = 100, offset: Int = 0): Flow<List<History>> =
         appDatabase.historyDao().getFlowByType(type, pageSize, offset)
 
+    fun getHistoryDataFlowByType(type: Int): Flow<List<String>> =
+        appDatabase.historyDao().getDataFlowByType(type)
+
     suspend fun upsertHistory(history: History) = appDatabase.historyDao().upsert(history)
 
     suspend fun deleteHistoryById(id: Long) = appDatabase.historyDao().deleteById(id)

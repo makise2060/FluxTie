@@ -1,7 +1,11 @@
 package com.huanchengfly.tieba.post.utils
 
+import androidx.compose.runtime.staticCompositionLocalOf
 import com.huanchengfly.tieba.post.models.database.History
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
+
+val LocalReadThreadIds = staticCompositionLocalOf<Set<Long>> { emptySet() }
 
 object HistoryUtil {
     const val PAGE_SIZE = 100
@@ -23,4 +27,10 @@ object HistoryUtil {
 
     fun getFlow(type: Int, page: Int): Flow<List<History>> =
         DatabaseUtil.getHistoryFlowByType(type, PAGE_SIZE, page * PAGE_SIZE)
+
+    fun getThreadIdsFlow(): Flow<Set<Long>> =
+        DatabaseUtil.getHistoryDataFlowByType(TYPE_THREAD).map(::threadIds)
+
+    fun threadIds(data: List<String>): Set<Long> =
+        data.mapNotNull(String::toLongOrNull).toSet()
 }

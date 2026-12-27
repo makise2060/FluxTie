@@ -60,6 +60,7 @@ import com.huanchengfly.tieba.post.ui.widgets.compose.PullRefreshLogoIndicator
 import com.huanchengfly.tieba.post.ui.widgets.compose.RankBadge
 import com.huanchengfly.tieba.post.ui.widgets.compose.ScrollableTabRow
 import com.huanchengfly.tieba.post.ui.widgets.compose.ThreadCardActionRow
+import com.huanchengfly.tieba.post.utils.LocalReadThreadIds
 import com.huanchengfly.tieba.post.ui.widgets.compose.TopicHorizontalCard
 import com.huanchengfly.tieba.post.ui.widgets.compose.debounceClickable
 import com.huanchengfly.tieba.post.utils.AccountUtil.LocalAccount
@@ -181,6 +182,11 @@ fun HotPage(viewModel: HotViewModel = hiltViewModel()) {
                                 Text(
                                     thread.title.ifBlank { stringResource(R.string.hot_rank_open_thread) },
                                     style = MaterialTheme.typography.subtitle1,
+                                    color = if (thread.id in LocalReadThreadIds.current) {
+                                        ExtendedTheme.colors.textSecondary
+                                    } else {
+                                        ExtendedTheme.colors.text
+                                    },
                                     maxLines = 2,
                                     overflow = TextOverflow.Ellipsis,
                                 )

@@ -37,6 +37,7 @@ import androidx.compose.material.icons.outlined.ImageSearch
 import androidx.compose.material.icons.outlined.NightsStay
 import androidx.compose.material.icons.outlined.PhotoSizeSelectActual
 import androidx.compose.material.icons.outlined.SecurityUpdateWarning
+import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material.icons.outlined.SpeakerNotesOff
 import androidx.compose.material.icons.outlined.StarOutline
 import androidx.compose.material.icons.outlined.Verified
@@ -315,6 +316,18 @@ fun HabitSettingsPage(
                         title = stringResource(id = R.string.title_post_or_reply_warning),
                         key = "postOrReplyWarning",
                         defaultValue = true,
+                    )
+                    CardDivider()
+                    ListSettingRow(
+                        icon = Icons.Outlined.Schedule,
+                        title = stringResource(id = R.string.title_reply_send_interval),
+                        entries = mapOf(
+                            "0" to stringResource(id = R.string.reply_send_interval_unlimited),
+                            "8" to stringResource(R.string.reply_send_interval_seconds, 8),
+                            "15" to stringResource(R.string.reply_send_interval_seconds, 15),
+                        ),
+                        defaultValue = "0",
+                        key = "reply_send_interval_seconds",
                     )
                 }
             }

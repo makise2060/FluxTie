@@ -385,6 +385,13 @@
     <string name="button_official_client_reply">使用官方客户端回贴</string>
     <string name="toast_official_client_not_install">未安装官方版客户端</string>
     <string name="title_post_or_reply_warning">发贴回贴风险提示</string>
+    <string name="title_reply_send_interval">回复发送间隔</string>
+    <string name="reply_send_interval_unlimited">不限制</string>
+    <string name="reply_send_interval_seconds">%d 秒</string>
+    <string name="toast_write_guard_daily_limit">今日发送次数已达上限，请明天再试</string>
+    <string name="toast_write_guard_duplicate">相同内容已发送，请 %d 秒后再试</string>
+    <string name="toast_write_guard_interval">请等待 %d 秒后再发送</string>
+    <string name="toast_write_guard_risk_cooldown">检测到风险反馈，请等待 %d 秒后再发送</string>
     <string name="summary_ignore_battery_optimization">请忽略“电池优化”以允许应用启动自动签到</string>
     <string name="title_ignore_battery_optimization">忽略“电池优化”</string>
     <string name="summary_battery_optimization_old_android_version">旧版 Android 无“电池优化”</string>

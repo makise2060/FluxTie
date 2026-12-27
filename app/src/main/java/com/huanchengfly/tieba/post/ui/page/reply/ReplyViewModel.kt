@@ -23,6 +23,9 @@ import com.huanchengfly.tieba.post.arch.UiState
 import com.huanchengfly.tieba.post.components.ImageUploader
 import com.huanchengfly.tieba.post.repository.AddPostRepository
 import com.huanchengfly.tieba.post.utils.FileUtil
+import com.huanchengfly.tieba.post.utils.WriteGuard
+import com.huanchengfly.tieba.post.utils.WriteGuardBlockReason
+import com.huanchengfly.tieba.post.utils.appPreferences
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
@@ -30,8 +33,10 @@ import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.filterIsInstance
 import kotlinx.coroutines.flow.flatMapConcat
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.merge
@@ -65,6 +70,31 @@ class ReplyViewModel @Inject constructor() :
             partialChange.threadId,
             partialChange.postId,
             partialChange.expInc
+        )
+
+        is ReplyPartialChange.Send.Guarded -> CommonUiEvent.Toast(
+            when (partialChange.reason) {
+                WriteGuardBlockReason.DAILY_LIMIT ->
+                    App.INSTANCE.getString(R.string.toast_write_guard_daily_limit)
+
+                WriteGuardBlockReason.DUPLICATE ->
+                    App.INSTANCE.getString(
+                        R.string.toast_write_guard_duplicate,
+                        partialChange.remainingSeconds
+                    )
+
+                WriteGuardBlockReason.INTERVAL ->
+                    App.INSTANCE.getString(
+                        R.string.toast_write_guard_interval,
+                        partialChange.remainingSeconds
+                    )
+
+                WriteGuardBlockReason.RISK_COOLDOWN ->
+                    App.INSTANCE.getString(
+                        R.string.toast_write_guard_risk_cooldown,
+                        partialChange.remainingSeconds
+                    )
+            }
         )
 
         is ReplyPartialChange.UploadImages.Success -> ReplyUiEvent.UploadSuccess(partialChange.resultList)
@@ -108,7 +138,27 @@ class ReplyViewModel @Inject constructor() :
                     .flatMapConcat { it.producePartialChange() },
             )
 
-        private fun ReplyUiIntent.Send.producePartialChange(): Flow<ReplyPartialChange.Send> {
+        private fun ReplyUiIntent.Send.producePartialChange(): Flow<ReplyPartialChange.Send> = flow {
+            when (val decision = WriteGuard.checkAndRecord(
+                content = content,
+                intervalSeconds = App.INSTANCE.appPreferences.replySendIntervalSeconds,
+            )) {
+                is com.huanchengfly.tieba.post.utils.WriteGuardDecision.Blocked -> {
+                    emit(
+                        ReplyPartialChange.Send.Guarded(
+                            reason = decision.reason,
+                            remainingSeconds = decision.remainingSeconds,
+                        )
+                    )
+                }
+
+                com.huanchengfly.tieba.post.utils.WriteGuardDecision.Allowed -> {
+                    emitAll(produceNetworkPartialChange())
+                }
+            }
+        }
+
+        private fun ReplyUiIntent.Send.produceNetworkPartialChange(): Flow<ReplyPartialChange.Send> {
             if (forumId != 0L && threadId == 0L ) {
                 val threadTitle = title.orEmpty()
                 return AddPostRepository
@@ -122,6 +172,7 @@ class ReplyViewModel @Inject constructor() :
                     )
                     .map<AddThreadResponse, ReplyPartialChange.Send> {
                         if (it.data_ == null) throw TiebaUnknownException
+                        WriteGuard.recordSuccess()
                         ReplyPartialChange.Send.Success(
                             threadId = it.data_.tid,
                             postId = it.data_.pid,
@@ -132,10 +183,12 @@ class ReplyViewModel @Inject constructor() :
                     .catch {
                         Log.i("ReplyViewModel", "failure: ${it.message}")
                         it.printStackTrace()
+                        val errorMessage = it.getErrorMessage()
+                        WriteGuard.recordRiskFailure(errorMessage)
                         emit(
                             ReplyPartialChange.Send.Failure(
                                 it.getErrorCode(),
-                                it.getErrorMessage()
+                                errorMessage
                             )
                         )
                     }
@@ -153,6 +206,7 @@ class ReplyViewModel @Inject constructor() :
                 )
                 .map<AddPostResponse, ReplyPartialChange.Send> {
                     if (it.data_ == null) throw TiebaUnknownException
+                    WriteGuard.recordSuccess()
                     ReplyPartialChange.Send.Success(
                         threadId = it.data_.tid,
                         postId = it.data_.pid,
@@ -163,7 +217,9 @@ class ReplyViewModel @Inject constructor() :
                 .catch {
                     Log.i("ReplyViewModel", "failure: ${it.message}")
                     it.printStackTrace()
-                    emit(ReplyPartialChange.Send.Failure(it.getErrorCode(), it.getErrorMessage()))
+                    val errorMessage = it.getErrorMessage()
+                    WriteGuard.recordRiskFailure(errorMessage)
+                    emit(ReplyPartialChange.Send.Failure(it.getErrorCode(), errorMessage))
                 }
         }
 
@@ -269,10 +325,16 @@ sealed interface ReplyPartialChange : PartialChange<ReplyUiState> {
                 is Start -> oldState.copy(isSending = true)
                 is Success -> oldState.copy(isSending = false, replySuccess = true)
                 is Failure -> oldState.copy(isSending = false, replySuccess = false)
+                is Guarded -> oldState.copy(isSending = false)
             }
         }
 
         object Start : Send()
+
+        data class Guarded(
+            val reason: WriteGuardBlockReason,
+            val remainingSeconds: Int,
+        ) : Send()
 
         data class Success(
             val threadId: String,

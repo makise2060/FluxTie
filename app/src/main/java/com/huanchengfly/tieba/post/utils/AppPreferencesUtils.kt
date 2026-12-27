@@ -239,6 +239,40 @@ open class AppPreferencesUtils private constructor(ctx: Context) {
 
     var postOrReplyWarning by DataStoreDelegates.boolean(defaultValue = true)
 
+    var replySendIntervalSeconds by DataStoreDelegates.int(
+        defaultValue = 0,
+        key = "reply_send_interval_seconds"
+    )
+
+    var writeGuardDay by DataStoreDelegates.string(key = "write_guard_day")
+
+    var writeGuardDailyCount by DataStoreDelegates.int(
+        defaultValue = 0,
+        key = "write_guard_daily_count"
+    )
+
+    var writeGuardLastContent by DataStoreDelegates.string(key = "write_guard_last_content")
+
+    var writeGuardLastContentAt by DataStoreDelegates.long(
+        defaultValue = 0L,
+        key = "write_guard_last_content_at"
+    )
+
+    var writeGuardLastWriteAt by DataStoreDelegates.long(
+        defaultValue = 0L,
+        key = "write_guard_last_write_at"
+    )
+
+    var writeGuardRiskCooldownUntil by DataStoreDelegates.long(
+        defaultValue = 0L,
+        key = "write_guard_risk_cooldown_until"
+    )
+
+    var writeGuardRiskFailureCount by DataStoreDelegates.int(
+        defaultValue = 0,
+        key = "write_guard_risk_failure_count"
+    )
+
     var radius by DataStoreDelegates.int(defaultValue = 8)
 
     var signDay by DataStoreDelegates.int(defaultValue = -1, key = "sign_day")

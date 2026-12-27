@@ -3,6 +3,9 @@ package com.huanchengfly.tieba.post.utils
 import com.huanchengfly.tieba.post.App
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 import kotlin.math.ceil
 
 data class WriteGuardState(
@@ -147,7 +150,7 @@ object WriteGuard {
         content: String,
         intervalSeconds: Int,
         now: Long = System.currentTimeMillis(),
-        day: String = currentDay(),
+        day: String = dayOf(now),
     ): WriteGuardDecision = mutex.withLock {
         val preferences = App.INSTANCE.appPreferences
         val evaluation = WriteGuardPolicy.evaluate(
@@ -196,6 +199,6 @@ object WriteGuard {
         preferences.writeGuardRiskCooldownUntil = 0L
     }
 
-    private fun currentDay(): String =
-        java.time.LocalDate.now().toString()
+    private fun dayOf(now: Long): String =
+        SimpleDateFormat("yyyy-MM-dd", Locale.ROOT).format(Date(now))
 }

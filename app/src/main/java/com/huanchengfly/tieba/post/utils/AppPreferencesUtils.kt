@@ -21,12 +21,17 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import java.lang.ref.WeakReference
 import kotlin.properties.ReadWriteProperty
 import kotlin.reflect.KProperty
 
+internal const val REPLY_SEND_INTERVAL_KEY = "reply_send_interval_seconds"
+
+internal val Preferences.replySendIntervalSeconds: Int
+    get() = this[stringPreferencesKey(REPLY_SEND_INTERVAL_KEY)]?.toIntOrNull() ?: 0
 
 open class AppPreferencesUtils private constructor(ctx: Context) {
     companion object {
@@ -239,10 +244,8 @@ open class AppPreferencesUtils private constructor(ctx: Context) {
 
     var postOrReplyWarning by DataStoreDelegates.boolean(defaultValue = true)
 
-    var replySendIntervalSeconds by DataStoreDelegates.int(
-        defaultValue = 0,
-        key = "reply_send_interval_seconds"
-    )
+    internal suspend fun readReplySendIntervalSeconds(): Int =
+        preferencesDataStore.data.first().replySendIntervalSeconds
 
     var writeGuardDay by DataStoreDelegates.string(key = "write_guard_day")
 

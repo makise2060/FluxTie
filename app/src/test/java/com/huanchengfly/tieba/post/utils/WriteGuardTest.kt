@@ -1,10 +1,23 @@
 package com.huanchengfly.tieba.post.utils
 
+import androidx.datastore.preferences.core.emptyPreferences
+import androidx.datastore.preferences.core.preferencesOf
+import androidx.datastore.preferences.core.stringPreferencesKey
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class WriteGuardTest {
+    @Test
+    fun replySendIntervalUsesTheStringStoredBySettings() {
+        val key = stringPreferencesKey(REPLY_SEND_INTERVAL_KEY)
+
+        assertEquals(0, emptyPreferences().replySendIntervalSeconds)
+        assertEquals(0, preferencesOf(key to "0").replySendIntervalSeconds)
+        assertEquals(8, preferencesOf(key to "8").replySendIntervalSeconds)
+        assertEquals(15, preferencesOf(key to "15").replySendIntervalSeconds)
+    }
+
     @Test
     fun firstWriteIsAllowedAndRecorded() {
         val evaluation = WriteGuardPolicy.evaluate(

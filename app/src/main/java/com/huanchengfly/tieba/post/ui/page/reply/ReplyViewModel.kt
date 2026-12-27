@@ -141,7 +141,7 @@ class ReplyViewModel @Inject constructor() :
         private fun ReplyUiIntent.Send.producePartialChange(): Flow<ReplyPartialChange.Send> = flow {
             when (val decision = WriteGuard.checkAndRecord(
                 content = content,
-                intervalSeconds = App.INSTANCE.appPreferences.replySendIntervalSeconds,
+                intervalSeconds = App.INSTANCE.appPreferences.readReplySendIntervalSeconds(),
             )) {
                 is com.huanchengfly.tieba.post.utils.WriteGuardDecision.Blocked -> {
                     emit(

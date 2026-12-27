@@ -72,6 +72,7 @@ import com.huanchengfly.tieba.post.ui.page.settings.components.SwitchSettingRow
 import com.huanchengfly.tieba.post.ui.widgets.compose.BackNavigationIcon
 import com.huanchengfly.tieba.post.ui.widgets.compose.MyScaffold
 import com.huanchengfly.tieba.post.ui.widgets.compose.TitleCentredToolbar
+import com.huanchengfly.tieba.post.utils.REPLY_SEND_INTERVAL_KEY
 import com.huanchengfly.tieba.post.utils.isPhotoPickerAvailable
 import com.ramcosta.composedestinations.annotation.Destination
 import com.ramcosta.composedestinations.navigation.DestinationsNavigator
@@ -327,7 +328,7 @@ fun HabitSettingsPage(
                             "15" to stringResource(R.string.reply_send_interval_seconds, 15),
                         ),
                         defaultValue = "0",
-                        key = "reply_send_interval_seconds",
+                        key = REPLY_SEND_INTERVAL_KEY,
                     )
                 }
             }

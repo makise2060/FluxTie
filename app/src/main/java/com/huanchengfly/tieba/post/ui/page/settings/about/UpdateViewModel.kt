@@ -1,6 +1,7 @@
 package com.huanchengfly.tieba.post.ui.page.settings.about
 
 import androidx.lifecycle.ViewModel
+import com.huanchengfly.tieba.post.update.UpdateChannel
 import com.huanchengfly.tieba.post.update.UpdateManager
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
@@ -12,6 +13,12 @@ import javax.inject.Inject
 class UpdateViewModel @Inject constructor(
     private val manager: UpdateManager,
 ) : ViewModel() {
+    val channel = manager.channel
+    val state = manager.state
+
+    fun selectChannel(channel: UpdateChannel) {
+        manager.selectChannel(channel)
+    }
 
     fun check() {
         manager.checkManually()

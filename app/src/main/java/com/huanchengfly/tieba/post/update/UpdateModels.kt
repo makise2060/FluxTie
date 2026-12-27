@@ -2,6 +2,12 @@ package com.huanchengfly.tieba.post.update
 
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import net.swiftzer.semver.SemVer
+
+enum class UpdateChannel {
+    STABLE,
+    BETA,
+}
 
 /**
  * GitHub Release API 响应模型（仅取用到的字段）。
@@ -32,6 +38,27 @@ data class UpdateCache(
     val prerelease: Boolean,
     val release: GitHubRelease? = null,
 )
+
+internal fun UpdateChannel.versionOf(release: GitHubRelease): SemVer? {
+    if (release.draft || release.prerelease != (this == UpdateChannel.BETA)) return null
+    val version = SemVer.parseOrNull(release.tagName.removePrefix("v")) ?: return null
+    return when (this) {
+        UpdateChannel.STABLE -> version.takeIf { it.preRelease == null }
+        UpdateChannel.BETA -> version.takeIf {
+            it.preRelease?.substringBefore('.')?.equals("beta", ignoreCase = true) == true
+        }
+    }
+}
+
+internal fun UpdateChannel.latestRelease(releases: List<GitHubRelease>): GitHubRelease? =
+    releases.asSequence()
+        .mapNotNull { release -> versionOf(release)?.let { version -> version to release } }
+        .maxByOrNull { (version, _) -> version }
+        ?.second
+
+internal fun UpdateCache.matches(channel: UpdateChannel): Boolean =
+    prerelease == (channel == UpdateChannel.BETA) &&
+        (release == null || channel.versionOf(release) != null)
 
 /**
  * 领域模型：可供 UI / 下载 / 安装使用的发布信息。

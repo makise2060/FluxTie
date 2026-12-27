@@ -8,7 +8,6 @@ import android.os.Build
 import androidx.core.content.FileProvider
 import com.huanchengfly.tieba.post.R
 import com.huanchengfly.tieba.post.toastShort
-import com.huanchengfly.tieba.post.ui.widgets.compose.SplashState
 import com.huanchengfly.tieba.post.utils.PermissionUtils
 import com.huanchengfly.tieba.post.utils.appPreferences
 import com.huanchengfly.tieba.post.utils.requestPermission
@@ -20,11 +19,15 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import java.io.File
+import java.io.IOException
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -58,8 +61,33 @@ class UpdateManager @Inject constructor(
     private val _dialogVisible = MutableStateFlow(false)
     val dialogVisible: StateFlow<Boolean> = _dialogVisible.asStateFlow()
 
+    private val channelPreference = context.appPreferences.previewUpdatesEnabled.map { enabled ->
+        if (enabled) UpdateChannel.BETA else UpdateChannel.STABLE
+    }
+    val channel: StateFlow<UpdateChannel?> = channelPreference.stateIn(scope, SharingStarted.Lazily, null)
+
     private var checkJob: Job? = null
+    private var channelChangeJob: Job? = null
     private var downloadJob: Job? = null
+
+    fun selectChannel(newChannel: UpdateChannel) {
+        if (channel.value == null || channel.value == newChannel ||
+            channelChangeJob?.isActive == true || _state.value is UpdateUiState.Downloading
+        ) return
+
+        checkJob?.cancel()
+        if (_state.value is UpdateUiState.Downloaded) notification.cancel()
+        _state.value = UpdateUiState.Idle
+        _dialogVisible.value = false
+        channelChangeJob = scope.launch {
+            try {
+                context.appPreferences.setPreviewUpdatesEnabled(newChannel == UpdateChannel.BETA)
+                context.appPreferences.lastAutoCheckAt = 0L
+            } catch (_: IOException) {
+                context.toastShort(R.string.toast_update_channel_save_failed)
+            }
+        }
+    }
 
     // ── 检查 ──────────────────────────────────────────────
 
@@ -79,6 +107,7 @@ class UpdateManager @Inject constructor(
     /** 启动静默检查（默认开；按用户设置的频率节流，发现新版本且未被忽略才提示）。 */
     fun autoCheckIfNeeded() {
         scope.launch {
+            delay(600)
             if (downloadJob?.isActive != true) {
                 // 清理进程被杀遗留的下载残留与通知
                 downloader.cleanupStale()
@@ -93,10 +122,6 @@ class UpdateManager @Inject constructor(
             ) {
                 return@launch
             }
-            // 等启动屏结束，避免弹窗被遮挡
-            SplashState.finished.first { it }
-            delay(600)
-            if (!context.appPreferences.autoCheckUpdate) return@launch
             if (_state.value != UpdateUiState.Idle) return@launch
             startCheck(manual = false)
         }
@@ -113,10 +138,8 @@ class UpdateManager @Inject constructor(
                 _state.value = UpdateUiState.Checking
                 _dialogVisible.value = true
             }
-            when (val result = checker.check(
-                force = manual,
-                prereleaseChannel = context.appPreferences.checkCIUpdate
-            )) {
+            channelChangeJob?.join()
+            when (val result = checker.check(force = manual, channel = channelPreference.first())) {
                 is CheckResult.Found -> {
                     if (!manual) {
                         // 记录本次自动检查时间，供频率节流

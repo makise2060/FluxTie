@@ -19,6 +19,7 @@ import com.huanchengfly.tieba.post.utils.ThemeUtil.TRANSLUCENT_THEME_LIGHT
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
@@ -29,6 +30,7 @@ import kotlin.reflect.KProperty
 
 open class AppPreferencesUtils private constructor(ctx: Context) {
     companion object {
+        private val PREVIEW_UPDATES_KEY = booleanPreferencesKey("checkCIUpdate")
         private var instance: AppPreferencesUtils? = null
 
         fun getInstance(context: Context): AppPreferencesUtils {
@@ -70,9 +72,14 @@ open class AppPreferencesUtils private constructor(ctx: Context) {
 
     var showFollowedOnly by DataStoreDelegates.boolean(defaultValue = false)
 
-    var checkCIUpdate by DataStoreDelegates.boolean(
-        defaultValue = false
-    )
+    val previewUpdatesEnabled: Flow<Boolean>
+        get() = preferencesDataStore.data
+            .map { it[PREVIEW_UPDATES_KEY] ?: false }
+            .distinctUntilChanged()
+
+    suspend fun setPreviewUpdatesEnabled(enabled: Boolean) {
+        preferencesDataStore.edit { it[PREVIEW_UPDATES_KEY] = enabled }
+    }
 
     var autoCheckUpdate by DataStoreDelegates.boolean(
         defaultValue = true,
@@ -113,12 +120,6 @@ open class AppPreferencesUtils private constructor(ctx: Context) {
     var compactFeedCard by DataStoreDelegates.boolean(
         defaultValue = false,
         key = "compact_feed_card"
-    )
-
-    // 启动屏一镜到底动画（关闭则系统启动屏揭开后直接进主页）
-    var splashAnimationEnabled by DataStoreDelegates.boolean(
-        defaultValue = true,
-        key = "splash_animation_enabled"
     )
 
     var ignoredUpdateVersion by DataStoreDelegates.string(key = "ignored_update_version")
@@ -244,7 +245,6 @@ open class AppPreferencesUtils private constructor(ctx: Context) {
         key = "show_both_username_and_nickname"
     )
 
-    var showExperimentalFeatures by DataStoreDelegates.boolean(defaultValue = false)
 
     var showShortcutInThread by DataStoreDelegates.boolean(defaultValue = true)
 

@@ -5,6 +5,7 @@ import com.huanchengfly.tieba.post.BuildConfig
 import com.huanchengfly.tieba.post.utils.appPreferences
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
@@ -34,23 +35,23 @@ class UpdateChecker @Inject constructor(
 
     /**
      * @param force 手动检查传 true：绕过 TTL，必须拿最新
-     * @param prereleaseChannel 预发布通道（实验开关）：查 /releases 列表（含预发布），否则 /releases/latest
+     * @param channel 稳定版或 Beta 预览版更新渠道
      */
-    suspend fun check(force: Boolean, prereleaseChannel: Boolean): CheckResult =
+    suspend fun check(force: Boolean, channel: UpdateChannel): CheckResult =
         withContext(Dispatchers.IO) {
             val now = System.currentTimeMillis()
-            val cached = readCache()
-            if (!force && cached != null && cached.prerelease == prereleaseChannel &&
-                now - cached.fetchedAt < CACHE_TTL_MS
-            ) {
+            val cached = readCache()?.takeIf { it.matches(channel) }
+            if (!force && cached != null && now - cached.fetchedAt < CACHE_TTL_MS) {
                 return@withContext evaluate(cached.release)
             }
-            return@withContext runCatching { fetch(prereleaseChannel) }.fold(
+            val fetched = runCatching { fetch(channel) }
+            ensureActive()
+            return@withContext fetched.fold(
                 onSuccess = { release ->
                     writeCache(
                         UpdateCache(
                             fetchedAt = now,
-                            prerelease = prereleaseChannel,
+                            prerelease = channel == UpdateChannel.BETA,
                             release = release
                         )
                     )
@@ -58,7 +59,7 @@ class UpdateChecker @Inject constructor(
                 },
                 onFailure = { e ->
                     // 仅限流（403/429）降级读缓存（同通道，允许过期）；无网等其他失败返回错误
-                    if (e is RateLimitException && cached != null && cached.prerelease == prereleaseChannel) {
+                    if (e is RateLimitException && cached != null) {
                         evaluate(cached.release)
                     } else {
                         CheckResult.Error
@@ -67,9 +68,9 @@ class UpdateChecker @Inject constructor(
             )
         }
 
-    private fun fetch(prereleaseChannel: Boolean): GitHubRelease {
-        val url = if (prereleaseChannel) {
-            "$API_BASE/releases?per_page=10"
+    private fun fetch(channel: UpdateChannel): GitHubRelease? {
+        val url = if (channel == UpdateChannel.BETA) {
+            "$API_BASE/releases?per_page=30"
         } else {
             "$API_BASE/releases/latest"
         }
@@ -82,22 +83,22 @@ class UpdateChecker @Inject constructor(
             if (response.code == 403 || response.code == 429) {
                 throw RateLimitException("GitHub API rate limited (HTTP ${response.code})")
             }
+            if (response.code == 404 && channel == UpdateChannel.STABLE) return null
             if (!response.isSuccessful) {
                 throw IOException("GitHub API HTTP ${response.code}")
             }
             val body = response.body.string()
-            return if (prereleaseChannel) {
-                json.decodeFromString<List<GitHubRelease>>(body)
-                    .firstOrNull { !it.draft }
-                    ?: throw IOException("No release found")
+            return if (channel == UpdateChannel.BETA) {
+                channel.latestRelease(json.decodeFromString<List<GitHubRelease>>(body))
             } else {
                 json.decodeFromString<GitHubRelease>(body)
+                    .takeIf { channel.versionOf(it) != null }
             }
         }
     }
 
     private fun evaluate(release: GitHubRelease?): CheckResult {
-        if (release == null) return CheckResult.Error
+        if (release == null) return CheckResult.UpToDate
         val remote = SemVer.parseOrNull(release.tagName.removePrefix("v")) ?: return CheckResult.Error
         val current = SemVer.parseOrNull(BuildConfig.VERSION_NAME) ?: return CheckResult.Error
         return if (remote > current) {

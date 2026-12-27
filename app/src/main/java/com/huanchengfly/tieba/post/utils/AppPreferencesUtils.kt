@@ -227,6 +227,11 @@ open class AppPreferencesUtils private constructor(ctx: Context) {
         key = "oksign_fail_auto_stop"
     )
 
+    var oksignForumBlacklist by DataStoreDelegates.string(
+        defaultValue = "",
+        key = "oksign_forum_blacklist"
+    )
+
     var picWatermarkType by DataStoreDelegates.string(
         defaultValue = "2",
         key = "pic_watermark_type",

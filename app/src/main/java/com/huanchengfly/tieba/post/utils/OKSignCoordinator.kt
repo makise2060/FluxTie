@@ -150,8 +150,24 @@ object OKSignCoordinator {
                     .getLaunchIntentForPackage(appContext.packageName)
                     ?.apply { addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP) }
                 val skipped = signerRef?.skippedForumCount ?: 0
+                val blocked = signerRef?.blockedForumCount ?: 0
                 val text = when {
+                    total <= 0 && blocked > 0 -> appContext.getString(
+                        R.string.text_oksign_no_signable_with_blocked,
+                        blocked
+                    )
                     total <= 0 -> appContext.getString(R.string.text_oksign_no_signable)
+                    skipped > 0 && blocked > 0 -> appContext.getString(
+                        R.string.text_oksign_done_with_skipped_and_blocked,
+                        signedCount,
+                        skipped,
+                        blocked
+                    )
+                    blocked > 0 -> appContext.getString(
+                        R.string.text_oksign_done_with_blocked,
+                        signedCount,
+                        blocked
+                    )
                     skipped > 0 -> appContext.getString(
                         R.string.text_oksign_done_with_skipped,
                         signedCount,

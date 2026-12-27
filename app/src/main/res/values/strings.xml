@@ -446,6 +446,14 @@
     <string name="summary_oksign_use_official_oksign">先使用官方一键签到减少需签到吧数量，以加快签到速度</string>
     <string name="title_oksign_fail_auto_stop">失败中止</string>
     <string name="summary_oksign_fail_auto_stop">单个吧签到失败会停止后续签到流程</string>
+    <string name="title_oksign_blacklist">签到黑名单</string>
+    <string name="summary_oksign_blacklist_empty">不跳过任何贴吧</string>
+    <string name="summary_oksign_blacklist">签到时跳过 %1$d 个贴吧</string>
+    <string name="summary_oksign_blacklist_input">输入贴吧名称，用逗号或换行分隔</string>
+    <string name="toast_oksign_blacklist_saved">已保存签到黑名单（%1$d 个贴吧）</string>
+    <string name="text_oksign_done_with_blocked">共签到 %1$d 个吧（跳过 %2$d 个黑名单吧）</string>
+    <string name="text_oksign_done_with_skipped_and_blocked">共签到 %1$d 个吧（跳过 %2$d 个异常吧、%3$d 个黑名单吧）</string>
+    <string name="text_oksign_no_signable_with_blocked">没有可签到的吧（跳过 %1$d 个黑名单吧）</string>
     <string name="title_stat_posts_num">回贴</string>
     <string name="toast_feature_unavailable">该功能尚未实现</string>
     <string name="desc_permission_post_notifications">用于发送消息通知、显示一键签到进度</string>

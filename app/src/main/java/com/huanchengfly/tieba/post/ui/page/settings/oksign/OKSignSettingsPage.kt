@@ -9,6 +9,7 @@ import androidx.compose.material.MaterialTheme
 import androidx.compose.material.Text
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.BatteryAlert
+import androidx.compose.material.icons.outlined.Block
 import androidx.compose.material.icons.outlined.BrowseGallery
 import androidx.compose.material.icons.outlined.Cancel
 import androidx.compose.material.icons.outlined.OfflinePin
@@ -16,7 +17,10 @@ import androidx.compose.material.icons.outlined.Speed
 import androidx.compose.material.icons.outlined.WatchLater
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
@@ -41,8 +45,11 @@ import com.huanchengfly.tieba.post.ui.page.settings.components.TipCard
 import com.huanchengfly.tieba.post.ui.widgets.compose.BackNavigationIcon
 import com.huanchengfly.tieba.post.ui.widgets.compose.LocalSnackbarHostState
 import com.huanchengfly.tieba.post.ui.widgets.compose.MyScaffold
+import com.huanchengfly.tieba.post.ui.widgets.compose.PromptDialog
 import com.huanchengfly.tieba.post.ui.widgets.compose.TitleCentredToolbar
+import com.huanchengfly.tieba.post.ui.widgets.compose.rememberDialogState
 import com.huanchengfly.tieba.post.utils.AutoSignScheduler
+import com.huanchengfly.tieba.post.utils.SignForumFilter
 import com.huanchengfly.tieba.post.utils.TiebaUtil
 import com.huanchengfly.tieba.post.utils.appPreferences
 import com.huanchengfly.tieba.post.utils.isIgnoringBatteryOptimizations
@@ -74,6 +81,11 @@ fun OKSignSettingsPage(
     ) { paddingValues ->
         val context = LocalContext.current
         val snackbarHostState = LocalSnackbarHostState.current
+        val blacklistDialogState = rememberDialogState()
+        var blacklistText by remember {
+            mutableStateOf(context.appPreferences.oksignForumBlacklist.orEmpty())
+        }
+        val blacklistCount = remember(blacklistText) { SignForumFilter.parse(blacklistText).size }
         // 自动签到开启后时间选择行才可用（替代旧 PrefsScreen 的 depend）
         val autoSignEnabled by context.dataStore.collectPreferenceAsState(
             key = booleanPreferencesKey("auto_sign"),
@@ -117,6 +129,17 @@ fun OKSignSettingsPage(
                         summary = stringResource(id = R.string.summary_oksign_fail_auto_stop),
                         key = "oksign_fail_auto_stop",
                         defaultValue = true,
+                    )
+                    CardDivider()
+                    SettingRow(
+                        icon = Icons.Outlined.Block,
+                        title = stringResource(id = R.string.title_oksign_blacklist),
+                        summary = if (blacklistCount == 0) {
+                            stringResource(id = R.string.summary_oksign_blacklist_empty)
+                        } else {
+                            stringResource(id = R.string.summary_oksign_blacklist, blacklistCount)
+                        },
+                        onClick = { blacklistDialogState.show() }
                     )
                     CardDivider()
                     SwitchSettingRow(
@@ -224,5 +247,24 @@ fun OKSignSettingsPage(
                 )
             }
         }
+        PromptDialog(
+            dialogState = blacklistDialogState,
+            initialValue = blacklistText,
+            title = { Text(stringResource(id = R.string.title_oksign_blacklist)) },
+            content = { Text(stringResource(id = R.string.summary_oksign_blacklist_input)) },
+            onConfirm = { raw ->
+                val normalized = SignForumFilter.encode(SignForumFilter.parse(raw))
+                blacklistText = normalized
+                context.appPreferences.oksignForumBlacklist = normalized
+                coroutineScope.launch {
+                    snackbarHostState.showSnackbar(
+                        context.getString(
+                            R.string.toast_oksign_blacklist_saved,
+                            SignForumFilter.parse(normalized).size
+                        )
+                    )
+                }
+            }
+        )
     }
 }

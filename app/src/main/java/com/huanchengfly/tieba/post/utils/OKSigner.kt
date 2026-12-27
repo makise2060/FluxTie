@@ -123,9 +123,13 @@ class SingleAccountSigner(
     private var mSignCount = 0
     private var failedCount = 0
     private var skippedCount = 0
+    private var blockedCount = 0
 
     val skippedForumCount: Int
         get() = skippedCount
+
+    val blockedForumCount: Int
+        get() = blockedCount
 
     var lastFailure: Throwable? = null
 
@@ -145,6 +149,7 @@ class SingleAccountSigner(
         mSignCount = 0
         failedCount = 0
         skippedCount = 0
+        blockedCount = 0
         lastFailure = null
 
         var userName: String = account.name
@@ -224,7 +229,12 @@ class SingleAccountSigner(
                     )
                 }
         }
-        signData.addAll(buildSignData(signableForums))
+        val blockedForumNames = SignForumFilter.parse(context.appPreferences.oksignForumBlacklist)
+        val filteredForums = signableForums.filterNot {
+            SignForumFilter.normalize(it.first) in blockedForumNames
+        }
+        blockedCount = signableForums.size - filteredForums.size
+        signData.addAll(buildSignData(filteredForums))
         totalCount = signData.size
         mSignCount = 0
 

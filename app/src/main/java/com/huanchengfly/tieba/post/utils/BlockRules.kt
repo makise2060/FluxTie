@@ -1,11 +1,33 @@
 package com.huanchengfly.tieba.post.utils
 
+import androidx.datastore.preferences.core.MutablePreferences
+import androidx.datastore.preferences.core.booleanPreferencesKey
 import com.huanchengfly.tieba.post.api.models.protos.ThreadInfo
 import com.huanchengfly.tieba.post.api.models.protos.abstractText
 import com.huanchengfly.tieba.post.models.database.Block
 import com.huanchengfly.tieba.post.models.database.Block.Companion.getKeywords
 
+internal const val KEY_HIDE_BLOCKED_CONTENT = "hideBlockedContent"
+internal val hideBlockedContentKey = booleanPreferencesKey(KEY_HIDE_BLOCKED_CONTENT)
+private val forumBlockHintKey = booleanPreferencesKey("forum_block_hint_shown")
+
+internal fun MutablePreferences.claimForumBlockHint(): Boolean {
+    if (this[forumBlockHintKey] == true || this[hideBlockedContentKey] == true) return false
+    this[forumBlockHintKey] = true
+    return true
+}
+
 internal fun ThreadInfo.forumNameForBlock(): String = forumInfo?.name.orEmpty().ifBlank { forumName }
+
+internal fun isForumDislikeReason(reason: String, forumName: String): Boolean {
+    val name = forumName.trim()
+    val label = reason.trim()
+    if (name.isEmpty() || !label.startsWith("屏蔽")) return false
+    val target = label.removePrefix("屏蔽").trimStart(' ', '：', ':')
+        .filterNot { it in "「」『』“”\"【】" }.trim()
+    return target == "此吧" || target == "该吧" || target == "这个吧" ||
+        target.equals(name, ignoreCase = true) || target.equals(name + "吧", ignoreCase = true)
+}
 
 internal fun Block.isValidRule(): Boolean {
     if (category != Block.CATEGORY_BLACK_LIST && category != Block.CATEGORY_WHITE_LIST) return false

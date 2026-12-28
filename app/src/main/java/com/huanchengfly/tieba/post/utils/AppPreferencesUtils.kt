@@ -176,7 +176,7 @@ open class AppPreferencesUtils private constructor(ctx: Context) {
 
     var forumFabFunction by DataStoreDelegates.string(defaultValue = "post")
 
-    var hideBlockedContent by DataStoreDelegates.boolean(defaultValue = false)
+    var hideBlockedContent by DataStoreDelegates.boolean(defaultValue = false, key = KEY_HIDE_BLOCKED_CONTENT)
 
     var hideExplore by DataStoreDelegates.boolean(defaultValue = false)
 

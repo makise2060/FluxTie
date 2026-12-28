@@ -10,7 +10,7 @@
     <string name="privacy_optional_title">可选同步与诊断</string>
     <string name="privacy_optional_body">WebDAV 只连接你设置的服务器，并上传所选同步功能的本地数据。诊断默认关闭、不会自动上传；分享备份或日志前，请检查其中是否含有不希望公开的内容。</string>
     <string name="privacy_tips_title">从这些操作开始</string>
-    <string name="privacy_tips_body">在动态的帖子菜单本地屏蔽此吧；在帖子右上角搜索楼层、导出文字或保存离线内容；在「我」中打开离线帖子；在设置中导出本地备份或调整屏蔽规则。</string>
+    <string name="privacy_tips_body">在动态的帖子菜单屏蔽指定贴吧；在帖子右上角搜索楼层、导出文字或保存离线内容；在「我」中打开离线帖子；在设置中导出本地备份或调整屏蔽规则。</string>
     <string name="privacy_accept">同意并继续</string>
     <string name="privacy_exit">暂不使用</string>
     <string name="privacy_save_failed">无法保存确认状态，请重试。</string>

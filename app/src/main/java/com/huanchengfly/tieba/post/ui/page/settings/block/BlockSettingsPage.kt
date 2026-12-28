@@ -39,6 +39,7 @@ import com.huanchengfly.tieba.post.ui.page.settings.components.settingsListConte
 import com.huanchengfly.tieba.post.ui.widgets.compose.BackNavigationIcon
 import com.huanchengfly.tieba.post.ui.widgets.compose.MyScaffold
 import com.huanchengfly.tieba.post.ui.widgets.compose.TitleCentredToolbar
+import com.huanchengfly.tieba.post.utils.KEY_HIDE_BLOCKED_CONTENT
 import com.ramcosta.composedestinations.annotation.Destination
 import com.ramcosta.composedestinations.navigation.DestinationsNavigator
 
@@ -132,8 +133,9 @@ fun BlockSettingsPage(
                             CardDivider()
                             SwitchSettingRow(
                                 icon = Icons.Rounded.HideSource,
-                                title = stringResource(R.string.settings_hide_blocked_content),
-                                key = "hideBlockedContent",
+                                title = stringResource(R.string.block_enhanced_title),
+                                summary = stringResource(R.string.block_enhanced_summary),
+                                key = KEY_HIDE_BLOCKED_CONTENT,
                                 defaultValue = false,
                             )
                         }

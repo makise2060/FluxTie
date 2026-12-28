@@ -109,6 +109,7 @@ internal object SettingsSearchIndex {
         SettingsSearchEntry(R.string.settings_show_followed_only, SettingsDestination.BLOCK, anchor = "feed"),
         SettingsSearchEntry(R.string.filter_reply_level, SettingsDestination.BLOCK, keywords = listOf("回帖", "等级", "楼层", "折叠"), anchor = "replies"),
         SettingsSearchEntry(R.string.title_block_list, SettingsDestination.BLOCK, keywords = listOf("黑名单", "白名单", "屏蔽词"), anchor = "rules"),
+        SettingsSearchEntry(R.string.block_enhanced_title, SettingsDestination.BLOCK, R.string.block_enhanced_summary, keywords = listOf("贴吧", "彻底隐藏"), anchor = "rules"),
         SettingsSearchEntry(R.string.block_backup_export, SettingsDestination.BLOCK, anchor = "transfer"),
         SettingsSearchEntry(R.string.block_backup_import, SettingsDestination.BLOCK, anchor = "transfer"),
 

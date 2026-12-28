@@ -1,5 +1,8 @@
 package com.huanchengfly.tieba.post.ui.page.thread
 
+import com.huanchengfly.tieba.post.ui.widgets.compose.EnhancedForumBlockedScreen
+import com.huanchengfly.tieba.post.ui.widgets.compose.isEnhancedForumBlocked
+import com.huanchengfly.tieba.post.utils.forumNameForBlock
 import android.util.Log
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -595,6 +598,13 @@ fun ThreadPage(
         prop1 = ThreadUiState::forum,
         initial = null
     )
+    val blockingForum = forum?.get { name }.orEmpty().ifBlank {
+        thread?.get { forumNameForBlock() } ?: threadInfo?.forumNameForBlock().orEmpty()
+    }
+    if (isEnhancedForumBlocked(blockingForum)) {
+        EnhancedForumBlockedScreen(blockingForum, navigator)
+        return
+    }
     val user by viewModel.uiState.collectPartialAsState(
         prop1 = ThreadUiState::user,
         initial = wrapImmutable(User())

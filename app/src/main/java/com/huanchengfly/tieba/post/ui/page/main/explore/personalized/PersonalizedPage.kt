@@ -304,7 +304,7 @@ private fun FeedList(
     refreshPositionProvider: () -> Int,
     hiddenThreadIdsProvider: () -> ImmutableList<Long>,
     rules: BlockRules?,
-    onBlockForum: (String) -> Unit,
+    onBlockForum: (String, (() -> Unit)?) -> Unit,
     onItemClick: (ThreadInfo) -> Unit,
     onItemReplyClick: (ThreadInfo) -> Unit,
     onAgree: (ThreadInfo) -> Unit,

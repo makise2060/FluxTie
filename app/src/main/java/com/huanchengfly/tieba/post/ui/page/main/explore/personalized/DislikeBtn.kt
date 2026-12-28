@@ -44,13 +44,15 @@ import com.huanchengfly.tieba.post.ui.widgets.compose.ClickMenu
 import com.huanchengfly.tieba.post.ui.widgets.compose.VerticalGrid
 import com.huanchengfly.tieba.post.ui.widgets.compose.items
 import com.huanchengfly.tieba.post.ui.widgets.compose.rememberMenuState
+import com.huanchengfly.tieba.post.utils.isForumDislikeReason
 import kotlinx.collections.immutable.ImmutableList
+import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
 
 @Composable
 internal fun ThreadFeedbackMenu(
     forumName: String,
-    onBlockForum: (String) -> Unit,
+    onBlockForum: (String, (() -> Unit)?) -> Unit,
     personalized: ImmutableHolder<ThreadPersonalized>? = null,
     onDislike: (clickTime: Long, reasons: ImmutableList<ImmutableHolder<DislikeReason>>) -> Unit = { _, _ -> },
 ) {
@@ -58,17 +60,23 @@ internal fun ThreadFeedbackMenu(
     var clickTime by remember { mutableStateOf(0L) }
     val selectedReasons = remember { mutableStateListOf<ImmutableHolder<DislikeReason>>() }
     val menuState = rememberMenuState()
-    val dislikeResource = personalized?.getImmutableList { dislikeResource }
+    val reasons = personalized?.getImmutableList { dislikeResource }.orEmpty()
+    val (forumReasons, otherReasons) = remember(reasons, forumName) {
+        reasons.partition { reason -> isForumDislikeReason(reason.get { dislikeReason }, forumName) }
+    }
     ClickMenu(
         menuContent = {
             if (forumName.isNotBlank()) {
                 DropdownMenuItem(onClick = {
                     dismiss()
-                    onBlockForum(forumName)
-                }) { Text(stringResource(R.string.block_forum_here)) }
-                if (!dislikeResource.isNullOrEmpty()) Divider()
+                    val feedbackTime = System.currentTimeMillis()
+                    onBlockForum(forumName, forumReasons.firstOrNull()?.let { reason ->
+                        { onDislike(feedbackTime, persistentListOf(reason)) }
+                    })
+                }) { Text(stringResource(R.string.block_forum_named, forumName)) }
+                if (otherReasons.isNotEmpty()) Divider()
             }
-            if (dislikeResource.isNullOrEmpty()) return@ClickMenu
+            if (otherReasons.isEmpty()) return@ClickMenu
             DisposableEffect(personalized) {
                 clickTime = System.currentTimeMillis()
                 onDispose {
@@ -125,7 +133,7 @@ internal fun ThreadFeedbackMenu(
                     horizontalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
                     items(
-                        items = dislikeResource,
+                        items = otherReasons.toImmutableList(),
                         span = { if (it.get { dislikeId } == 7) 2 else 1 }
                     ) {
                         val backgroundColor by animateColorAsState(

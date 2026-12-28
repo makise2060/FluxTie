@@ -1,5 +1,6 @@
 package com.huanchengfly.tieba.post.utils
 
+import androidx.datastore.preferences.core.mutablePreferencesOf
 import com.huanchengfly.tieba.post.api.models.protos.SimpleForum
 import com.huanchengfly.tieba.post.api.models.protos.ThreadInfo
 import com.huanchengfly.tieba.post.models.database.Block
@@ -12,6 +13,29 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class BlockRulesTest {
+    @Test
+    fun forumActionConsumesOnlyServerReasonsForTheSameForum() {
+        assertTrue(isForumDislikeReason("屏蔽「Steam」吧", "Steam"))
+        assertTrue(isForumDislikeReason("屏蔽：steam吧", "Steam"))
+        assertTrue(isForumDislikeReason("屏蔽此吧", "Steam"))
+        assertFalse(isForumDislikeReason("屏蔽 Steam Deck 吧", "Steam"))
+        assertFalse(isForumDislikeReason("屏蔽作者", "Steam"))
+        assertFalse(isForumDislikeReason("不感兴趣", "Steam"))
+        assertFalse(isForumDislikeReason("屏蔽此吧", ""))
+    }
+
+    @Test
+    fun enhancedBlockPromptIsOnlyClaimedOnceAndNotShownWhenEnabled() {
+        val fresh = mutablePreferencesOf()
+        assertTrue(fresh.claimForumBlockHint())
+        assertFalse(fresh.claimForumBlockHint())
+
+        val enabled = mutablePreferencesOf(hideBlockedContentKey to true)
+        assertFalse(enabled.claimForumBlockHint())
+        enabled[hideBlockedContentKey] = false
+        assertTrue(enabled.claimForumBlockHint())
+    }
+
     @Test
     fun exactForumBlockDoesNotMatchLongerNamesOrTitles() {
         val snapshot = BlockRules(listOf(rule("Steam", Block.TYPE_FORUM_EXACT)))

@@ -1,9 +1,16 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="block_rule_management_summary">管理内容、用户和吧名规则</string>
-    <string name="block_forum_here">本地屏蔽此吧</string>
+    <string name="block_forum_named">屏蔽：%1$s吧</string>
     <string name="block_forum_done">已屏蔽「%1$s」吧</string>
     <string name="block_forum_allowlisted">规则已保存，但「%1$s」吧仍受白名单保护</string>
+    <string name="block_forum_hint_title">已屏蔽「%1$s」吧</string>
+    <string name="block_forum_hint_body">贴吧服务的屏蔽反馈不一定覆盖所有推荐，FluxTie 已加上本地规则。开启「本地屏蔽增强」后，直接打开链接也会拦截已屏蔽的贴吧及其帖子。白名单仍然优先。</string>
+    <string name="block_forum_hint_enable">开启本地屏蔽增强</string>
+    <string name="block_enhanced_title">本地屏蔽增强</string>
+    <string name="block_enhanced_summary">隐藏屏蔽占位，并拦截链接打开的已屏蔽贴吧及帖子</string>
+    <string name="block_forum_hidden_title">此贴吧已被屏蔽</string>
+    <string name="block_forum_hidden_body">本地屏蔽增强已开启。可在屏蔽词管理中调整规则或添加白名单。</string>
     <string name="block_thread_menu">帖子操作</string>
     <string name="block_type_forum">吧名关键词</string>
     <string name="block_type_forum_exact">完整吧名</string>
@@ -18,6 +25,22 @@
     <string name="block_rule_edit">编辑规则</string>
     <string name="block_rule_edited">规则已修改</string>
     <string name="block_rule_search">搜索规则</string>
+    <string name="block_deny_tab">黑名单 %1$d</string>
+    <string name="block_allow_tab">白名单 %1$d</string>
+    <string name="block_allow_priority">同类规则同时命中时，优先放行白名单内容。</string>
+    <string name="block_add_deny_rule">添加屏蔽规则</string>
+    <string name="block_add_allow_rule">添加白名单规则</string>
+    <string name="block_delete_rule_title">删除这条规则？</string>
+    <string name="block_rule_actions">规则操作</string>
+    <string name="block_rule_save">保存规则</string>
+    <string name="block_rule_regex_hint">按正则表达式匹配，空格也会作为表达式的一部分。</string>
+    <string name="block_type_forum_short">吧名包含</string>
+    <string name="block_search_clear">清除搜索</string>
+    <string name="block_search_empty">没有匹配的规则</string>
+    <string name="block_search_empty_hint">试试规则中的一部分，或切换黑白名单。</string>
+    <string name="block_allow_empty">还没有白名单规则</string>
+    <string name="block_deny_empty">还没有屏蔽规则</string>
+    <string name="block_rules_empty_hint">可按关键词、吧名包含或完整吧名添加规则。</string>
     <string name="block_rule_hit">命中%1$s：%2$s</string>
     <string name="block_rule_show_once">临时展开</string>
     <string name="block_rule_feed_empty">这页的帖子已被本地规则屏蔽</string>

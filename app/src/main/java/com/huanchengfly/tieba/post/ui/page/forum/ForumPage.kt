@@ -1,5 +1,7 @@
 package com.huanchengfly.tieba.post.ui.page.forum
 
+import com.huanchengfly.tieba.post.ui.widgets.compose.EnhancedForumBlockedScreen
+import com.huanchengfly.tieba.post.ui.widgets.compose.isEnhancedForumBlocked
 import android.content.Context
 import android.content.Intent
 import android.graphics.Typeface
@@ -410,6 +412,10 @@ fun ForumPage(
     viewModel: ForumViewModel = pageViewModel(),
     navigator: DestinationsNavigator
 ) {
+    if (isEnhancedForumBlocked(forumName)) {
+        EnhancedForumBlockedScreen(forumName, navigator)
+        return
+    }
     val context = LocalContext.current
     LazyLoad(loaded = viewModel.initialized) {
         viewModel.send(ForumUiIntent.Load(forumName, getSortType(context, forumName)))

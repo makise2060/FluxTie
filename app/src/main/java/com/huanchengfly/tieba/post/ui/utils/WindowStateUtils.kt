@@ -31,7 +31,7 @@ fun isBookPosture(foldFeature: FoldingFeature?): Boolean {
 @OptIn(ExperimentalContracts::class)
 fun isSeparating(foldFeature: FoldingFeature?): Boolean {
     contract { returns(true) implies (foldFeature != null) }
-    return foldFeature?.state == FoldingFeature.State.FLAT && foldFeature.isSeparating
+    return foldFeature?.isSeparating == true
 }
 
 /**

@@ -107,23 +107,14 @@ class PhotoViewViewModel :
 
         private fun PhotoViewUiIntent.Init.producePartialChange(): Flow<PhotoViewPartialChange.Init> {
             val flow = if (data.data == null) {
+                val local = data.localGalleryState()
                 flowOf(
                     PhotoViewPartialChange.Init.Success(
-                        items = data.picItems.mapIndexed { index, item ->
-                            PhotoViewItem(
-                                picId = item.picId,
-                                originUrl = item.originUrl,
-                                url = if (item.showOriginBtn) item.url else null,
-                                overallIndex = index + 1,
-                                postId = item.postId,
-                                width = item.width,
-                                height = item.height,
-                            )
-                        },
+                        items = local.data,
                         hasNext = false,
                         hasPrev = false,
-                        totalAmount = data.picItems.size,
-                        initialIndex = data.index,
+                        totalAmount = local.totalAmount,
+                        initialIndex = local.initialIndex,
                         loadPicPageData = null
                     )
                 )
@@ -141,12 +132,17 @@ class PhotoViewViewModel :
                     )
                     .map<PicPageBean, PhotoViewPartialChange.Init> { picPageBean ->
                         val picAmount = picPageBean.picAmount.toInt()
-                        val fetchedItems = picPageBean.picList.toPhotoViewItems()
+                        val fetchedItems = picPageBean.picList.toPhotoViewItems().map { remote ->
+                            val local = data.picItems.firstOrNull {
+                                it.picId == remote.picId && (remote.postId == null || it.postId == remote.postId)
+                            }
+                            if (local == null) remote else remote.copy(postId = remote.postId ?: local.postId, floor = local.floor)
+                        }
                         val firstItemIndex = fetchedItems.first().overallIndex
                         val localItems =
                             if (data.data.picIndex == 1) emptyList() else data.picItems.subList(
                                 0,
-                                data.data.picIndex - 1
+                                (data.data.picIndex - 1).coerceIn(0, data.picItems.size)
                             ).mapIndexed { index, item ->
                                 PhotoViewItem(
                                     picId = item.picId,
@@ -156,6 +152,7 @@ class PhotoViewViewModel :
                                     postId = item.postId,
                                     width = item.width,
                                     height = item.height,
+                                    floor = item.floor,
                                 )
                             }
                         val items = localItems + fetchedItems
@@ -163,7 +160,7 @@ class PhotoViewViewModel :
                         val hasPrev = items.first().overallIndex > 1
                         val initialIndex =
                             items.indexOfFirst { it.picId == data.data.picId }.takeIf { it != -1 }
-                                ?: (data.data.picIndex - 1)
+                                ?: (data.data.picIndex - 1).coerceIn(items.indices)
                         PhotoViewPartialChange.Init.Success(
                             hasPrev = hasPrev,
                             hasNext = hasNext,
@@ -212,25 +209,7 @@ sealed interface PhotoViewPartialChange : PartialChange<PhotoViewUiState> {
                     isLoading = false
                 )
 
-                is Failure -> {
-                    oldState.copy(
-                        data = data.picItems.mapIndexed { index, item ->
-                            PhotoViewItem(
-                                picId = item.picId,
-                                originUrl = item.originUrl,
-                                url = if (item.showOriginBtn) item.url else null,
-                                overallIndex = index + 1,
-                                width = item.width,
-                                height = item.height,
-                            )
-                        }.toImmutableList(),
-                        hasNext = false,
-                        hasPrev = false,
-                        totalAmount = data.picItems.size,
-                        initialIndex = data.index,
-                        isLoading = false,
-                    )
-                }
+                is Failure -> data.localGalleryState()
             }
 
         data class Success(
@@ -318,6 +297,24 @@ data class PhotoViewUiState(
     val loadPicPageData: LoadPicPageData? = null,
 ) : UiState
 
+internal fun PhotoViewData.localGalleryState(): PhotoViewUiState = PhotoViewUiState(
+    data = picItems.mapIndexed { index, item ->
+        PhotoViewItem(
+            picId = item.picId,
+            originUrl = item.originUrl,
+            url = item.url.takeIf { it.isNotBlank() },
+            overallIndex = index + 1,
+            postId = item.postId,
+            width = item.width,
+            height = item.height,
+            floor = item.floor,
+        )
+    }.toImmutableList(),
+    totalAmount = picItems.size,
+    initialIndex = index.coerceIn(0, (picItems.size - 1).coerceAtLeast(0)),
+    loadPicPageData = data,
+)
+
 sealed interface PhotoViewUiEvent : UiEvent
 
 data class PhotoViewItem(
@@ -328,4 +325,5 @@ data class PhotoViewItem(
     val postId: Long? = null,
     val width: Int = 0,
     val height: Int = 0,
+    val floor: Int = 0,
 )

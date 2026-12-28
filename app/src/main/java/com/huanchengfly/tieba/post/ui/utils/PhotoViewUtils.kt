@@ -6,9 +6,44 @@ import com.huanchengfly.tieba.post.api.models.protos.ThreadInfo
 import com.huanchengfly.tieba.post.models.LoadPicPageData
 import com.huanchengfly.tieba.post.models.PhotoViewData
 import com.huanchengfly.tieba.post.models.PicItem
+import com.huanchengfly.tieba.post.ui.common.PbContentRender
+import com.huanchengfly.tieba.post.ui.common.PicContentRender
 import com.huanchengfly.tieba.post.utils.ImageUtil
+import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
+
+internal fun ImmutableList<PbContentRender>.withPostGallery(
+    postId: Long,
+    floor: Int = 0,
+    threadId: Long = 0L,
+    forumId: Long = 0L,
+    forumName: String = "",
+    seeLz: Boolean = false,
+): ImmutableList<PbContentRender> {
+    val pictures = filterIsInstance<PicContentRender>().filter { it.picUrl.isNotBlank() }
+    if (pictures.isEmpty()) return this
+    val entries = pictures.mapIndexed { index, image ->
+        PicItem(
+            picId = image.picId, picIndex = index + 1, url = image.picUrl,
+            originUrl = image.originUrl.ifBlank { image.picUrl }, showOriginBtn = image.showOriginBtn,
+            originSize = image.originSize, postId = postId.takeIf { it > 0L },
+            width = image.width, height = image.height, floor = floor,
+        )
+    }.toImmutableList()
+    var pictureIndex = 0
+    return map { block ->
+        if (block !is PicContentRender || block.picUrl.isBlank()) return@map block
+        val index = pictureIndex++
+        val selected = entries[index]
+        val source = if (threadId > 0L && postId > 0L && forumId > 0L && forumName.isNotBlank()) {
+            LoadPicPageData(
+                forumId, forumName, seeLz, "pb", selected.picId, selected.picIndex, threadId, postId, selected.originUrl,
+            )
+        } else null
+        block.copy(photoViewData = PhotoViewData(source, entries, index))
+    }.toImmutableList()
+}
 
 fun getPhotoViewData(
     post: Post,

@@ -3,8 +3,7 @@ package com.huanchengfly.tieba.post.ui.widgets.compose
 import android.content.Context
 import android.graphics.Color
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -42,9 +41,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color as ComposeColor
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.findRootCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.layout.positionInWindow
@@ -67,12 +69,15 @@ import com.github.panpf.sketch.transform.MaskTransformation
 import com.huanchengfly.tieba.post.App
 import com.huanchengfly.tieba.post.R
 import com.huanchengfly.tieba.post.arch.BaseComposeActivity.Companion.LocalWindowSizeClass
-import com.huanchengfly.tieba.post.goToActivity
 import com.huanchengfly.tieba.post.models.PhotoViewData
+import com.huanchengfly.tieba.post.ui.common.anim.LocalReducedMotion
+import com.huanchengfly.tieba.post.ui.common.anim.MotionTokens
+import com.huanchengfly.tieba.post.ui.common.normalizedTiebaImageUri
 import com.huanchengfly.tieba.post.ui.common.theme.compose.ExtendedTheme
 import com.huanchengfly.tieba.post.ui.common.windowsizeclass.WindowWidthSizeClass
-import com.huanchengfly.tieba.post.ui.page.photoview.PhotoViewActivity
-import com.huanchengfly.tieba.post.ui.page.photoview.PhotoViewActivity.Companion.EXTRA_PHOTO_VIEW_DATA
+import com.huanchengfly.tieba.post.ui.page.photoview.PhotoOpenSource
+import com.huanchengfly.tieba.post.ui.page.photoview.PhotoAnchor
+import com.huanchengfly.tieba.post.ui.page.photoview.openPhotoViewer
 import com.huanchengfly.tieba.post.utils.ImageUtil
 import com.huanchengfly.tieba.post.utils.NetworkUtil
 import com.huanchengfly.tieba.post.utils.appPreferences
@@ -102,6 +107,7 @@ private fun PreviewImage(
 ) {
     val context = LocalContext.current
     val density = LocalDensity.current
+    val reducedMotion = LocalReducedMotion.current
 
     var showFullScreenLayout by remember { mutableStateOf(false) }
     var showPreview by remember { mutableStateOf(false) }
@@ -169,16 +175,15 @@ private fun PreviewImage(
         val animProgress = remember { Animatable(0f) }
         val scrollState = rememberScrollState()
 
-        LaunchedEffect(showPreview) {
+        LaunchedEffect(showPreview, reducedMotion) {
             if (showPreview) {
                 scrollState.scrollTo(0)
             }
-            animProgress.animateTo(
-                if (showPreview) 1f else 0f,
-                animationSpec = spring(
-                    stiffness = Spring.StiffnessMedium,
-                )
-            )
+            val target = if (showPreview) 1f else 0f
+            if (reducedMotion) animProgress.snapTo(target) else animProgress.animateTo(target, tween(
+                durationMillis = if (showPreview) MotionTokens.DurationHandover else MotionTokens.DurationExit,
+                easing = if (showPreview) MotionTokens.EasingEnter else MotionTokens.EasingExit,
+            ))
             if (!showPreview) {
                 showFullScreenLayout = false
             }
@@ -338,6 +343,7 @@ fun NetworkImage(
     isAnimated: Boolean = false,
 ) {
     val context = LocalContext.current
+    val sharedUri = remember(imageUri) { normalizedTiebaImageUri(imageUri) }
 
     var shouldLoad by remember { mutableStateOf(shouldLoadImage(context, skipNetworkCheck)) }
     val enableClick = remember(photoViewData, shouldLoad, enablePreview) {
@@ -352,9 +358,11 @@ fun NetworkImage(
     var layoutSize by remember { mutableStateOf(IntSize.Zero) }
 
     var layoutOffset by remember { mutableStateOf(Offset.Zero) }
+    var windowBounds by remember { mutableStateOf(Rect.Zero) }
+    var rootSize by remember { mutableStateOf(IntSize.Zero) }
 
-    val request = remember(imageUri, shouldLoad, colorMask) {
-        DisplayRequest(context, imageUri) {
+    val request = remember(sharedUri, shouldLoad, colorMask) {
+        DisplayRequest(context, sharedUri) {
             placeholder(ThumbnailMemoryCacheStateImage())
             crossfade(fadeStart = false)
             pauseLoadWhenScrolling()
@@ -381,23 +389,42 @@ fun NetworkImage(
     }
 
     var previewVisible by remember { mutableStateOf(false) }
+    val reducedMotion = LocalReducedMotion.current
+    val photoAnchor = remember(sharedUri, contentScale) { PhotoAnchor() }
+    androidx.compose.runtime.DisposableEffect(photoAnchor) {
+        onDispose { photoAnchor.source = null }
+    }
+    val sourceBitmap = (state.result as? DisplayResult.Success)?.drawable
+        ?.let { it as? android.graphics.drawable.BitmapDrawable }?.bitmap
+    if (photoViewData != null) androidx.compose.runtime.SideEffect {
+        photoAnchor.source = if (sourceBitmap != null && !reducedMotion &&
+            (contentScale == ContentScale.Crop || contentScale == ContentScale.Fit)
+        ) PhotoOpenSource.capture(sharedUri, windowBounds, layoutSize, rootSize,
+            sourceBitmap.height.toFloat() / sourceBitmap.width, contentScale == ContentScale.Crop,
+        ) else null
+    }
+    val openGallery by rememberUpdatedState(newValue = {
+        photoViewData?.let { gallery ->
+            context.openPhotoViewer(gallery, photoAnchor, sourceBitmap, reducedMotion)
+        }
+    })
 
     if (enablePreview) {
         PreviewImage(
-            imageUri = imageUri,
+            imageUri = sharedUri,
             show = previewVisible,
             layoutSizeProvider = { layoutSize },
             layoutOffsetProvider = { layoutOffset },
             imageAspectRatioProvider = { imageAspectRatio },
             imageAspectRatioHint = aspectRatioHint,
-            originImageUri = photoViewData?.data?.originUrl,
+            originImageUri = photoViewData?.data?.originUrl?.let(::normalizedTiebaImageUri),
             onDismiss = { previewVisible = false }
         )
     }
 
     Box(
         modifier = Modifier
-            .pointerInput(enableClick) {
+            .pointerInput(enableClick, shouldLoad, photoViewData != null) {
                 if (enableClick) {
                     detectTapGestures(
                         onLongPress = {
@@ -409,12 +436,9 @@ fun NetworkImage(
                             if (!shouldLoad) {
                                 shouldLoad = true
                             } else if (photoViewData != null) {
-                                context.goToActivity<PhotoViewActivity> {
-                                    putExtra(
-                                        EXTRA_PHOTO_VIEW_DATA,
-                                        photoViewData
-                                    )
-                                }
+                                openGallery()
+                            } else if (enablePreview) {
+                                previewVisible = true
                             }
                         }
                     )
@@ -450,6 +474,8 @@ fun NetworkImage(
                 }
                 .onGloballyPositioned {
                     layoutOffset = it.positionInWindow()
+                    windowBounds = it.boundsInWindow()
+                    rootSize = it.findRootCoordinates().size
                 },
             contentDescription = contentDescription,
             contentScale = contentScale,

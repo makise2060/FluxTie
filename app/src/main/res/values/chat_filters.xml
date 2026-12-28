@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="chat_collapse_strangers_setting">折叠未联系会话</string>
+    <string name="chat_expand_strangers_setting">不再折叠未联系会话</string>
+    <string name="chat_stranger_group">未联系会话（%d）</string>
+    <string name="chat_fold_stranger_group">收起未联系会话（%d）</string>
+    <string name="chat_blocked_group">已屏蔽会话（%d）</string>
+    <string name="chat_fold_blocked_group">收起已屏蔽会话（%d）</string>
+</resources>

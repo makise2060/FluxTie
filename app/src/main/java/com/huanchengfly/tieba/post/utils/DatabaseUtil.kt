@@ -151,6 +151,9 @@ object DatabaseUtil {
     fun getImMessageFlow(uid: String, peerUid: Long): Flow<List<ImMessage>> =
         appDatabase.imMessageDao().getFlowByPeer(uid, peerUid)
 
+    internal fun getImContactedPeers(uid: String): Flow<List<Long>> =
+        appDatabase.imMessageDao().getContactedPeers(uid)
+
     suspend fun getImSession(uid: String, peerUid: Long): ImSession? =
         appDatabase.imSessionDao().getByPeerUid(uid, peerUid)
 

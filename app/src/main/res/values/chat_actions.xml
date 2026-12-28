@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="chat_action_block_user">拉黑用户</string>
+    <string name="chat_action_block_query_failed">查询拉黑状态失败，请稍后重试</string>
+    <string name="chat_action_block_submit_failed">拉黑设置更新失败，请稍后重试</string>
+    <string name="chat_action_block_submit_success">拉黑设置已更新</string>
+    <string name="chat_action_local_block_added">已添加到本地黑名单</string>
+    <string name="chat_action_local_block_exists">该用户已在本地黑名单中</string>
+    <string name="chat_action_local_block_failed">添加到本地黑名单失败</string>
+</resources>

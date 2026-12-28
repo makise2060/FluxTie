@@ -12,6 +12,9 @@ interface ImMessageDao {
     @Query("SELECT * FROM im_message WHERE uid = :uid AND peerUid = :peerUid ORDER BY createTime ASC, msgId ASC")
     fun getFlowByPeer(uid: String, peerUid: Long): Flow<List<ImMessage>>
 
+    @Query("SELECT DISTINCT peerUid FROM im_message WHERE uid = :uid AND isMine = 1")
+    fun getContactedPeers(uid: String): Flow<List<Long>>
+
     @Query("SELECT * FROM im_message WHERE uid = :uid AND peerUid = :peerUid ORDER BY createTime DESC, msgId DESC LIMIT 1")
     suspend fun getLatestByPeer(uid: String, peerUid: Long): ImMessage?
 

@@ -17,7 +17,9 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.DropdownMenuItem
 import androidx.compose.material.ExperimentalMaterialApi
+import androidx.compose.material.TextButton
 import androidx.compose.material.Text
 import androidx.compose.material.pullrefresh.pullRefresh
 import androidx.compose.material.pullrefresh.rememberPullRefreshState
@@ -25,10 +27,17 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -36,23 +45,37 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.datastore.preferences.core.booleanPreferencesKey
+import androidx.datastore.preferences.core.edit
 import com.huanchengfly.tieba.post.R
+import com.huanchengfly.tieba.post.collectPreferenceAsState
+import com.huanchengfly.tieba.post.dataStore
 import com.huanchengfly.tieba.post.im.ImManager
 import com.huanchengfly.tieba.post.im.ImStatus
 import com.huanchengfly.tieba.post.models.database.ImSession
+import com.huanchengfly.tieba.post.toastShort
 import com.huanchengfly.tieba.post.ui.common.theme.compose.ExtendedTheme
 import com.huanchengfly.tieba.post.ui.common.theme.compose.pullRefreshIndicator
 import com.huanchengfly.tieba.post.ui.page.LocalNavigator
 import com.huanchengfly.tieba.post.ui.page.destinations.ChatPageDestination
 import com.huanchengfly.tieba.post.ui.page.destinations.LoginPageDestination
 import com.huanchengfly.tieba.post.ui.page.main.LocalMainBottomInsets
+import com.huanchengfly.tieba.post.ui.page.user.PermissionSettingDialogM2
 import com.huanchengfly.tieba.post.ui.widgets.compose.Avatar
 import com.huanchengfly.tieba.post.ui.widgets.compose.Button
 import com.huanchengfly.tieba.post.ui.widgets.compose.EmptyIllustration
 import com.huanchengfly.tieba.post.ui.widgets.compose.EmptyState
+import com.huanchengfly.tieba.post.ui.widgets.compose.LongClickMenu
 import com.huanchengfly.tieba.post.ui.widgets.compose.PullRefreshLogoIndicator
+import com.huanchengfly.tieba.post.ui.widgets.compose.rememberDialogState
+import com.huanchengfly.tieba.post.ui.widgets.compose.rememberMenuState
 import com.huanchengfly.tieba.post.utils.AccountUtil.LocalAccount
+import com.huanchengfly.tieba.post.utils.BlockManager
+import com.huanchengfly.tieba.post.utils.DatabaseUtil
 import com.huanchengfly.tieba.post.utils.StringUtil.getAvatarUrl
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -67,10 +90,34 @@ fun ChatListPage(chatListViewModel: ChatListViewModel = viewModel()) {
     val account = LocalAccount.current
     val uid = account?.uid.orEmpty()
     val loggedIn = uid.isNotEmpty()
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val collapseKey = remember { booleanPreferencesKey(COLLAPSE_STRANGER_CHATS) }
+    val collapseStrangers by context.dataStore.collectPreferenceAsState(key = collapseKey, defaultValue = false)
+    val contacted by key(uid) {
+        remember(uid) {
+            if (uid.isBlank()) flowOf<Set<Long>?>(null) else DatabaseUtil.getImContactedPeers(uid).map { it.toSet() }
+        }.collectAsState(initial = null)
+    }
+    val rules by BlockManager.rules.collectAsState()
+    var showBlocked by rememberSaveable(uid) { mutableStateOf(false) }
+    var showStrangers by rememberSaveable(uid) { mutableStateOf(false) }
     LaunchedEffect(chatListViewModel, uid) {
+        chatListViewModel.onAccountChanged(uid)
         chatListViewModel.send(ChatListUiIntent.Subscribe(uid))
     }
+    LaunchedEffect(chatListViewModel, context) {
+        chatListViewModel.actionEvents.collect { event ->
+            when (event) {
+                is ChatListActionEvent.Toast -> context.toastShort(event.messageRes)
+            }
+        }
+    }
     val uiState by chatListViewModel.uiState.collectAsState()
+    val groups = remember(uiState.sessions, uid, rules, contacted, collapseStrangers) {
+        groupChatSessions(uiState.sessions, uid, rules, contacted, collapseStrangers)
+    }
+    val actionState by chatListViewModel.actionState.collectAsState()
     val imStatus by ImManager.imStatus.collectAsState()
     val pullRefreshState = rememberPullRefreshState(
         refreshing = uiState.refreshing,
@@ -95,7 +142,16 @@ fun ChatListPage(chatListViewModel: ChatListViewModel = viewModel()) {
                     onRetry = { ImManager.reconnect() },
                 )
             }
-            if (uiState.sessions.isEmpty()) {
+            if (loggedIn) {
+                Row(modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp), horizontalArrangement = Arrangement.End) {
+                    TextButton(onClick = {
+                        scope.launch { context.dataStore.edit { it[collapseKey] = !collapseStrangers } }
+                    }) {
+                        Text(stringResource(if (collapseStrangers) R.string.chat_expand_strangers_setting else R.string.chat_collapse_strangers_setting))
+                    }
+                }
+            }
+            if (groups.visible.isEmpty() && groups.blocked.isEmpty() && groups.strangers.isEmpty()) {
                 // 外层 Box 负责居中：EmptyState 内容块宽 0.9 屏宽，直接放进 pager 页会贴左
                 Box(
                     modifier = Modifier
@@ -129,15 +185,27 @@ fun ChatListPage(chatListViewModel: ChatListViewModel = viewModel()) {
                     modifier = Modifier.fillMaxSize(),
                     contentPadding = PaddingValues(bottom = 12.dp + LocalMainBottomInsets.current),
                 ) {
-                    items(uiState.sessions, key = { "${it.uid}-${it.peerUid}" }) { session ->
-                        ChatSessionItem(session = session) {
-                            navigator.navigate(
-                                ChatPageDestination(
-                                    peerUid = session.peerUid,
-                                    peerName = session.peerName,
-                                    peerPortrait = session.peerPortrait,
-                                )
-                            )
+                    items(groups.visible, key = { it.peerUid }) { session ->
+                        GroupedChatSessionItem(session, chatListViewModel)
+                    }
+                    if (groups.strangers.isNotEmpty()) {
+                        item("strangers") {
+                            TextButton(onClick = { showStrangers = !showStrangers }, modifier = Modifier.fillMaxWidth()) {
+                                Text(stringResource(if (showStrangers) R.string.chat_fold_stranger_group else R.string.chat_stranger_group, groups.strangers.size))
+                            }
+                        }
+                        if (showStrangers) items(groups.strangers, key = { it.peerUid }) { session ->
+                            GroupedChatSessionItem(session, chatListViewModel)
+                        }
+                    }
+                    if (groups.blocked.isNotEmpty()) {
+                        item("blocked") {
+                            TextButton(onClick = { showBlocked = !showBlocked }, modifier = Modifier.fillMaxWidth()) {
+                                Text(stringResource(if (showBlocked) R.string.chat_fold_blocked_group else R.string.chat_blocked_group, groups.blocked.size))
+                            }
+                        }
+                        if (showBlocked) items(groups.blocked, key = { it.peerUid }) { session ->
+                            GroupedChatSessionItem(session, chatListViewModel)
                         }
                     }
                 }
@@ -154,6 +222,39 @@ fun ChatListPage(chatListViewModel: ChatListViewModel = viewModel()) {
             )
         }
     }
+
+    val permissionDialog = actionState.permissionDialog?.takeIf { it.target.accountUid == uid }
+    if (permissionDialog != null) {
+        val dialogState = rememberDialogState()
+        LaunchedEffect(permissionDialog.requestId) {
+            dialogState.show = true
+        }
+        PermissionSettingDialogM2(
+            dialogState = dialogState,
+            initialPermissionList = permissionDialog.permissions,
+            onDismissRequest = {
+                chatListViewModel.dismissPermissionDialog(permissionDialog.requestId)
+            },
+            onConfirm = { updatedBean ->
+                chatListViewModel.confirmBlockUser(permissionDialog.requestId, updatedBean)
+            },
+        )
+    }
+}
+
+@Composable
+private fun GroupedChatSessionItem(session: ImSession, viewModel: ChatListViewModel) {
+    val navigator = LocalNavigator.current
+    ChatSessionItem(
+        session = session,
+        actionable = ChatActionTarget(session.uid, session.peerUid).isActionable,
+        onClick = {
+            viewModel.onSessionSelected(session.peerUid)
+            navigator.navigate(ChatPageDestination(peerUid = session.peerUid, peerName = session.peerName, peerPortrait = session.peerPortrait))
+        },
+        onBlockUser = { viewModel.requestBlockUser(session.peerUid) },
+        onAddToLocalBlockList = { viewModel.addLocalBlock(session.peerUid, session.peerName) },
+    )
 }
 
 @Composable
@@ -187,15 +288,58 @@ private fun ChatStatusBanner(message: String, onRetry: () -> Unit) {
 }
 
 @Composable
-private fun ChatSessionItem(session: ImSession, onClick: () -> Unit) {
+private fun ChatSessionItem(
+    session: ImSession,
+    actionable: Boolean,
+    onClick: () -> Unit,
+    onBlockUser: () -> Unit,
+    onAddToLocalBlockList: () -> Unit,
+) {
     val hapticFeedback = LocalHapticFeedback.current
+    val handleClick: () -> Unit = {
+        hapticFeedback.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+        onClick()
+    }
+    if (actionable) {
+        val menuState = rememberMenuState()
+        LongClickMenu(
+            menuContent = {
+                DropdownMenuItem(
+                    onClick = {
+                        menuState.dismiss()
+                        onBlockUser()
+                    }
+                ) {
+                    Text(text = stringResource(id = R.string.chat_action_block_user))
+                }
+                DropdownMenuItem(
+                    onClick = {
+                        menuState.dismiss()
+                        onAddToLocalBlockList()
+                    }
+                ) {
+                    Text(text = stringResource(id = R.string.menu_add_user_to_black_list))
+                }
+            },
+            modifier = Modifier.fillMaxWidth(),
+            menuState = menuState,
+            onClick = handleClick,
+        ) {
+            ChatSessionContent(session = session)
+        }
+    } else {
+        ChatSessionContent(
+            session = session,
+            modifier = Modifier.clickable(onClick = handleClick),
+        )
+    }
+}
+
+@Composable
+private fun ChatSessionContent(session: ImSession, modifier: Modifier = Modifier) {
     Row(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
-            .clickable {
-                hapticFeedback.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                onClick()
-            }
             .padding(horizontal = 16.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),

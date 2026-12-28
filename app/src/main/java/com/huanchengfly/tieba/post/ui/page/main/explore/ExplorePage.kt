@@ -265,7 +265,7 @@ fun ExplorePage() {
     onGlobalEvent<GlobalEvent.Refresh>(
         filter = { it.key == "explore" }
     ) {
-        coroutineScope.emitGlobalEvent(GlobalEvent.Refresh(pages[pagerState.currentPage].id))
+        pages.getOrNull(pagerState.currentPage)?.let { coroutineScope.emitGlobalEvent(GlobalEvent.Refresh(it.id)) }
     }
 
     var heightOffset by rememberSaveable { mutableFloatStateOf(0f) }

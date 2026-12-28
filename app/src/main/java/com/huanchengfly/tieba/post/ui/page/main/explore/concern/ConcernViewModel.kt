@@ -1,7 +1,6 @@
 package com.huanchengfly.tieba.post.ui.page.main.explore.concern
 
 import androidx.compose.runtime.Stable
-import com.huanchengfly.tieba.post.App
 import com.huanchengfly.tieba.post.api.TiebaApi
 import com.huanchengfly.tieba.post.api.models.AgreeBean
 import com.huanchengfly.tieba.post.api.models.protos.updateAgreeStatus
@@ -15,7 +14,8 @@ import com.huanchengfly.tieba.post.arch.PartialChangeProducer
 import com.huanchengfly.tieba.post.arch.UiEvent
 import com.huanchengfly.tieba.post.arch.UiIntent
 import com.huanchengfly.tieba.post.arch.UiState
-import com.huanchengfly.tieba.post.utils.appPreferences
+import com.huanchengfly.tieba.post.ui.page.main.latestAccountRequests
+import com.huanchengfly.tieba.post.utils.AccountUtil
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
@@ -23,10 +23,14 @@ import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.filterIsInstance
 import kotlinx.coroutines.flow.flatMapConcat
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.merge
+import kotlinx.coroutines.flow.onCompletion
 import kotlinx.coroutines.flow.onStart
 import javax.inject.Inject
 
@@ -34,8 +38,6 @@ import javax.inject.Inject
 @HiltViewModel
 class ConcernViewModel @Inject constructor() :
     BaseViewModel<ConcernUiIntent, ConcernPartialChange, ConcernUiState, ConcernUiEvent>() {
-    var loadedAccountUid: String? = null
-
     override fun createInitialState(): ConcernUiState = ConcernUiState()
 
     override fun createPartialChangeProducer(): PartialChangeProducer<ConcernUiIntent, ConcernPartialChange, ConcernUiState> =
@@ -51,28 +53,38 @@ class ConcernViewModel @Inject constructor() :
     private object ExplorePartialChangeProducer : PartialChangeProducer<ConcernUiIntent, ConcernPartialChange, ConcernUiState> {
         @OptIn(ExperimentalCoroutinesApi::class)
         override fun toPartialChangeFlow(intentFlow: Flow<ConcernUiIntent>): Flow<ConcernPartialChange> =
-            merge(
-                intentFlow.filterIsInstance<ConcernUiIntent.Refresh>().flatMapConcat { produceRefreshPartialChange(clearFirst = false) },
-                intentFlow.filterIsInstance<ConcernUiIntent.ResetAndRefresh>().flatMapConcat { produceRefreshPartialChange(clearFirst = true) },
-                intentFlow.filterIsInstance<ConcernUiIntent.LoadMore>().flatMapConcat { it.producePartialChange() },
-                intentFlow.filterIsInstance<ConcernUiIntent.Agree>().flatMapConcat { it.producePartialChange() },
-            )
+            AccountUtil.activeUidChanges.latestAccountRequests { uid ->
+                flow {
+                    emit(ConcernPartialChange.AccountChanged(uid))
+                    if (uid != null) emitAll(merge(
+                        intentFlow.filterIsInstance<ConcernUiIntent.Refresh>()
+                            .onStart { emit(ConcernUiIntent.Refresh) }
+                            .flatMapLatest {
+                                refresh().onCompletion { error ->
+                                    if (error == null) emitAll(intentFlow.filterIsInstance<ConcernUiIntent.LoadMore>()
+                                        .flatMapConcat { it.producePartialChange() })
+                                }
+                            },
+                        intentFlow.filterIsInstance<ConcernUiIntent.Agree>().flatMapConcat { it.producePartialChange() },
+                    ))
+                }
+            }
 
-        private fun produceRefreshPartialChange(clearFirst: Boolean): Flow<ConcernPartialChange.Refresh> =
-            TiebaApi.getInstance().userLikeFlow("", App.INSTANCE.appPreferences.userLikeLastRequestUnix, 1)
+        private fun refresh(): Flow<ConcernPartialChange> =
+            TiebaApi.getInstance().userLikeFlow("", 0L, 1)
                 .map<UserLikeResponse, ConcernPartialChange.Refresh> {
-                    App.INSTANCE.appPreferences.userLikeLastRequestUnix = it.data_?.requestUnix ?: 0L
                     ConcernPartialChange.Refresh.Success(
                         data = it.toData(),
                         hasMore = it.data_?.hasMore == 1,
-                        nextPageTag = it.data_?.pageTag ?: ""
+                        nextPageTag = it.data_?.pageTag.orEmpty(),
+                        requestUnix = it.data_?.requestUnix ?: 0L,
                     )
                 }
-                .onStart { emit(if (clearFirst) ConcernPartialChange.Refresh.ResetStart else ConcernPartialChange.Refresh.Start) }
+                .onStart { emit(ConcernPartialChange.Refresh.Start) }
                 .catch { emit(ConcernPartialChange.Refresh.Failure(it)) }
 
         private fun ConcernUiIntent.LoadMore.producePartialChange(): Flow<ConcernPartialChange.LoadMore> =
-            TiebaApi.getInstance().userLikeFlow(pageTag, App.INSTANCE.appPreferences.userLikeLastRequestUnix, 2)
+            TiebaApi.getInstance().userLikeFlow(pageTag, requestUnix, 2)
                 .map<UserLikeResponse, ConcernPartialChange.LoadMore> {
                     ConcernPartialChange.LoadMore.Success(
                         data = it.toData(),
@@ -99,9 +111,7 @@ class ConcernViewModel @Inject constructor() :
 sealed interface ConcernUiIntent : UiIntent {
     data object Refresh : ConcernUiIntent
 
-    data object ResetAndRefresh : ConcernUiIntent
-
-    data class LoadMore(val pageTag: String) : ConcernUiIntent
+    data class LoadMore(val pageTag: String, val requestUnix: Long) : ConcernUiIntent
 
     data class Agree(
         val threadId: Long,
@@ -117,6 +127,9 @@ internal fun List<ConcernData>.distinctById(): ImmutableList<ConcernData> {
 }
 
 sealed interface ConcernPartialChange : PartialChange<ConcernUiState> {
+    data class AccountChanged(val uid: String?) : ConcernPartialChange {
+        override fun reduce(oldState: ConcernUiState): ConcernUiState = ConcernUiState(accountUid = uid)
+    }
     sealed class Agree private constructor() : ConcernPartialChange {
         private fun List<ConcernData>.updateAgreeStatus(
             threadId: Long,
@@ -168,30 +181,24 @@ sealed interface ConcernPartialChange : PartialChange<ConcernUiState> {
     sealed class Refresh private constructor() : ConcernPartialChange {
         override fun reduce(oldState: ConcernUiState): ConcernUiState =
             when (this) {
-                Start -> oldState.copy(isRefreshing = true)
-                ResetStart -> oldState.copy(
-                    isRefreshing = true,
-                    data = persistentListOf(),
-                    nextPageTag = "",
-                    hasMore = true,
-                )
+                Start -> oldState.copy(isRefreshing = true, isLoadingMore = false)
                 is Success -> oldState.copy(
                     isRefreshing = false,
                     data = data.distinctById(),
                     hasMore = hasMore,
                     nextPageTag = nextPageTag,
+                    requestUnix = requestUnix,
                 )
                 is Failure -> oldState.copy(isRefreshing = false)
             }
 
         data object Start : Refresh()
 
-        data object ResetStart : Refresh()
-
         data class Success(
             val data: List<ConcernData>,
             val hasMore: Boolean,
             val nextPageTag: String,
+            val requestUnix: Long,
         ) : Refresh()
 
         data class Failure(
@@ -227,6 +234,8 @@ sealed interface ConcernPartialChange : PartialChange<ConcernUiState> {
 }
 
 data class ConcernUiState(
+    val accountUid: String? = null,
+    val requestUnix: Long = 0L,
     val isRefreshing: Boolean = true,
     val isLoadingMore: Boolean = false,
     val hasMore: Boolean = true,

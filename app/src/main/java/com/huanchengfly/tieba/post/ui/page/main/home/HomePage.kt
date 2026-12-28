@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -40,10 +41,10 @@ import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.ViewAgenda
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.pullrefresh.pullRefresh
 import androidx.compose.material.pullrefresh.rememberPullRefreshState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -56,12 +57,17 @@ import androidx.compose.ui.Alignment.Companion.CenterVertically
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.vectorResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
@@ -74,7 +80,6 @@ import com.airbnb.lottie.compose.rememberLottieComposition
 import com.google.accompanist.drawablepainter.rememberDrawablePainter
 import com.huanchengfly.tieba.post.R
 import com.huanchengfly.tieba.post.arch.GlobalEvent
-import com.huanchengfly.tieba.post.arch.collectPartialAsState
 import com.huanchengfly.tieba.post.arch.onGlobalEvent
 import com.huanchengfly.tieba.post.arch.pageViewModel
 import com.huanchengfly.tieba.post.ui.common.theme.compose.ExtendedTheme
@@ -362,6 +367,32 @@ private fun ForumItem(
     }
 }
 
+@Composable
+internal fun HomeForumSkeleton(listSingle: Boolean) {
+    val placeholder = ExtendedTheme.colors.chip
+    val loading = stringResource(R.string.title_loading_data)
+    Canvas(Modifier.fillMaxSize().semantics { contentDescription = loading }) {
+        val columns = if (listSingle) 1 else (size.width / 180.dp.toPx()).toInt().coerceAtLeast(1)
+        val columnWidth = size.width / columns
+        val rowHeight = if (listSingle) 64.dp.toPx() else 58.dp.toPx()
+        val inset = 14.dp.toPx()
+        val avatarRadius = if (listSingle) 20.dp.toPx() else 17.dp.toPx()
+        val radius = CornerRadius(4.dp.toPx())
+        val rows = (size.height / rowHeight).toInt().coerceIn(1, 12)
+        repeat(rows) { row ->
+            val center = (row + 0.5f) * rowHeight
+            repeat(columns) { column ->
+                val left = column * columnWidth + inset
+                val labelStart = left + avatarRadius * 2 + 9.dp.toPx()
+                val labelWidth = (columnWidth * 0.32f).coerceAtMost(110.dp.toPx())
+                drawCircle(placeholder, avatarRadius, Offset(left + avatarRadius, center))
+                drawRoundRect(placeholder, Offset(labelStart, center - 11.dp.toPx()), Size(labelWidth, 11.dp.toPx()), radius)
+                drawRoundRect(placeholder, Offset(labelStart, center + 6.dp.toPx()), Size(labelWidth * 0.55f, 7.dp.toPx()), radius)
+            }
+        }
+    }
+}
+
 @OptIn(ExperimentalMaterialApi::class)
 @Composable
 fun HomePage(
@@ -372,44 +403,22 @@ fun HomePage(
     val account = LocalAccount.current
     val context = LocalContext.current
     val navigator = LocalNavigator.current
-    val isLoading by viewModel.uiState.collectPartialAsState(
-        prop1 = HomeUiState::isLoading,
-        initial = false
-    )
-    val forums by viewModel.uiState.collectPartialAsState(
-        prop1 = HomeUiState::forums,
-        initial = persistentListOf()
-    )
-    val topForums by viewModel.uiState.collectPartialAsState(
-        prop1 = HomeUiState::topForums,
-        initial = persistentListOf()
-    )
-    val historyForums by viewModel.uiState.collectPartialAsState(
-        prop1 = HomeUiState::historyForums,
-        initial = persistentListOf()
-    )
-    val expandHistoryForum by viewModel.uiState.collectPartialAsState(
-        prop1 = HomeUiState::expandHistoryForum,
-        initial = true
-    )
-    val error by viewModel.uiState.collectPartialAsState(
-        prop1 = HomeUiState::error,
-        initial = null
-    )
-    val hasLoaded by viewModel.uiState.collectPartialAsState(
-        prop1 = HomeUiState::hasLoaded,
-        initial = false
-    )
-    val isLoggedIn = remember(account) { account != null }
+    val viewState by viewModel.uiState.collectAsState()
+    val currentAccountState = viewState.accountUid == account?.uid
+    val state = if (currentAccountState) viewState else HomeUiState()
+    val isLoading = state.isLoading
+    val forums = state.forums
+    val topForums = state.topForums
+    val historyForums = state.historyForums
+    val expandHistoryForum = state.expandHistoryForum
+    val error = state.error
+    val isLoggedIn = account != null
     val accountsLoaded by AccountUtil.accountsLoaded.collectAsState()
-    val isEmpty by remember { derivedStateOf { forums.isEmpty() } }
-    val showEmptyState by remember {
-        derivedStateOf { isEmpty && (!isLoggedIn || hasLoaded) }
-    }
-    val hasTopForum by remember { derivedStateOf { topForums.isNotEmpty() } }
-    val showHistoryForum by remember { derivedStateOf { context.appPreferences.homePageShowHistoryForum && historyForums.isNotEmpty() } }
+    val showEmptyState = forums.isEmpty()
+    val hasTopForum = topForums.isNotEmpty()
+    val showHistoryForum = context.appPreferences.homePageShowHistoryForum && historyForums.isNotEmpty()
     var listSingle by remember { mutableStateOf(context.appPreferences.listSingle) }
-    val isError by remember { derivedStateOf { error != null } }
+    val isError = error != null && forums.isEmpty()
     val gridCells by remember { derivedStateOf { getGridCells(context, listSingle) } }
 
     onGlobalEvent<GlobalEvent.Refresh>(
@@ -418,7 +427,7 @@ fun HomePage(
         if (isLoggedIn) viewModel.send(HomeUiIntent.Refresh)
     }
 
-    var unfollowForum by remember { mutableStateOf<HomeUiState.Forum?>(null) }
+    var unfollowForum by remember(account?.uid) { mutableStateOf<HomeUiState.Forum?>(null) }
     val confirmUnfollowDialog = rememberDialogState()
     ConfirmDialog(
         dialogState = confirmUnfollowDialog,
@@ -436,29 +445,6 @@ fun HomePage(
         )
     }
 
-    LaunchedEffect(account?.uid) {
-        val currentUid = account?.uid
-        val accountChanged = viewModel.initialized && viewModel.loadedAccountUid != currentUid
-        if (accountChanged) {
-            viewModel.loadedAccountUid = currentUid
-            viewModel.send(HomeUiIntent.Clear)
-            if (currentUid != null) {
-                viewModel.send(HomeUiIntent.RefreshHistory)
-                viewModel.send(HomeUiIntent.Refresh)
-            } else {
-                viewModel.initialized = false
-            }
-        } else if (isLoggedIn && !viewModel.initialized) {
-            viewModel.initialized = true
-            viewModel.loadedAccountUid = currentUid
-            viewModel.send(HomeUiIntent.RefreshHistory)
-            viewModel.send(HomeUiIntent.Refresh)
-        } else if (isLoggedIn && viewModel.loadedAccountUid == null) {
-            // MainPage 预先触发过首刷时补登记当前 uid，保证后续切号能检测变化
-            viewModel.loadedAccountUid = currentUid
-        }
-    }
-
     MyScaffold(
         backgroundColor = Color.Transparent,
         topBar = {
@@ -466,6 +452,11 @@ fun HomePage(
                 title = stringResource(id = R.string.title_main),
                 navigationIcon = accountNavIconIfCompact(),
                 actions = {
+                    if (isLoggedIn) {
+                        ActionItem(Icons.Rounded.Refresh, stringResource(R.string.title_refresh)) {
+                            viewModel.send(HomeUiIntent.Refresh)
+                        }
+                    }
                     ActionItem(
                         icon = ImageVector.vectorResource(id = R.drawable.ic_oksign),
                         contentDescription = stringResource(id = R.string.title_oksign)
@@ -502,7 +493,7 @@ fun HomePage(
                 StateScreen(
                     isEmpty = showEmptyState,
                     isError = isError,
-                    isLoading = isLoading || !accountsLoaded,
+                    isLoading = !accountsLoaded || !currentAccountState || (isLoading && !state.hasLoaded),
                     modifier = Modifier
                         .fillMaxSize()
                         .weight(1f),
@@ -518,6 +509,9 @@ fun HomePage(
                     },
                     errorScreen = {
                         error?.let { ErrorScreen(error = it) }
+                    },
+                    loadingScreen = {
+                        HomeForumSkeleton(listSingle)
                     }
                 ) {
                     MyLazyVerticalGrid(

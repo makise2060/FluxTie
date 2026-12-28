@@ -11,6 +11,7 @@ import androidx.compose.material.pullrefresh.pullRefresh
 import androidx.compose.material.pullrefresh.rememberPullRefreshState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -21,16 +22,16 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.huanchengfly.tieba.post.api.models.protos.hasAgree
 import com.huanchengfly.tieba.post.arch.CommonUiEvent.ScrollToTop.bindScrollToTopEvent
 import com.huanchengfly.tieba.post.arch.GlobalEvent
-import com.huanchengfly.tieba.post.arch.collectPartialAsState
 import com.huanchengfly.tieba.post.arch.onGlobalEvent
 import com.huanchengfly.tieba.post.arch.pageViewModel
 import com.huanchengfly.tieba.post.arch.wrapImmutable
 import com.huanchengfly.tieba.post.ui.common.theme.compose.ExtendedTheme
+import com.huanchengfly.tieba.post.ui.common.LocalContentFilters
 import com.huanchengfly.tieba.post.ui.common.theme.compose.pullRefreshIndicator
 import com.huanchengfly.tieba.post.ui.page.main.LocalMainBottomInsets
 import com.huanchengfly.tieba.post.ui.page.LocalNavigator
 import com.huanchengfly.tieba.post.ui.page.destinations.ForumPageDestination
-import com.huanchengfly.tieba.post.ui.page.destinations.ThreadPageDestination
+import com.huanchengfly.tieba.post.ui.page.main.adaptive.rememberOpenFeedThread
 import com.huanchengfly.tieba.post.ui.page.destinations.UserProfilePageDestination
 import com.huanchengfly.tieba.post.ui.page.main.explore.personalized.ThreadFeedbackMenu
 import com.huanchengfly.tieba.post.ui.widgets.compose.Container
@@ -38,63 +39,43 @@ import com.huanchengfly.tieba.post.ui.widgets.compose.PullRefreshLogoIndicator
 import com.huanchengfly.tieba.post.ui.widgets.compose.FeedCard
 import com.huanchengfly.tieba.post.ui.widgets.compose.ForumFilteredEmpty
 import com.huanchengfly.tieba.post.ui.widgets.compose.feedCardListSpacing
-import com.huanchengfly.tieba.post.ui.widgets.compose.LazyLoad
 import com.huanchengfly.tieba.post.ui.widgets.compose.LoadMoreLayout
 import com.huanchengfly.tieba.post.ui.widgets.compose.MyLazyColumn
 import com.huanchengfly.tieba.post.ui.widgets.compose.rememberBlockForumAction
 import com.huanchengfly.tieba.post.utils.BlockManager
+import com.huanchengfly.tieba.post.utils.AccountUtil.LocalAccount
 import com.huanchengfly.tieba.post.utils.forumNameForBlock
-import kotlinx.collections.immutable.persistentListOf
 
 @OptIn(ExperimentalMaterialApi::class)
 @Composable
 fun ConcernPage(
     viewModel: ConcernViewModel = pageViewModel()
 ) {
-    val accountUid = com.huanchengfly.tieba.post.utils.AccountUtil.LocalAccount.current?.uid
-    LazyLoad(loaded = viewModel.initialized) {
-        viewModel.loadedAccountUid = accountUid
-        viewModel.send(ConcernUiIntent.Refresh)
-        viewModel.initialized = true
-    }
-    androidx.compose.runtime.LaunchedEffect(accountUid) {
-        if (viewModel.initialized && viewModel.loadedAccountUid != accountUid) {
-            viewModel.loadedAccountUid = accountUid
-            if (accountUid != null) {
-                viewModel.send(ConcernUiIntent.ResetAndRefresh)
-            }
-        }
-    }
+    val accountUid = LocalAccount.current?.uid
+    val viewState by viewModel.uiState.collectAsStateWithLifecycle()
+    val state = viewState.takeIf { it.accountUid == accountUid } ?: ConcernUiState()
     val navigator = LocalNavigator.current
-    val isRefreshing by viewModel.uiState.collectPartialAsState(
-        prop1 = ConcernUiState::isRefreshing,
-        initial = false
-    )
-    val isLoadingMore by viewModel.uiState.collectPartialAsState(
-        prop1 = ConcernUiState::isLoadingMore,
-        initial = false
-    )
-    val nextPageTag by viewModel.uiState.collectPartialAsState(
-        prop1 = ConcernUiState::nextPageTag,
-        initial = ""
-    )
-    val data by viewModel.uiState.collectPartialAsState(
-        prop1 = ConcernUiState::data,
-        initial = persistentListOf()
-    )
-    val hasMore by viewModel.uiState.collectPartialAsState(
-        prop1 = ConcernUiState::hasMore,
-        initial = true
-    )
+    val openThread = rememberOpenFeedThread(navigator)
+    val data = state.data
+    val isRefreshing = state.isRefreshing
+    val isLoadingMore = state.isLoadingMore
+    val hasMore = state.hasMore && state.nextPageTag.isNotEmpty()
     val rules by BlockManager.rules.collectAsStateWithLifecycle()
-    val visibleData = remember(rules, data) {
+    val filters = LocalContentFilters.current
+    val visibleData = remember(rules, data, filters) {
         val snapshot = rules
         if (snapshot == null) emptyList() else data.filter { item ->
-            item.recommendType == 1 && item.threadList?.let { snapshot.forumMatch(it.forumNameForBlock()) == null } == true
+            item.recommendType == 1 && item.threadList?.let {
+                snapshot.forumMatch(it.forumNameForBlock()) == null && !filters.hidesThread(it)
+            } == true
         }
     }
     val blockForum = rememberBlockForumAction()
-    val loadNext = { viewModel.send(ConcernUiIntent.LoadMore(nextPageTag)) }
+    val loadNext: () -> Unit = {
+        if (hasMore && !isRefreshing && !isLoadingMore) {
+            viewModel.send(ConcernUiIntent.LoadMore(state.nextPageTag, state.requestUnix))
+        }
+    }
     val pullRefreshState = rememberPullRefreshState(
         refreshing = isRefreshing,
         onRefresh = { viewModel.send(ConcernUiIntent.Refresh) })
@@ -105,7 +86,7 @@ fun ConcernPage(
         viewModel.send(ConcernUiIntent.Refresh)
     }
 
-    val lazyListState = rememberLazyListState()
+    val lazyListState = key(accountUid) { rememberLazyListState() }
     viewModel.bindScrollToTopEvent(lazyListState = lazyListState)
 
     Box(
@@ -142,22 +123,10 @@ fun ConcernPage(
                                 FeedCard(
                                     item = wrapImmutable(item.threadList!!),
                                     onClick = {
-                                        navigator.navigate(
-                                            ThreadPageDestination(
-                                                it.threadId,
-                                                it.forumId,
-                                                threadInfo = it
-                                            )
-                                        )
+                                        openThread(it.threadId, it.forumId, it, false)
                                     },
                                     onClickReply = {
-                                        navigator.navigate(
-                                            ThreadPageDestination(
-                                                it.threadId,
-                                                it.forumId,
-                                                scrollToReply = true
-                                            )
-                                        )
+                                        openThread(it.threadId, it.forumId, null, true)
                                     },
                                     onAgree = {
                                         viewModel.send(

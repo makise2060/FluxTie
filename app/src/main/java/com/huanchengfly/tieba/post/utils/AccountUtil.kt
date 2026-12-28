@@ -3,13 +3,13 @@ package com.huanchengfly.tieba.post.utils
 import android.content.Context
 import android.content.Intent
 import android.webkit.CookieManager
-import android.widget.Toast
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.staticCompositionLocalOf
 import com.huanchengfly.tieba.post.R
 import com.huanchengfly.tieba.post.api.TiebaApi
@@ -17,6 +17,7 @@ import com.huanchengfly.tieba.post.api.models.LoginBean
 import com.huanchengfly.tieba.post.arch.GlobalEvent
 import com.huanchengfly.tieba.post.arch.emitGlobalEvent
 import com.huanchengfly.tieba.post.models.database.Account
+import com.huanchengfly.tieba.post.ui.feedback.AppFeedback
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -25,8 +26,10 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapConcat
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
@@ -63,14 +66,18 @@ object AccountUtil {
     /**
      * 账号数据是否已完成首轮加载。
      *
-     * 登录态冷启动改为后台读 Room（消除主线程 runBlocking 阻塞），
-     * 依赖账号的启动就绪信号（启动屏退场）必须等此值为 true，避免闪现「未登录」。
+     * 依赖账号的页面应在首轮加载前保持加载态，不将暂时为空的账号误判为未登录。
      */
     val accountsLoaded = MutableStateFlow(false)
 
     /** 供非 Compose 场景挂起等待账号首轮加载完成 */
     suspend fun awaitAccountsLoaded() {
         accountsLoaded.first { it }
+    }
+
+    internal val activeUidChanges: Flow<String?> = flow {
+        awaitAccountsLoaded()
+        emitAll(snapshotFlow { currentAccount?.uid })
     }
 
     val currentAccount
@@ -80,26 +87,17 @@ object AccountUtil {
         get() = mutableAllAccountsState.value
 
     fun init(context: Context) {
-        val loginUser = runCatching {
-            context.getSharedPreferences("accountData", Context.MODE_PRIVATE).getInt("now", -1)
-        }.getOrDefault(-1)
-        if (loginUser == -1) {
-            // 未登录冷启动：账号列表后台补齐（切换账号菜单仅登录态可达）
-            mutableCurrentAccountState.value = null
-            CoroutineScope(Dispatchers.IO).launch {
-                mutableAllAccountsState.value = DatabaseUtil.getAllAccounts()
+        CoroutineScope(Dispatchers.IO).launch {
+            try {
+                val loginUser = context.getSharedPreferences("accountData", Context.MODE_PRIVATE).getInt("now", -1)
+                val accounts = DatabaseUtil.getAllAccounts()
+                mutableAllAccountsState.value = accounts
+                mutableCurrentAccountState.value = accounts.firstOrNull { it.id == loginUser }
+            } catch (error: Exception) {
+                android.util.Log.e(TAG, "Unable to load local accounts", error)
+            } finally {
                 accountsLoaded.value = true
             }
-            return
-        }
-        // 登录态冷启动：主线程不再阻塞等 Room，读账号与账号列表都在 IO 完成，
-        // UI 侧依赖账号的就绪信号需等待 accountsLoaded
-        CoroutineScope(Dispatchers.IO).launch {
-            val account = runCatching { DatabaseUtil.getAccountById(loginUser) }.getOrNull()
-            val all = DatabaseUtil.getAllAccounts()
-            mutableCurrentAccountState.value = account
-            mutableAllAccountsState.value = all
-            accountsLoaded.value = true
         }
     }
 
@@ -121,8 +119,9 @@ object AccountUtil {
         }
     }
 
-    private fun getAccountInfo(accountId: Int): Account {
-        return runBlocking(Dispatchers.IO) { DatabaseUtil.getAccountById(accountId) } ?: Account()
+    private fun getAccountInfo(accountId: Int): Account? {
+        return allAccounts.firstOrNull { it.id == accountId }
+            ?: runBlocking(Dispatchers.IO) { DatabaseUtil.getAccountById(accountId) }
     }
 
     @JvmStatic
@@ -142,16 +141,15 @@ object AccountUtil {
 
     @JvmStatic
     fun switchAccount(context: Context, id: Int): Boolean {
-        context.sendBroadcast(Intent().setAction(ACTION_SWITCH_ACCOUNT))
         val account = runCatching { getAccountInfo(id) }.getOrNull() ?: return false
-        FollowedForumsCache.clear()
-        context.appPreferences.userLikeLastRequestUnix = 0L
+        if (currentAccount?.uid != account.uid) FollowedForumsCache.clear()
+        context.getSharedPreferences("accountData", Context.MODE_PRIVATE).edit().putInt("now", id).apply()
         mutableCurrentAccountState.value = account
+        context.sendBroadcast(Intent().setAction(ACTION_SWITCH_ACCOUNT))
         GlobalScope.launch {
             emitGlobalEvent(GlobalEvent.AccountSwitched)
         }
-        return context.getSharedPreferences("accountData", Context.MODE_PRIVATE).edit()
-            .putInt("now", id).commit()
+        return true
     }
 
     private fun updateAccount(
@@ -256,11 +254,10 @@ object AccountUtil {
         mutableAllAccountsState.value = remaining
         CookieManager.getInstance().removeAllCookies(null)
         FollowedForumsCache.clear()
-        context.appPreferences.userLikeLastRequestUnix = 0L
         if (remaining.isNotEmpty()) {
             val next = remaining[0]
             switchAccount(context, next.id)
-            Toast.makeText(context, "退出登录成功，已切换至账号 " + next.nameShow, Toast.LENGTH_SHORT).show()
+            AppFeedback.show(context, "退出登录成功，已切换至账号 " + next.nameShow)
             return
         }
         mutableCurrentAccountState.value = null
@@ -268,7 +265,7 @@ object AccountUtil {
         GlobalScope.launch {
             emitGlobalEvent(GlobalEvent.AccountSwitched)
         }
-        Toast.makeText(context, R.string.toast_exit_account_success, Toast.LENGTH_SHORT).show()
+        AppFeedback.short(context, R.string.toast_exit_account_success)
     }
 
     fun getSToken(): String? {

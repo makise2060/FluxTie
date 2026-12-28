@@ -1,7 +1,9 @@
 package com.huanchengfly.tieba.post.ui.page.main.home
 
+import android.database.SQLException
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.Stable
+import com.huanchengfly.tieba.post.App
 import com.huanchengfly.tieba.post.api.TiebaApi
 import com.huanchengfly.tieba.post.api.models.CommonResponse
 import com.huanchengfly.tieba.post.api.retrofit.exception.getErrorMessage
@@ -13,8 +15,7 @@ import com.huanchengfly.tieba.post.arch.UiEvent
 import com.huanchengfly.tieba.post.arch.UiIntent
 import com.huanchengfly.tieba.post.arch.UiState
 import com.huanchengfly.tieba.post.models.database.History
-import com.huanchengfly.tieba.post.models.database.TopForum
-import com.huanchengfly.tieba.post.App
+import com.huanchengfly.tieba.post.ui.page.main.latestAccountRequests
 import com.huanchengfly.tieba.post.utils.AccountUtil
 import com.huanchengfly.tieba.post.utils.DatabaseUtil
 import com.huanchengfly.tieba.post.utils.HistoryUtil
@@ -29,18 +30,18 @@ import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.filterIsInstance
 import kotlinx.coroutines.flow.flatMapConcat
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.onStart
-import kotlinx.coroutines.flow.zip
+import kotlinx.coroutines.flow.transform
+import kotlinx.serialization.Serializable
 
 @Stable
 class HomeViewModel : BaseViewModel<HomeUiIntent, HomePartialChange, HomeUiState, HomeUiEvent>() {
-    var loadedAccountUid: String? = null
-
     override fun createInitialState(): HomeUiState = HomeUiState()
 
     override fun createPartialChangeProducer(): PartialChangeProducer<HomeUiIntent, HomePartialChange, HomeUiState> =
@@ -51,69 +52,68 @@ class HomeViewModel : BaseViewModel<HomeUiIntent, HomePartialChange, HomeUiState
             is HomePartialChange.TopForums.Delete.Failure -> CommonUiEvent.Toast(partialChange.errorMessage)
             is HomePartialChange.TopForums.Add.Failure -> CommonUiEvent.Toast(partialChange.errorMessage)
             is HomePartialChange.Unfollow.Failure -> CommonUiEvent.Toast(partialChange.errorMessage)
+            is HomePartialChange.Refresh.Failure -> CommonUiEvent.Toast(partialChange.error.getErrorMessage())
             else -> null
         }
 
     object HomePartialChangeProducer :
         PartialChangeProducer<HomeUiIntent, HomePartialChange, HomeUiState> {
         @OptIn(ExperimentalCoroutinesApi::class)
-        override fun toPartialChangeFlow(intentFlow: Flow<HomeUiIntent>): Flow<HomePartialChange> {
-            return merge(
-                intentFlow.filterIsInstance<HomeUiIntent.Refresh>()
-                    .flatMapConcat { produceRefreshPartialChangeFlow() },
-                intentFlow.filterIsInstance<HomeUiIntent.Clear>()
-                    .map { HomePartialChange.Clear },
-                intentFlow.filterIsInstance<HomeUiIntent.RefreshHistory>()
-                    .flatMapConcat { produceRefreshHistoryPartialChangeFlow() },
-                intentFlow.filterIsInstance<HomeUiIntent.TopForums.Delete>()
-                    .flatMapConcat { it.toPartialChangeFlow() },
-                intentFlow.filterIsInstance<HomeUiIntent.TopForums.Add>()
-                    .flatMapConcat { it.toPartialChangeFlow() },
-                intentFlow.filterIsInstance<HomeUiIntent.Unfollow>()
-                    .flatMapConcat { it.toPartialChangeFlow() },
-                intentFlow.filterIsInstance<HomeUiIntent.ToggleHistory>()
-                    .flatMapConcat { it.toPartialChangeFlow() }
-            )
-        }
-
-        @Suppress("USELESS_CAST")
-        private fun produceRefreshPartialChangeFlow(): Flow<HomePartialChange.Refresh> =
-            HistoryUtil.getFlow(HistoryUtil.TYPE_FORUM, 0).zip(
-                TiebaApi.getInstance().allForumGuideFlow()
-            ) { historyForums, forumGuideBean ->
-                val allLikeForums = forumGuideBean.likeForum
-
-                // 转换 UI 实体
-                val forums = allLikeForums.map {
-                    HomeUiState.Forum(
-                        it.avatar,
-                        it.forumId.toString(),
-                        it.forumName,
-                        it.isSign == 1,
-                        it.levelId.toString(),
-                        it.hotNum
-                    )
+        override fun toPartialChangeFlow(intentFlow: Flow<HomeUiIntent>): Flow<HomePartialChange> =
+            AccountUtil.activeUidChanges.latestAccountRequests { uid ->
+                flow {
+                    emit(HomePartialChange.AccountChanged(uid))
+                    if (uid == null) return@flow
+                    val cached = HomeForumCache.read(App.INSTANCE.cacheDir, uid)
+                    if (!cached.isNullOrEmpty()) {
+                        val pinned = try {
+                            findPinnedForums(cached)
+                        } catch (_: SQLException) {
+                            emptyList()
+                        }
+                        emit(HomePartialChange.CachedForums(cached, pinned))
+                    }
+                    emitAll(merge(
+                        intentFlow.filterIsInstance<HomeUiIntent.Refresh>()
+                            .onStart { emit(HomeUiIntent.Refresh) }
+                            .flatMapLatest { produceRefreshPartialChangeFlow(uid) },
+                        HistoryUtil.getFlow(HistoryUtil.TYPE_FORUM, 0)
+                            .map<List<History>, HomePartialChange> { HomePartialChange.RefreshHistory(it) }
+                            .catch { },
+                        intentFlow.filterIsInstance<HomeUiIntent.TopForums.Delete>()
+                            .flatMapConcat { it.toPartialChangeFlow() },
+                        intentFlow.filterIsInstance<HomeUiIntent.TopForums.Add>()
+                            .flatMapConcat { it.toPartialChangeFlow() },
+                        intentFlow.filterIsInstance<HomeUiIntent.Unfollow>()
+                            .flatMapConcat { it.toPartialChangeFlow(uid) },
+                        intentFlow.filterIsInstance<HomeUiIntent.ToggleHistory>()
+                            .flatMapConcat { it.toPartialChangeFlow() },
+                    ))
                 }
-
-                // 全局缓存更新
-                FollowedForumsCache.updateAll(allLikeForums)
-
-                val topForumsDB = DatabaseUtil.getTopForums().map { it.forumId }.toSet()
-                val topForums = forums.filter { it.forumId in topForumsDB }
-                HomePartialChange.Refresh.Success(
-                    forums,
-                    topForums,
-                    historyForums
-                ) as HomePartialChange.Refresh
             }
+
+        private fun produceRefreshPartialChangeFlow(uid: String): Flow<HomePartialChange.Refresh> =
+            TiebaApi.getInstance().allForumGuideFlow()
+                .transform<_, HomePartialChange.Refresh> { forumGuideBean ->
+                    val allLikeForums = forumGuideBean.likeForum
+                    val forums = allLikeForums.distinctBy { it.forumId }.map {
+                        HomeUiState.Forum(
+                            it.avatar, it.forumId.toString(), it.forumName, it.isSign == 1,
+                            it.levelId.toString(), it.hotNum,
+                        )
+                    }
+
+                    FollowedForumsCache.updateAll(uid, allLikeForums)
+                    emit(HomePartialChange.Refresh.Success(forums, findPinnedForums(forums)))
+                    HomeForumCache.write(App.INSTANCE.cacheDir, uid, forums)
+                }
                 .onStart { emit(HomePartialChange.Refresh.Start) }
                 .catch { emit(HomePartialChange.Refresh.Failure(it)) }
 
-        @Suppress("USELESS_CAST")
-        private fun produceRefreshHistoryPartialChangeFlow(): Flow<HomePartialChange.RefreshHistory> =
-            HistoryUtil.getFlow(HistoryUtil.TYPE_FORUM, 0)
-                .map { HomePartialChange.RefreshHistory.Success(it) as HomePartialChange.RefreshHistory }
-                .catch { emit(HomePartialChange.RefreshHistory.Failure(it)) }
+        private suspend fun findPinnedForums(forums: List<HomeUiState.Forum>): List<HomeUiState.Forum> {
+            val pinnedIds = DatabaseUtil.getTopForums().map { it.forumId }.toHashSet()
+            return forums.filter { it.forumId in pinnedIds }
+        }
 
         private fun HomeUiIntent.TopForums.Delete.toPartialChangeFlow() =
             flow<HomePartialChange.TopForums.Delete> {
@@ -129,9 +129,9 @@ class HomeViewModel : BaseViewModel<HomeUiIntent, HomePartialChange, HomeUiState
             }.flowOn(Dispatchers.IO)
                 .catch { emit(HomePartialChange.TopForums.Add.Failure(it.getErrorMessage())) }
 
-        private fun HomeUiIntent.Unfollow.toPartialChangeFlow() =
+        private fun HomeUiIntent.Unfollow.toPartialChangeFlow(uid: String) =
             flow<HomePartialChange.Unfollow> {
-                val tbs = AccountUtil.getLoginInfo()?.tbs
+                val tbs = AccountUtil.getLoginInfo()?.takeIf { it.uid == uid }?.tbs
                 if (tbs.isNullOrBlank()) {
                     emit(HomePartialChange.Unfollow.Failure("未登录"))
                     return@flow
@@ -140,6 +140,7 @@ class HomeViewModel : BaseViewModel<HomeUiIntent, HomePartialChange, HomeUiState
                     TiebaApi.getInstance()
                         .unlikeForumFlow(forumId, forumName, tbs)
                         .map<CommonResponse, HomePartialChange.Unfollow> {
+                            HomeForumCache.remove(App.INSTANCE.cacheDir, uid, forumId)
                             HomePartialChange.Unfollow.Success(forumId)
                         }
                 )
@@ -155,10 +156,6 @@ class HomeViewModel : BaseViewModel<HomeUiIntent, HomePartialChange, HomeUiState
 sealed interface HomeUiIntent : UiIntent {
     data object Refresh : HomeUiIntent
 
-    data object Clear : HomeUiIntent
-
-    data object RefreshHistory : HomeUiIntent
-
     data class Unfollow(val forumId: String, val forumName: String) : HomeUiIntent
 
     sealed interface TopForums : HomeUiIntent {
@@ -171,13 +168,18 @@ sealed interface HomeUiIntent : UiIntent {
 }
 
 sealed interface HomePartialChange : PartialChange<HomeUiState> {
-    data object Clear : HomePartialChange {
+    data class AccountChanged(val uid: String?) : HomePartialChange {
+        override fun reduce(oldState: HomeUiState): HomeUiState = HomeUiState(accountUid = uid, isLoading = uid != null)
+    }
+
+    data class CachedForums(
+        val forums: List<HomeUiState.Forum>,
+        val topForums: List<HomeUiState.Forum>,
+    ) : HomePartialChange {
         override fun reduce(oldState: HomeUiState): HomeUiState = oldState.copy(
-            isLoading = false,
-            hasLoaded = false,
-            forums = persistentListOf(),
-            topForums = persistentListOf(),
-            error = null,
+            hasLoaded = true,
+            forums = forums.toImmutableList(),
+            topForums = topForums.toImmutableList(),
         )
     }
 
@@ -209,7 +211,6 @@ sealed interface HomePartialChange : PartialChange<HomeUiState> {
                     hasLoaded = true,
                     forums = forums.toImmutableList(),
                     topForums = topForums.toImmutableList(),
-                    historyForums = historyForums.toImmutableList(),
                     error = null
                 )
 
@@ -222,7 +223,6 @@ sealed interface HomePartialChange : PartialChange<HomeUiState> {
         data class Success(
             val forums: List<HomeUiState.Forum>,
             val topForums: List<HomeUiState.Forum>,
-            val historyForums: List<History>,
         ) : Refresh()
 
         data class Failure(
@@ -230,23 +230,9 @@ sealed interface HomePartialChange : PartialChange<HomeUiState> {
         ) : Refresh()
     }
 
-    sealed class RefreshHistory : HomePartialChange {
+    data class RefreshHistory(val historyForums: List<History>) : HomePartialChange {
         override fun reduce(oldState: HomeUiState): HomeUiState =
-            when (this) {
-                is Success -> oldState.copy(
-                    historyForums = historyForums.toImmutableList(),
-                )
-
-                else -> oldState
-            }
-
-        data class Success(
-            val historyForums: List<History>,
-        ) : RefreshHistory()
-
-        data class Failure(
-            val error: Throwable,
-        ) : RefreshHistory()
+            oldState.copy(historyForums = historyForums.toImmutableList())
     }
 
     sealed interface TopForums : HomePartialChange {
@@ -293,6 +279,7 @@ sealed interface HomePartialChange : PartialChange<HomeUiState> {
 
 @Immutable
 data class HomeUiState(
+    val accountUid: String? = null,
     val isLoading: Boolean = false,
     val hasLoaded: Boolean = false,
     val forums: ImmutableList<Forum> = persistentListOf(),
@@ -302,6 +289,7 @@ data class HomeUiState(
     val error: Throwable? = null,
 ) : UiState {
     @Immutable
+    @Serializable
     data class Forum(
         val avatar: String,
         val forumId: String,

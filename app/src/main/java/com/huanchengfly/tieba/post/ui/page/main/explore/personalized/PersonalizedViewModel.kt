@@ -20,10 +20,11 @@ import com.huanchengfly.tieba.post.arch.UiState
 import com.huanchengfly.tieba.post.arch.wrapImmutable
 import com.huanchengfly.tieba.post.models.DislikeBean
 import com.huanchengfly.tieba.post.repository.PersonalizedRepository
+import com.huanchengfly.tieba.post.ui.page.main.latestAccountRequests
 import com.huanchengfly.tieba.post.ui.models.ThreadItemData
 import com.huanchengfly.tieba.post.ui.models.distinctById
 import com.huanchengfly.tieba.post.utils.appPreferences
-import com.huanchengfly.tieba.post.utils.FollowedForumsCache
+import com.huanchengfly.tieba.post.utils.AccountUtil
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
@@ -31,10 +32,14 @@ import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.filterIsInstance
 import kotlinx.coroutines.flow.flatMapConcat
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.merge
+import kotlinx.coroutines.flow.onCompletion
 import kotlinx.coroutines.flow.onStart
 import javax.inject.Inject
 
@@ -42,8 +47,6 @@ import javax.inject.Inject
 @HiltViewModel
 class PersonalizedViewModel @Inject constructor() :
     BaseViewModel<PersonalizedUiIntent, PersonalizedPartialChange, PersonalizedUiState, PersonalizedUiEvent>() {
-    var loadedAccountUid: String? = null
-
     override fun createInitialState(): PersonalizedUiState = PersonalizedUiState()
 
     override fun createPartialChangeProducer(): PartialChangeProducer<PersonalizedUiIntent, PersonalizedPartialChange, PersonalizedUiState> =
@@ -53,9 +56,8 @@ class PersonalizedViewModel @Inject constructor() :
         when (partialChange) {
             is PersonalizedPartialChange.Refresh.Failure -> CommonUiEvent.Toast(partialChange.error.getErrorMessage())
             is PersonalizedPartialChange.LoadMore.Failure -> CommonUiEvent.Toast(partialChange.error.getErrorMessage())
-            is PersonalizedPartialChange.Refresh.Success -> PersonalizedUiEvent.RefreshSuccess(
-                partialChange.data.size
-            )
+            is PersonalizedPartialChange.Refresh.Success ->
+                if (partialChange.replace) null else PersonalizedUiEvent.RefreshSuccess(partialChange.data.size)
 
             else -> null
         }
@@ -63,15 +65,26 @@ class PersonalizedViewModel @Inject constructor() :
     private object ExplorePartialChangeProducer : PartialChangeProducer<PersonalizedUiIntent, PersonalizedPartialChange, PersonalizedUiState> {
         @OptIn(ExperimentalCoroutinesApi::class)
         override fun toPartialChangeFlow(intentFlow: Flow<PersonalizedUiIntent>): Flow<PersonalizedPartialChange> =
-            merge(
-                intentFlow.filterIsInstance<PersonalizedUiIntent.Refresh>().flatMapConcat { produceRefreshPartialChange(replace = false) },
-                intentFlow.filterIsInstance<PersonalizedUiIntent.ResetAndRefresh>().flatMapConcat { produceRefreshPartialChange(replace = true) },
-                intentFlow.filterIsInstance<PersonalizedUiIntent.LoadMore>().flatMapConcat { it.producePartialChange() },
-                intentFlow.filterIsInstance<PersonalizedUiIntent.Dislike>().flatMapConcat { it.producePartialChange() },
-                intentFlow.filterIsInstance<PersonalizedUiIntent.Agree>().flatMapConcat { it.producePartialChange() },
-            )
+            AccountUtil.activeUidChanges.latestAccountRequests { uid ->
+                flow {
+                    emit(PersonalizedPartialChange.AccountChanged(uid))
+                    emitAll(merge(
+                        intentFlow.filterIsInstance<PersonalizedUiIntent.Refresh>()
+                            .map { false }
+                            .onStart { emit(true) }
+                            .flatMapLatest { replace ->
+                                produceRefreshPartialChange(replace).onCompletion { error ->
+                                    if (error == null) emitAll(intentFlow.filterIsInstance<PersonalizedUiIntent.LoadMore>()
+                                        .flatMapConcat { it.producePartialChange() })
+                                }
+                            },
+                        intentFlow.filterIsInstance<PersonalizedUiIntent.Dislike>().flatMapConcat { it.producePartialChange() },
+                        intentFlow.filterIsInstance<PersonalizedUiIntent.Agree>().flatMapConcat { it.producePartialChange() },
+                    ))
+                }
+            }
 
-        private fun produceRefreshPartialChange(replace: Boolean): Flow<PersonalizedPartialChange.Refresh> =
+        private fun produceRefreshPartialChange(replace: Boolean): Flow<PersonalizedPartialChange> =
             PersonalizedRepository
                 .personalizedFlow(1, 1)
                 .map<PersonalizedResponse, PersonalizedPartialChange.Refresh> { response ->
@@ -80,11 +93,6 @@ class PersonalizedViewModel @Inject constructor() :
                             !App.INSTANCE.appPreferences.blockVideo || it.get { videoInfo } == null
                         }
                         .filter { it.get { ala_info } == null }
-                        // 过滤未关注的吧
-                        .filter {
-                            val showFollowedOnly = App.INSTANCE.appPreferences.showFollowedOnly
-                            !showFollowedOnly || FollowedForumsCache.isFollowed(it.get { forumId })
-                        }
                     val threadPersonalizedData = response.data_?.thread_personalized ?: emptyList()
                     PersonalizedPartialChange.Refresh.Success(
                         data = data.map { thread ->
@@ -96,7 +104,7 @@ class PersonalizedViewModel @Inject constructor() :
                         replace = replace,
                     )
                 }
-                .onStart { emit(if (replace) PersonalizedPartialChange.Refresh.ResetStart else PersonalizedPartialChange.Refresh.Start) }
+                .onStart { emit(PersonalizedPartialChange.Refresh.Start) }
                 .catch { emit(PersonalizedPartialChange.Refresh.Failure(it)) }
 
         private fun PersonalizedUiIntent.LoadMore.producePartialChange(): Flow<PersonalizedPartialChange.LoadMore> =
@@ -108,11 +116,6 @@ class PersonalizedViewModel @Inject constructor() :
                             !App.INSTANCE.appPreferences.blockVideo || it.get { videoInfo } == null
                         }
                         .filter { it.get { ala_info } == null }
-                        // 过滤未关注的吧
-                        .filter {
-                            val showFollowedOnly = App.INSTANCE.appPreferences.showFollowedOnly
-                            !showFollowedOnly || FollowedForumsCache.isFollowed(it.get { forumId })
-                        }
                     val threadPersonalizedData = response.data_?.thread_personalized ?: emptyList()
                     PersonalizedPartialChange.LoadMore.Success(
                         currentPage = page,
@@ -163,8 +166,6 @@ class PersonalizedViewModel @Inject constructor() :
 sealed interface PersonalizedUiIntent : UiIntent {
     data object Refresh : PersonalizedUiIntent
 
-    data object ResetAndRefresh : PersonalizedUiIntent
-
     data class LoadMore(val page: Int) : PersonalizedUiIntent
 
     data class Agree(
@@ -182,6 +183,9 @@ sealed interface PersonalizedUiIntent : UiIntent {
 }
 
 sealed interface PersonalizedPartialChange : PartialChange<PersonalizedUiState> {
+    data class AccountChanged(val uid: String?) : PersonalizedPartialChange {
+        override fun reduce(oldState: PersonalizedUiState): PersonalizedUiState = PersonalizedUiState(accountUid = uid)
+    }
     sealed class Agree private constructor() : PersonalizedPartialChange {
         private fun List<ThreadItemData>.updateAgreeStatus(
             threadId: Long,
@@ -293,15 +297,7 @@ sealed interface PersonalizedPartialChange : PartialChange<PersonalizedUiState> 
     sealed class Refresh private constructor() : PersonalizedPartialChange {
         override fun reduce(oldState: PersonalizedUiState): PersonalizedUiState =
             when (this) {
-                Start -> oldState.copy(isRefreshing = true)
-                ResetStart -> oldState.copy(
-                    isRefreshing = true,
-                    currentPage = 1,
-                    data = persistentListOf(),
-                    refreshPosition = 0,
-                    hiddenThreadIds = persistentListOf(),
-                    error = null,
-                )
+                Start -> oldState.copy(isRefreshing = true, isLoadingMore = false)
                 is Success -> {
                     val oldSize = oldState.data.size
                     val newData = if (replace) {
@@ -325,8 +321,6 @@ sealed interface PersonalizedPartialChange : PartialChange<PersonalizedUiState> 
             }
 
         data object Start : Refresh()
-
-        data object ResetStart : Refresh()
 
         data class Success(
             val data: List<ThreadItemData>,
@@ -369,6 +363,7 @@ sealed interface PersonalizedPartialChange : PartialChange<PersonalizedUiState> 
 }
 
 data class PersonalizedUiState(
+    val accountUid: String? = null,
     val isRefreshing: Boolean = true,
     val isLoadingMore: Boolean = false,
     val error: ImmutableHolder<Throwable>? = null,

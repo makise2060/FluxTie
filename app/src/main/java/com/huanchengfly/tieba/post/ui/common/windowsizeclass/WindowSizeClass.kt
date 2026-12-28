@@ -34,7 +34,9 @@ class WindowSizeClass private constructor(
          * @return [WindowSizeClass] corresponding to the given width and height
          */
         @TestOnly
-        fun calculateFromSize(size: DpSize): WindowSizeClass {
+        fun calculateFromSize(size: DpSize): WindowSizeClass = forContent(size)
+
+        internal fun forContent(size: DpSize): WindowSizeClass {
             val windowWidthSizeClass = WindowWidthSizeClass.fromWidth(size.width)
             val windowHeightSizeClass = WindowHeightSizeClass.fromHeight(size.height)
             return WindowSizeClass(windowWidthSizeClass, windowHeightSizeClass)

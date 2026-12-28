@@ -79,8 +79,8 @@ import com.huanchengfly.tieba.post.ui.common.windowsizeclass.WindowHeightSizeCla
 import com.huanchengfly.tieba.post.ui.common.windowsizeclass.WindowWidthSizeClass
 import com.huanchengfly.tieba.post.ui.page.ProvideNavigator
 import com.huanchengfly.tieba.post.ui.page.main.explore.ExplorePage
+import com.huanchengfly.tieba.post.ui.page.main.adaptive.AdaptiveExploreReader
 import com.huanchengfly.tieba.post.ui.page.main.home.HomePage
-import com.huanchengfly.tieba.post.ui.page.main.home.HomeUiIntent
 import com.huanchengfly.tieba.post.ui.page.main.home.HomeViewModel
 import com.huanchengfly.tieba.post.ui.page.main.notifications.NotificationsPage
 import com.huanchengfly.tieba.post.ui.page.destinations.SearchPageDestination
@@ -103,7 +103,6 @@ import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 import com.huanchengfly.tieba.post.utils.AccountUtil
-import com.huanchengfly.tieba.post.utils.AccountUtil.LocalAccount
 
 /** 底栏「消息」tab 的 id：外部入口（通知、快捷方式）按 id 定位，避免 hideExplore 造成的索引漂移。 */
 const val MAIN_TAB_ID_NOTIFICATION = "notification"
@@ -161,7 +160,6 @@ fun MainPage(
     viewModel: MainViewModel = pageViewModel<MainUiIntent, MainViewModel>(emptyList()),
 ) {
     val windowSizeClass = LocalWindowSizeClass.current
-    val account = LocalAccount.current
     val windowHeightSizeClass by rememberUpdatedState(newValue = windowSizeClass.heightSizeClass)
     val windowWidthSizeClass by rememberUpdatedState(newValue = windowSizeClass.widthSizeClass)
     val foldingDevicePosture by LocalDevicePosture.current
@@ -213,9 +211,7 @@ fun MainPage(
         }
     }
 
-    val homeViewModel = if (account != null) {
-        pageViewModel<HomeUiIntent, HomeViewModel>(listOf(HomeUiIntent.Refresh))
-    } else pageViewModel()
+    val homeViewModel = pageViewModel<HomeViewModel>()
 
     val coroutineScope = rememberCoroutineScope()
     val themeColors = ExtendedTheme.colors
@@ -245,7 +241,7 @@ fun MainPage(
                     },
                     title = { stringResource(id = R.string.title_explore) },
                     content = {
-                        ExplorePage()
+                        AdaptiveExploreReader(navigator) { ExplorePage() }
                     }
                 ),
                 NavigationItem(
@@ -429,7 +425,11 @@ fun MainPage(
                     // 悬浮模式:bottomBar 槽留空,M2 Scaffold 内容自然 edge-to-edge,
                     // 底部由各列表的 LocalMainBottomInsets 呼吸位接管
                     bottomBar = {
-                        AnimatedVisibility(visible = fixedBottomLayout) {
+                        AnimatedVisibility(
+                            visible = fixedBottomLayout,
+                            enter = if (reducedMotion) EnterTransition.None else fadeIn(tween(MotionTokens.DurationNormal)),
+                            exit = if (reducedMotion) ExitTransition.None else fadeOut(tween(MotionTokens.DurationExit)),
+                        ) {
                             BottomNavigation(
                                 currentPosition = safeCurrentPosition,
                                 onChangePosition = onChangePosition,
@@ -450,13 +450,14 @@ fun MainPage(
                             )
                     ) {
                         AnimatedContent(
-                            targetState = safeCurrentPosition,
+                            targetState = navigationItems[safeCurrentPosition],
+                            contentKey = { it.id },
                             transitionSpec = {
                                 if (reducedMotionState.value) {
                                     EnterTransition.None togetherWith ExitTransition.None
                                 } else {
-                                    (fadeIn(tween(durationMillis = MotionTokens.DurationNormal, delayMillis = 60, easing = MotionTokens.EasingEnter)) togetherWith
-                                            fadeOut(tween(durationMillis = MotionTokens.DurationExit, easing = MotionTokens.EasingExit)))
+                                    fadeIn(tween(MotionTokens.DurationNormal, easing = MotionTokens.EasingStandard)) togetherWith
+                                        fadeOut(tween(MotionTokens.DurationNormal, easing = MotionTokens.EasingStandard))
                                 }
                             },
                             label = "mainPageContent",
@@ -468,10 +469,9 @@ fun MainPage(
                                     } else Modifier
                                 ),
                         ) { page ->
-                            val safePage = page.coerceIn(0, navigationItems.lastIndex)
                             Box(modifier = Modifier.padding(paddingValues)) {
-                                saveableStateHolder.SaveableStateProvider(navigationItems[safePage].id) {
-                                    navigationItems[safePage].content()
+                                saveableStateHolder.SaveableStateProvider(page.id) {
+                                    page.content()
                                 }
                             }
                         }

@@ -2,15 +2,12 @@ package com.huanchengfly.tieba.post.ui.page.main.explore.personalized
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterTransition
-import androidx.compose.animation.core.FastOutLinearInEasing
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.LinearOutSlowInEasing
+import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -38,37 +35,48 @@ import androidx.compose.material.pullrefresh.pullRefresh
 import androidx.compose.material.pullrefresh.rememberPullRefreshState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.key
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.huanchengfly.tieba.post.R
+import com.huanchengfly.tieba.post.collectPreferenceAsState
+import com.huanchengfly.tieba.post.dataStore
+import com.huanchengfly.tieba.post.ui.common.ImageRequestWarmup
+import com.huanchengfly.tieba.post.ui.common.imageRequestWindow
+import com.huanchengfly.tieba.post.utils.ImageUtil
+import com.huanchengfly.tieba.post.ui.common.LocalContentFilters
 import com.huanchengfly.tieba.post.api.models.protos.ThreadInfo
 import com.huanchengfly.tieba.post.api.models.protos.User
 import com.huanchengfly.tieba.post.api.models.protos.personalized.DislikeReason
 import com.huanchengfly.tieba.post.arch.CommonUiEvent.ScrollToTop.bindScrollToTopEvent
 import com.huanchengfly.tieba.post.arch.GlobalEvent
 import com.huanchengfly.tieba.post.arch.ImmutableHolder
-import com.huanchengfly.tieba.post.arch.collectPartialAsState
 import com.huanchengfly.tieba.post.arch.onEvent
 import com.huanchengfly.tieba.post.arch.onGlobalEvent
 import com.huanchengfly.tieba.post.arch.pageViewModel
 import com.huanchengfly.tieba.post.ui.common.theme.compose.ExtendedTheme
+import com.huanchengfly.tieba.post.ui.common.anim.LocalReducedMotion
+import com.huanchengfly.tieba.post.ui.common.anim.MotionTokens
 import com.huanchengfly.tieba.post.ui.page.main.LocalMainBottomInsets
 import com.huanchengfly.tieba.post.ui.common.theme.compose.pullRefreshIndicator
 import com.huanchengfly.tieba.post.ui.models.ThreadItemData
 import com.huanchengfly.tieba.post.ui.page.LocalNavigator
 import com.huanchengfly.tieba.post.ui.page.destinations.ForumPageDestination
-import com.huanchengfly.tieba.post.ui.page.destinations.ThreadPageDestination
+import com.huanchengfly.tieba.post.ui.page.main.adaptive.rememberOpenFeedThread
 import com.huanchengfly.tieba.post.ui.page.destinations.UserProfilePageDestination
 import com.huanchengfly.tieba.post.ui.widgets.compose.BlockTip
 import com.huanchengfly.tieba.post.ui.widgets.compose.PullRefreshLogoIndicator
@@ -78,13 +86,14 @@ import com.huanchengfly.tieba.post.ui.widgets.compose.ErrorScreen
 import com.huanchengfly.tieba.post.ui.widgets.compose.ForumFilteredEmpty
 import com.huanchengfly.tieba.post.ui.widgets.compose.FeedCard
 import com.huanchengfly.tieba.post.ui.widgets.compose.feedCardListSpacing
-import com.huanchengfly.tieba.post.ui.widgets.compose.LazyLoad
 import com.huanchengfly.tieba.post.ui.widgets.compose.LoadMoreLayout
 import com.huanchengfly.tieba.post.ui.widgets.compose.MyLazyColumn
 import com.huanchengfly.tieba.post.ui.widgets.compose.rememberBlockForumAction
 import com.huanchengfly.tieba.post.ui.widgets.compose.states.StateScreen
 import com.huanchengfly.tieba.post.utils.BlockManager
 import com.huanchengfly.tieba.post.utils.BlockRules
+import com.huanchengfly.tieba.post.utils.AccountUtil.LocalAccount
+import com.huanchengfly.tieba.post.utils.FollowedForumsCache
 import com.huanchengfly.tieba.post.utils.forumNameForBlock
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
@@ -97,51 +106,32 @@ import kotlinx.coroutines.launch
 fun PersonalizedPage(
     viewModel: PersonalizedViewModel = pageViewModel()
 ) {
-    val accountUid = com.huanchengfly.tieba.post.utils.AccountUtil.LocalAccount.current?.uid
-    LazyLoad(loaded = viewModel.initialized) {
-        viewModel.loadedAccountUid = accountUid
-        viewModel.send(PersonalizedUiIntent.Refresh)
-        viewModel.initialized = true
-    }
-    LaunchedEffect(accountUid) {
-        if (viewModel.initialized && viewModel.loadedAccountUid != accountUid) {
-            viewModel.loadedAccountUid = accountUid
-            viewModel.send(PersonalizedUiIntent.ResetAndRefresh)
-        }
-    }
+    val accountUid = LocalAccount.current?.uid
+    val viewState by viewModel.uiState.collectAsStateWithLifecycle()
+    val state = viewState.takeIf { it.accountUid == accountUid } ?: PersonalizedUiState()
     val navigator = LocalNavigator.current
-    val isRefreshing by viewModel.uiState.collectPartialAsState(
-        prop1 = PersonalizedUiState::isRefreshing,
-        initial = false
-    )
-    val isLoadingMore by viewModel.uiState.collectPartialAsState(
-        prop1 = PersonalizedUiState::isLoadingMore,
-        initial = false
-    )
-    val currentPage by viewModel.uiState.collectPartialAsState(
-        prop1 = PersonalizedUiState::currentPage,
-        initial = 1
-    )
-    val data by viewModel.uiState.collectPartialAsState(
-        prop1 = PersonalizedUiState::data,
-        initial = persistentListOf()
-    )
-    val error by viewModel.uiState.collectPartialAsState(
-        prop1 = PersonalizedUiState::error,
-        initial = null
-    )
-    val refreshPosition by viewModel.uiState.collectPartialAsState(
-        prop1 = PersonalizedUiState::refreshPosition,
-        initial = 0
-    )
-    val hiddenThreadIds by viewModel.uiState.collectPartialAsState(
-        prop1 = PersonalizedUiState::hiddenThreadIds,
-        initial = persistentListOf()
-    )
+    val openThread = rememberOpenFeedThread(navigator)
+    val isRefreshing = state.isRefreshing
+    val isLoadingMore = state.isLoadingMore
+    val currentPage = state.currentPage
+    val data = state.data
+    val error = state.error
+    val refreshPosition = state.refreshPosition
+    val hiddenThreadIds = state.hiddenThreadIds
+    val reducedMotion = LocalReducedMotion.current
     val rules by BlockManager.rules.collectAsStateWithLifecycle()
-    val visibleData = remember(data, rules) {
+    val filters = LocalContentFilters.current
+    val showFollowedOnly by LocalContext.current.dataStore.collectPreferenceAsState(booleanPreferencesKey("showFollowedOnly"), false)
+    val followedForums by FollowedForumsCache.snapshots.collectAsStateWithLifecycle()
+    val forumIds = followedForums.forums.keys.takeIf { followedForums.uid == accountUid }.orEmpty()
+    val visibleData = remember(data, rules, filters, showFollowedOnly, forumIds) {
         val snapshot = rules
-        if (snapshot == null) persistentListOf() else data.filterNot { snapshot.forumMatch(it.thread.get { forumNameForBlock() }) != null }.toImmutableList()
+        if (snapshot == null) persistentListOf() else data.filterNot { item ->
+            item.thread.get {
+                snapshot.forumMatch(forumNameForBlock()) != null || filters.hidesThread(this) ||
+                    (showFollowedOnly && forumId !in forumIds)
+            }
+        }.toImmutableList()
     }
     val visibleRefreshPosition = remember(visibleData, data, refreshPosition) {
         val precedingIds = data.take(refreshPosition.coerceAtLeast(0)).map { it.thread.get { id } }.toSet()
@@ -152,29 +142,22 @@ fun PersonalizedPage(
         refreshing = isRefreshing,
         onRefresh = { viewModel.send(PersonalizedUiIntent.Refresh) }
     )
-    val lazyListState = rememberLazyListState()
+    val lazyListState = key(accountUid) { rememberLazyListState() }
     viewModel.bindScrollToTopEvent(lazyListState = lazyListState)
-    val isEmpty by remember {
-        derivedStateOf {
-            data.isEmpty()
-        }
+    val loadNext: () -> Unit = {
+        if (!isRefreshing && !isLoadingMore) viewModel.send(PersonalizedUiIntent.LoadMore(currentPage + 1))
     }
-    val isError by remember {
-        derivedStateOf {
-            error != null
-        }
-    }
-    var refreshCount by remember {
+    var refreshCount by remember(accountUid) {
         mutableIntStateOf(0)
     }
-    var showRefreshTip by remember {
+    var showRefreshTip by remember(accountUid) {
         mutableStateOf(false)
     }
 
     onGlobalEvent<GlobalEvent.Refresh>(
         filter = { it.key == "personalized" }
     ) {
-        if(!isRefreshing) viewModel.send(PersonalizedUiIntent.Refresh)
+        viewModel.send(PersonalizedUiIntent.Refresh)
     }
     viewModel.onEvent<PersonalizedUiEvent.RefreshSuccess> {
         refreshCount = it.count
@@ -202,10 +185,11 @@ fun PersonalizedPage(
 //        }
 //    }
     StateScreen(
-        modifier = Modifier.fillMaxSize(),
-        isEmpty = isEmpty,
-        isError = isError,
+        modifier = Modifier.fillMaxSize().pullRefresh(pullRefreshState),
+        isEmpty = data.isEmpty(),
+        isError = error != null,
         isLoading = isRefreshing,
+        clickToReload = true,
         onReload = { viewModel.send(PersonalizedUiIntent.Refresh) },
         errorScreen = {
             error?.let {
@@ -215,10 +199,10 @@ fun PersonalizedPage(
             }
         }
     ) {
-        Box(modifier = Modifier.pullRefresh(pullRefreshState)) {
+        Box {
             LoadMoreLayout(
                 isLoading = isLoadingMore,
-                onLoadMore = { viewModel.send(PersonalizedUiIntent.LoadMore(currentPage + 1)) },
+                onLoadMore = loadNext,
                 loadEnd = false,
                 lazyListState = lazyListState,
                 isEmpty = visibleData.isEmpty(),
@@ -228,7 +212,7 @@ fun PersonalizedPage(
                 if (visibleData.isEmpty() && data.isNotEmpty() && rules != null) {
                     ForumFilteredEmpty(
                         modifier = Modifier.align(Alignment.Center),
-                        onNext = { viewModel.send(PersonalizedUiIntent.LoadMore(currentPage + 1)) },
+                        onNext = loadNext,
                         loading = isLoadingMore,
                     )
                 } else FeedList(
@@ -239,22 +223,10 @@ fun PersonalizedPage(
                     rules = rules,
                     onBlockForum = blockForum,
                     onItemClick = {
-                        navigator.navigate(
-                            ThreadPageDestination(
-                                it.id,
-                                it.forumId,
-                                threadInfo = it
-                            )
-                        )
+                        openThread(it.id, it.forumId, it, false)
                     },
                     onItemReplyClick = {
-                        navigator.navigate(
-                            ThreadPageDestination(
-                                it.id,
-                                it.forumId,
-                                scrollToReply = true
-                            )
-                        )
+                        openThread(it.id, it.forumId, null, true)
                     },
                     onAgree = {
                         viewModel.send(
@@ -291,10 +263,11 @@ fun PersonalizedPage(
 
             AnimatedVisibility(
                 visible = showRefreshTip,
-                enter = fadeIn(tween(200, easing = LinearOutSlowInEasing)) +
-                        slideInVertically(tween(250, easing = FastOutSlowInEasing)) { -it / 2 },
-                exit = fadeOut(tween(150, easing = FastOutLinearInEasing)) +
-                        slideOutVertically(tween(200, easing = FastOutSlowInEasing)) { -it / 2 },
+                enter = if (reducedMotion) EnterTransition.None else
+                    fadeIn(tween(MotionTokens.DurationNormal, easing = MotionTokens.EasingEnter)) +
+                        slideInVertically(tween(MotionTokens.DurationNormal, easing = MotionTokens.EasingStandard)) { -it / 2 },
+                exit = if (reducedMotion) ExitTransition.None else
+                    fadeOut(tween(MotionTokens.DurationExit, easing = MotionTokens.EasingExit)),
                 modifier = Modifier.align(Alignment.TopCenter)
             ) {
                 RefreshTip(refreshCount = refreshCount)
@@ -343,6 +316,26 @@ private fun FeedList(
     val data = dataProvider()
     val refreshPosition = refreshPositionProvider()
     val hiddenThreadIds = hiddenThreadIdsProvider()
+    val context = LocalContext.current
+    val latestData by rememberUpdatedState(data)
+    val latestRules by rememberUpdatedState(rules)
+    val latestHidden by rememberUpdatedState(hiddenThreadIds)
+    LaunchedEffect(state, context) {
+        snapshotFlow {
+            val loadedRules = latestRules ?: return@snapshotFlow emptyList()
+            val source = latestData
+            val visible = state.layoutInfo.visibleItemsInfo
+            val first = visible.firstOrNull()?.index ?: return@snapshotFlow emptyList()
+            val last = visible.last().index
+            imageRequestWindow(first, last, source.size).mapNotNull { index ->
+                val thread = source[index].thread.get()
+                if (thread.threadId in latestHidden || loadedRules.threadMatch(thread) != null || thread.videoInfo != null) return@mapNotNull null
+                thread.media.firstOrNull()?.let { media ->
+                    ImageUtil.getUrl(context, true, media.originPic, media.bigPic, media.dynamicPic, media.srcPic)
+                }
+            }
+        }.collect { urls -> ImageRequestWarmup.submit(context, urls) }
+    }
 
     MyLazyColumn(
         state = state,

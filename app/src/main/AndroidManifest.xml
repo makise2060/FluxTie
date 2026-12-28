@@ -129,7 +129,7 @@
 
         <activity
             android:name=".MainActivityV2"
-            android:configChanges="screenSize|screenLayout|orientation|smallestScreenSize|keyboard|navigation|keyboardHidden"
+            android:configChanges="screenSize|screenLayout|orientation|smallestScreenSize|keyboard|navigation|keyboardHidden|uiMode"
             android:enableOnBackInvokedCallback="true"
             android:enabled="true"
             android:exported="true"
@@ -151,10 +151,34 @@
             </intent-filter>
         </activity>
 
-        <!-- 默认桌面图标别名：浅色模式（C1 主帖与液态玻璃回帖，与 MainActivityV2 解耦，切图标永不禁用宿主 Activity） -->
         <activity-alias
             android:name=".MainActivityIconDefault"
             android:enabled="true"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_auto"
+            android:roundIcon="@mipmap/ic_launcher_auto_round"
+            android:targetActivity=".MainActivityV2">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:scheme="tblite" />
+            </intent-filter>
+            <intent-filter>
+                <data android:host="unidispatch" android:scheme="com.baidu.tieba" />
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+            </intent-filter>
+            <meta-data android:name="android.app.shortcuts" android:resource="@xml/shortcut_new" />
+        </activity-alias>
+
+        <activity-alias
+            android:name=".MainActivityIconLight"
+            android:enabled="false"
             android:exported="true"
             android:icon="@mipmap/ic_launcher_new"
             android:roundIcon="@mipmap/ic_launcher_new_round"

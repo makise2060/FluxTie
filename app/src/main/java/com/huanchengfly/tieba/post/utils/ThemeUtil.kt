@@ -1,6 +1,7 @@
 package com.huanchengfly.tieba.post.utils
 
 import android.app.Activity
+import android.app.UiModeManager
 import android.content.Context
 import android.content.res.ColorStateList
 import android.graphics.Color
@@ -17,6 +18,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.coordinatorlayout.widget.CoordinatorLayout
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.booleanPreferencesKey
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.swiperefreshlayout.widget.SwipeRefreshLayout
 import com.github.panpf.sketch.fetch.newFileUri
 import com.github.panpf.sketch.request.DisplayRequest
@@ -53,6 +57,7 @@ object ThemeUtil {
 
     const val KEY_THEME = "theme"
     const val KEY_DARK_THEME = "dark_theme"
+    const val KEY_FOLLOW_SYSTEM_NIGHT = "follow_system_night"
     const val KEY_OLD_THEME = "old_theme"
     const val KEY_USE_DYNAMIC_THEME = "useDynamicColorTheme"
     const val KEY_SWITCH_REASON = "switch_reason"
@@ -122,6 +127,32 @@ object ThemeUtil {
         }
         dataStore.putString(KEY_THEME, newTheme)
         themeState.value = newTheme
+    }
+
+    internal fun splashNightMode(followSystem: Boolean, theme: String): Int = when {
+        followSystem -> UiModeManager.MODE_NIGHT_AUTO
+        isNightMode(theme) -> UiModeManager.MODE_NIGHT_YES
+        else -> UiModeManager.MODE_NIGHT_NO
+    }
+
+    internal suspend fun setAppearanceMode(followSystem: Boolean, useDark: Boolean) {
+        val themeKey = stringPreferencesKey(KEY_THEME)
+        val oldThemeKey = stringPreferencesKey(KEY_OLD_THEME)
+        val applied = dataStore.edit { preferences ->
+            val current = preferences[themeKey] ?: THEME_CUSTOM
+            val wasDark = isNightMode(current)
+            preferences[booleanPreferencesKey(KEY_FOLLOW_SYSTEM_NIGHT)] = followSystem
+            when {
+                useDark && !wasDark -> {
+                    preferences[oldThemeKey] = current
+                    preferences[themeKey] = preferences[stringPreferencesKey(KEY_DARK_THEME)] ?: THEME_AMOLED_DARK
+                }
+                !useDark && wasDark -> {
+                    preferences[themeKey] = preferences[oldThemeKey]?.takeUnless(::isNightMode) ?: THEME_CUSTOM
+                }
+            }
+        }
+        themeState.value = applied[themeKey] ?: THEME_CUSTOM
     }
 
     fun switchDynamicTheme() {

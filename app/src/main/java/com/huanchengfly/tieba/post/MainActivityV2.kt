@@ -455,7 +455,10 @@ class MainActivityV2 : BaseComposeActivity() {
         super.onCreate(savedInstanceState)
         splash.setKeepOnScreenCondition { !localScreenReady && SystemClock.uptimeMillis() < splashDeadline }
         StartupMetrics.mark("activity_created")
-        window.setBackgroundDrawableResource(R.color.colorSplashBg)
+        val splashDark = if (appPreferences.followSystemNight) App.isSystemNight else ThemeUtil.isNightMode()
+        window.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(
+            if (splashDark) android.graphics.Color.BLACK else android.graphics.Color.WHITE,
+        ))
         window.decorView.doOnPreDraw { view ->
             view.post {
                 firstPreDraw.complete(Unit)

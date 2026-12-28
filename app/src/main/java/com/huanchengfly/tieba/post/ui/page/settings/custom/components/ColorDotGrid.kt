@@ -58,7 +58,7 @@ internal fun ColorDotGrid(
 ) {
     val currentArgb = remember(currentSeedHex) { parseColorHexOrNull(currentSeedHex) }
     FlowRow(
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally),
         verticalArrangement = Arrangement.spacedBy(12.dp),
         modifier = Modifier.fillMaxWidth().padding(16.dp),
     ) {

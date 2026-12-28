@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.ColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.getValue
@@ -25,7 +26,7 @@ import kotlinx.coroutines.withContext
 internal data class PaletteTones(val primary: Color, val secondary: Color, val tertiary: Color)
 
 private data class PreviewKey(val seed: Color, val isNight: Boolean, val style: PaletteStyle, val isAmoled: Boolean)
-private val previewCache = LruCache<PreviewKey, PaletteTones>(96)
+private val previewCache = LruCache<PreviewKey, ColorScheme>(96)
 private val previewDispatcher = Dispatchers.Default.limitedParallelism(2)
 
 @Composable
@@ -34,10 +35,20 @@ internal fun palettePreview(
     isNight: Boolean,
     style: PaletteStyle,
     isAmoled: Boolean = false,
-): PaletteTones? {
+): PaletteTones? = palettePreviewScheme(seed, isNight, style, isAmoled)?.let {
+    PaletteTones(it.primary, it.secondary, it.tertiary)
+}
+
+@Composable
+internal fun palettePreviewScheme(
+    seed: Color,
+    isNight: Boolean,
+    style: PaletteStyle,
+    isAmoled: Boolean,
+): ColorScheme? {
     val request = PreviewKey(seed, isNight, style, isAmoled)
     return key(request) {
-        val tones by produceState<PaletteTones?>(previewCache.get(request), request) {
+        val scheme by produceState<ColorScheme?>(previewCache.get(request), request) {
             if (value == null) {
                 value = withContext(previewDispatcher) {
                     previewCache.get(request) ?: dynamicColorScheme(
@@ -45,12 +56,11 @@ internal fun palettePreview(
                         isDark = isNight,
                         isAmoled = isAmoled && isNight,
                         style = style,
-                    ).let { PaletteTones(it.primary, it.secondary, it.tertiary) }
-                        .also { previewCache.put(request, it) }
+                    ).also { previewCache.put(request, it) }
                 }
             }
         }
-        tones
+        scheme
     }
 }
 

@@ -536,7 +536,7 @@
     <string name="icon_palette_horizon">破晓流金</string>
     <string name="icon_palette_glacier">冰川极昼</string>
     <string name="icon_palette_monet">动态莫奈</string>
-    <string name="icon_mode_auto">浅色 · 跟随系统</string>
+    <string name="icon_mode_auto">跟随系统深浅色</string>
     <string name="icon_mode_dark">常驻暗色水晶</string>
     <string name="icon_mode_themed">跟随系统壁纸取色</string>
     <string name="icon_pinned_dark_summary">开启后始终使用熏黑水晶暗色图标，关闭时自动跟随系统深浅色</string>
@@ -655,6 +655,13 @@
     <string name="title_theme_mode_light">浅色</string>
     <string name="title_theme_mode_dark">深色</string>
     <string name="title_scheme_style">配色风格</string>
+    <string name="palette_previous_style">上一种配色</string>
+    <string name="palette_next_style">下一种配色</string>
+    <string name="palette_style_position">%1$d / %2$d</string>
+    <string name="palette_style_current">已应用</string>
+    <string name="palette_style_preview">仅预览</string>
+    <string name="palette_style_apply">应用此风格</string>
+    <string name="palette_sample_title">帖子配色示例</string>
     <string name="scheme_tonal_spot">柔和色调</string>
     <string name="scheme_neutral">中性</string>
     <string name="scheme_vibrant">鲜明</string>

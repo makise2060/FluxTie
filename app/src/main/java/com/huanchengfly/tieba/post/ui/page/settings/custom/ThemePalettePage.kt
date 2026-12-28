@@ -2,16 +2,22 @@ package com.huanchengfly.tieba.post.ui.page.settings.custom
 
 import android.os.Build
 import androidx.compose.foundation.layout.Column
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.ColorLens
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material.MaterialTheme
+import androidx.compose.material.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
@@ -21,14 +27,11 @@ import com.huanchengfly.tieba.post.dataStore
 import com.huanchengfly.tieba.post.toastShort
 import com.huanchengfly.tieba.post.ui.common.theme.compose.ExtendedTheme
 import com.huanchengfly.tieba.post.ui.page.settings.components.AppearanceCard
-import com.huanchengfly.tieba.post.ui.page.settings.components.ChoiceSettingRow
 import com.huanchengfly.tieba.post.ui.page.settings.components.SectionLabel
 import com.huanchengfly.tieba.post.ui.page.settings.components.SettingsDetailPage
 import com.huanchengfly.tieba.post.ui.page.settings.custom.components.ColorDotGrid
 import com.huanchengfly.tieba.post.ui.page.settings.custom.components.HctColorPickerDialog
-import com.huanchengfly.tieba.post.ui.page.settings.custom.components.PaletteSwatches
-import com.huanchengfly.tieba.post.ui.page.settings.custom.components.PaletteTones
-import com.huanchengfly.tieba.post.ui.page.settings.custom.components.palettePreview
+import com.huanchengfly.tieba.post.ui.page.settings.custom.components.PaletteStylePicker
 import com.huanchengfly.tieba.post.ui.widgets.compose.rememberDialogState
 import com.huanchengfly.tieba.post.utils.ThemeUtil
 import com.huanchengfly.tieba.post.utils.formatColorHex
@@ -36,7 +39,6 @@ import com.huanchengfly.tieba.post.utils.parseColorHexOrNull
 import com.materialkolor.PaletteStyle
 import com.ramcosta.composedestinations.annotation.Destination
 import com.ramcosta.composedestinations.navigation.DestinationsNavigator
-import kotlinx.collections.immutable.toImmutableMap
 import kotlinx.coroutines.launch
 import java.io.IOException
 
@@ -78,6 +80,7 @@ fun ThemePalettePage(navigator: DestinationsNavigator, anchor: String = "") {
     val supportsSystemColors = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
     val followsSystem = supportsSystemColors && systemColors && !seedEnabled
     val customPicker = rememberDialogState()
+    var savingStyle by remember { mutableStateOf(false) }
 
     fun selectSeed(hex: String?, addCustom: Boolean = false) {
         scope.launch {
@@ -133,27 +136,31 @@ fun ThemePalettePage(navigator: DestinationsNavigator, anchor: String = "") {
             }
         }
         item(key = "palette_style") {
-            AppearanceCard {
-                ChoiceSettingRow(
-                    icon = Icons.Rounded.ColorLens,
-                    title = stringResource(R.string.title_scheme_style),
-                    entries = styleNames.entries.associate { (style, name) -> style.name to stringResource(name) },
-                    selected = variant.name,
-                    summary = if (followsSystem) stringResource(R.string.summary_palette_uses_system) else null,
-                    enabled = !followsSystem,
-                    itemIcons = remember(seed, isNight, isAmoled) {
-                        styleNames.keys.associate { style -> style.name to styleSwatch(seed, isNight, isAmoled, style) }.toImmutableMap()
-                    },
-                    onSelect = { name ->
-                        scope.launch {
-                            try {
-                                context.dataStore.edit { it[variantKey] = name }
-                            } catch (_: IOException) {
-                                context.toastShort(R.string.settings_save_error)
+            Column {
+                SectionLabel(stringResource(R.string.title_scheme_style))
+                AppearanceCard {
+                    if (followsSystem) {
+                        Text(
+                            stringResource(R.string.summary_palette_uses_system),
+                            style = MaterialTheme.typography.body2,
+                            color = ExtendedTheme.colors.textSecondary,
+                            modifier = Modifier.padding(16.dp),
+                        )
+                    } else key(variant) {
+                        PaletteStylePicker(styleNames, variant, seed, isNight, isAmoled, savingStyle) { style ->
+                            savingStyle = true
+                            scope.launch {
+                                try {
+                                    context.dataStore.edit { it[variantKey] = style.name }
+                                } catch (_: IOException) {
+                                    context.toastShort(R.string.settings_save_error)
+                                } finally {
+                                    savingStyle = false
+                                }
                             }
                         }
-                    },
-                )
+                    }
+                }
             }
         }
     }
@@ -165,9 +172,4 @@ fun ThemePalettePage(navigator: DestinationsNavigator, anchor: String = "") {
         schemeVariant = variant,
         onConfirm = { selectSeed(formatColorHex(it.toArgb()), addCustom = true) },
     )
-}
-
-private fun styleSwatch(seed: Color, isNight: Boolean, isAmoled: Boolean, style: PaletteStyle): @Composable () -> Unit = {
-    val fallback = ExtendedTheme.colors.divider
-    PaletteSwatches(palettePreview(seed, isNight, style, isAmoled) ?: PaletteTones(fallback, fallback, fallback))
 }

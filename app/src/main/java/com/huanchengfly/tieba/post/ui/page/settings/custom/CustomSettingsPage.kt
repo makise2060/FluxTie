@@ -20,7 +20,9 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -37,8 +39,8 @@ import com.huanchengfly.tieba.post.activities.AppFontSizeActivity
 import com.huanchengfly.tieba.post.collectPreferenceAsState
 import com.huanchengfly.tieba.post.dataStore
 import com.huanchengfly.tieba.post.goToActivity
-import com.huanchengfly.tieba.post.putBoolean
 import com.huanchengfly.tieba.post.putString
+import com.huanchengfly.tieba.post.toastShort
 import com.huanchengfly.tieba.post.ui.common.anim.KEY_REDUCED_MOTION
 import com.huanchengfly.tieba.post.ui.common.theme.compose.ExtendedTheme
 import com.huanchengfly.tieba.post.ui.page.destinations.BackgroundImageSettingsPageDestination
@@ -55,6 +57,7 @@ import com.huanchengfly.tieba.post.ui.page.settings.custom.components.PaletteTon
 import com.huanchengfly.tieba.post.ui.widgets.compose.FluxTieBrandIconCanvas
 import com.huanchengfly.tieba.post.utils.AppIconUtil
 import com.huanchengfly.tieba.post.utils.IconSpec
+import com.huanchengfly.tieba.post.utils.LauncherIconMode
 import com.huanchengfly.tieba.post.utils.LauncherIcons
 import com.huanchengfly.tieba.post.utils.ThemeUtil
 import com.ramcosta.composedestinations.annotation.Destination
@@ -63,6 +66,7 @@ import kotlinx.collections.immutable.persistentMapOf
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import java.io.IOException
 
 internal val customSettingsItemKeys = listOf("theme", "display", "bars", "motion")
 private val iconChanges = CoroutineScope(Dispatchers.IO.limitedParallelism(1))
@@ -75,18 +79,24 @@ fun CustomSettingsPage(navigator: DestinationsNavigator, anchor: String = "") {
         stringPreferencesKey(AppIconUtil.PREF_KEY_APP_ICON), LauncherIcons.DEFAULT_ICON,
     )
     val themedIcon by context.dataStore.collectPreferenceAsState(booleanPreferencesKey("useThemedIcon"), false)
-    val initialIcon = LauncherIcons.resolveSpec(storedIcon, themedIcon)
-    var stagedIcon by remember { mutableStateOf<IconSpec?>(null) }
+    val initialIcon = LauncherIcons.preferenceMode(storedIcon, themedIcon)
+    var stagedIcon by rememberSaveable { mutableStateOf<LauncherIconMode?>(null) }
     val chosenIcon = stagedIcon ?: initialIcon
     val latestIcon by rememberUpdatedState(stagedIcon)
-    var appliedIcon by remember { mutableStateOf<IconSpec?>(null) }
+    var appliedIcon by remember { mutableStateOf<LauncherIconMode?>(null) }
     val lifecycleOwner = LocalLifecycleOwner.current
     DisposableEffect(lifecycleOwner) {
         fun applyIcon() {
             val selected = latestIcon ?: return
             if (appliedIcon != selected) {
                 appliedIcon = selected
-                iconChanges.launch { AppIconUtil.applySpec(selected) }
+                iconChanges.launch {
+                    try {
+                        AppIconUtil.applyMode(selected)
+                    } catch (_: IOException) {
+                        context.applicationContext.toastShort(R.string.settings_save_error)
+                    }
+                }
             }
         }
         val observer = LifecycleEventObserver { _, event ->
@@ -136,13 +146,18 @@ fun CustomSettingsPage(navigator: DestinationsNavigator, anchor: String = "") {
                         icon = Icons.Rounded.Smartphone,
                         title = stringResource(R.string.settings_app_icon),
                         entries = mapOf(
-                            "light" to stringResource(R.string.title_theme_mode_light),
-                            "dark" to stringResource(R.string.title_theme_mode_dark),
+                            LauncherIconMode.System.name to stringResource(R.string.icon_mode_auto),
+                            LauncherIconMode.Light.name to stringResource(R.string.title_theme_mode_light),
+                            LauncherIconMode.Dark.name to stringResource(R.string.title_theme_mode_dark),
                         ),
-                        selected = if (chosenIcon.isDark) "dark" else "light",
-                        itemIcons = persistentMapOf("light" to appIconOption(false), "dark" to appIconOption(true)),
+                        selected = chosenIcon.name,
+                        itemIcons = persistentMapOf(
+                            LauncherIconMode.System.name to appIconOption(App.isSystemNight),
+                            LauncherIconMode.Light.name to appIconOption(false),
+                            LauncherIconMode.Dark.name to appIconOption(true),
+                        ),
                         onSelect = { mode ->
-                            IconSpec(isDark = mode == "dark").takeIf { it != chosenIcon }?.let { stagedIcon = it }
+                            LauncherIconMode.valueOf(mode).takeIf { it != chosenIcon }?.let { stagedIcon = it }
                         },
                     )
                 }
@@ -214,7 +229,9 @@ fun CustomSettingsPage(navigator: DestinationsNavigator, anchor: String = "") {
 @Composable
 private fun ThemeModeRows() {
     val context = LocalContext.current
-    val followSystem by context.dataStore.collectPreferenceAsState(booleanPreferencesKey("follow_system_night"), true)
+    val scope = rememberCoroutineScope()
+    var savingMode by remember { mutableStateOf(false) }
+    val followSystem by context.dataStore.collectPreferenceAsState(booleanPreferencesKey(ThemeUtil.KEY_FOLLOW_SYSTEM_NIGHT), true)
     val darkStyle by context.dataStore.collectPreferenceAsState(
         stringPreferencesKey(ThemeUtil.KEY_DARK_THEME), ThemeUtil.THEME_AMOLED_DARK,
     )
@@ -228,11 +245,18 @@ private fun ThemeModeRows() {
             "dark" to stringResource(R.string.title_theme_mode_dark),
         ),
         selected = if (followSystem) "system" else if (isNight) "dark" else "light",
+        enabled = !savingMode,
         onSelect = { mode ->
-            context.dataStore.putBoolean("follow_system_night", mode == "system")
-            val useDark = if (mode == "system") App.isSystemNight else mode == "dark"
-            if (useDark != isNight) {
-                if (useDark) ThemeUtil.switchTheme(darkStyle) else ThemeUtil.switchNightMode()
+            savingMode = true
+            scope.launch {
+                try {
+                    val follow = mode == "system"
+                    ThemeUtil.setAppearanceMode(follow, if (follow) App.isSystemNight else mode == "dark")
+                } catch (_: IOException) {
+                    context.toastShort(R.string.settings_save_error)
+                } finally {
+                    savingMode = false
+                }
             }
         },
     )

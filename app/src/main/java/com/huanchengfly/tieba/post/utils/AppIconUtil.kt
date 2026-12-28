@@ -4,8 +4,12 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.pm.PackageManager
 import androidx.annotation.DrawableRes
+import androidx.datastore.preferences.core.booleanPreferencesKey
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.stringPreferencesKey
 import com.huanchengfly.tieba.post.App
 import com.huanchengfly.tieba.post.R
+import com.huanchengfly.tieba.post.dataStore
 import kotlinx.collections.immutable.persistentListOf
 
 /**
@@ -19,6 +23,8 @@ data class IconLayerRes(
     @param:DrawableRes val bgDrawableRes: Int,
     @param:DrawableRes val fgDrawableRes: Int,
 )
+
+internal enum class LauncherIconMode { System, Light, Dark }
 
 object LauncherIcons {
     // 真实宿主 Activity（永不禁用，所有桌面图标均由 activity-alias 承载）
@@ -42,8 +48,9 @@ object LauncherIcons {
     const val NEW_ICON_THEMED = "com.huanchengfly.tieba.post.MainActivityIconThemed"
     const val PRISM_THEMED = "com.huanchengfly.tieba.post.MainActivityIconPrismThemed"
     const val OLD_ICON = "com.huanchengfly.tieba.post.MainActivityIconOld"
+    private const val LIGHT_ICON = "com.huanchengfly.tieba.post.MainActivityIconLight"
 
-    const val DEFAULT_ICON = NEW_ICON
+    const val DEFAULT_ICON = "system"
 
     private val LEGACY_DARK_ICONS = setOf(
         DARK_ICON,
@@ -56,6 +63,7 @@ object LauncherIcons {
 
     val ICONS = persistentListOf(
         NEW_ICON,
+        LIGHT_ICON,
         DARK_ICON,
         DECK_HORIZON,
         DECK_GLACIER,
@@ -72,18 +80,25 @@ object LauncherIcons {
         OLD_ICON,
     )
 
-    fun normalizeIcon(icon: String?): String = when {
-        icon in LEGACY_DARK_ICONS -> DARK_ICON
-        else -> NEW_ICON
+    internal fun preferenceMode(icon: String?, useThemed: Boolean = false): LauncherIconMode = when {
+        icon == null || icon == DEFAULT_ICON || useThemed || icon == NEW_ICON_THEMED || icon == PRISM_THEMED -> LauncherIconMode.System
+        icon in LEGACY_DARK_ICONS -> LauncherIconMode.Dark
+        else -> LauncherIconMode.Light
     }
 
     fun resolveSpec(icon: String?, useThemed: Boolean = false): IconSpec {
-        val norm = normalizeIcon(icon)
-        return IconSpec(isDark = !useThemed && norm == DARK_ICON)
+        return IconSpec(isDark = when (preferenceMode(icon, useThemed)) {
+            LauncherIconMode.System -> App.isSystemNight
+            LauncherIconMode.Light -> false
+            LauncherIconMode.Dark -> true
+        })
     }
 
-    fun toComponent(spec: IconSpec): String =
-        if (spec.isDark) DARK_ICON else NEW_ICON
+    internal fun toComponent(mode: LauncherIconMode, systemDark: Boolean = false): String = when (mode) {
+        LauncherIconMode.System -> if (systemDark) DARK_ICON else NEW_ICON
+        LauncherIconMode.Light -> LIGHT_ICON
+        LauncherIconMode.Dark -> DARK_ICON
+    }
 
     fun getLayerRes(spec: IconSpec): IconLayerRes =
         if (spec.isDark) {
@@ -112,6 +127,7 @@ object LauncherIcons {
 
 object AppIconUtil {
     const val PREF_KEY_APP_ICON = "app_icon"
+    private var appliedIcon: String? = null
 
     private val context: Context
         get() = App.INSTANCE
@@ -119,21 +135,23 @@ object AppIconUtil {
     private val appPreferences: AppPreferencesUtils
         get() = context.appPreferences
 
-    fun applySpec(spec: IconSpec) {
-        val component = LauncherIcons.toComponent(spec)
-        appPreferences.appIcon = component
-        appPreferences.useThemedIcon = false
-        setIcon(icon = component, isThemed = false)
+    internal suspend fun applyMode(mode: LauncherIconMode) {
+        context.dataStore.edit {
+            it[stringPreferencesKey(PREF_KEY_APP_ICON)] =
+                if (mode == LauncherIconMode.System) LauncherIcons.DEFAULT_ICON else LauncherIcons.toComponent(mode)
+            it[booleanPreferencesKey("useThemedIcon")] = false
+        }
+        setIcon()
     }
 
-    fun setIcon(
-        icon: String = appPreferences.appIcon ?: LauncherIcons.NEW_ICON,
-        isThemed: Boolean = false,
-    ) {
+    @Synchronized
+    fun setIcon() {
+        val mode = LauncherIcons.preferenceMode(appPreferences.appIcon, appPreferences.useThemedIcon)
+        val targetIcon = LauncherIcons.toComponent(mode, systemDark = mode == LauncherIconMode.System && App.isSystemNight)
+        if (targetIcon == appliedIcon) return
         // 确保宿主 MainActivityV2 始终启用（自愈历史版本遗留禁用状态）
         context.packageManager.enableComponent(ComponentName(context, LauncherIcons.MAIN_ACTIVITY))
 
-        val targetIcon = LauncherIcons.normalizeIcon(icon)
         // 先启用目标别名，再禁用其余别名，避免桌面图标瞬时消失
         context.packageManager.enableComponent(ComponentName(context, targetIcon))
         LauncherIcons.ICONS.forEach { alias ->
@@ -148,6 +166,7 @@ object AppIconUtil {
                 ComponentName(context, LauncherIcons.OLD_LAUNCHER_ICON)
             )
         }
+        appliedIcon = targetIcon
     }
 
     fun PackageManager.enableComponent(componentName: ComponentName) {

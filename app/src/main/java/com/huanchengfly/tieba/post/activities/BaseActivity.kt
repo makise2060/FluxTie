@@ -128,6 +128,7 @@ abstract class BaseActivity<VB : ViewBinding> : AppCompatActivity(), ExtraRefres
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
         getDeviceDensity()
+        if (syncSystemNightMode()) refreshUIIfNeed()
     }
 
     private fun fixBackground() {
@@ -153,14 +154,16 @@ abstract class BaseActivity<VB : ViewBinding> : AppCompatActivity(), ExtraRefres
         super.onResume()
         AppFeedback.onResume(this)
         isActivityRunning = true
-        if (appPreferences.followSystemNight) {
-            if (App.isSystemNight && !ThemeUtil.isNightMode()) {
-                ThemeUtil.switchToNightMode(this, false)
-            } else if (!App.isSystemNight && ThemeUtil.isNightMode()) {
-                ThemeUtil.switchFromNightMode(this, false)
-            }
-        }
+        syncSystemNightMode()
         refreshUIIfNeed()
+    }
+
+    private fun syncSystemNightMode(): Boolean {
+        if (!appPreferences.followSystemNight) return false
+        val systemDark = App.isSystemNight
+        if (systemDark == ThemeUtil.isNightMode()) return false
+        if (systemDark) ThemeUtil.switchToNightMode(this, false) else ThemeUtil.switchFromNightMode(this, false)
+        return true
     }
 
     override fun onDestroy() {

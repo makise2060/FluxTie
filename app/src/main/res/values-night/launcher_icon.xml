@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <item name="ic_launcher_auto" type="mipmap">@mipmap/ic_launcher_deck_aurora_dark</item>
+    <item name="ic_launcher_auto_round" type="mipmap">@mipmap/ic_launcher_deck_aurora_dark_round</item>
+</resources>

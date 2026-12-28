@@ -169,7 +169,7 @@ open class AppPreferencesUtils private constructor(ctx: Context) {
 
     var followSystemNight by DataStoreDelegates.boolean(
         defaultValue = true,
-        key = "follow_system_night"
+        key = ThemeUtil.KEY_FOLLOW_SYSTEM_NIGHT
     )
 
     var fontScale by DataStoreDelegates.float(defaultValue = 1.0f)

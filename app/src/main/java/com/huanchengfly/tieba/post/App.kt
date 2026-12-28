@@ -4,7 +4,11 @@ import android.annotation.SuppressLint
 import android.app.Activity
 import android.app.ActivityManager
 import android.app.Application
+import android.app.UiModeManager
+import android.content.BroadcastReceiver
 import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
 import android.content.res.Configuration
 import android.content.res.Resources
 import android.graphics.ImageDecoder
@@ -16,6 +20,7 @@ import android.webkit.WebView
 import androidx.annotation.Keep
 import androidx.annotation.RequiresApi
 import androidx.appcompat.app.AppCompatDelegate
+import androidx.core.content.ContextCompat
 import androidx.compose.ui.graphics.toArgb
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
@@ -67,6 +72,9 @@ import kotlin.concurrent.thread
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 
@@ -100,6 +108,16 @@ class App : Application(), SketchFactory {
         super.onCreate()
         StartupMetrics.mark("application_created")
         val startupScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+        ContextCompat.registerReceiver(
+            this,
+            object : BroadcastReceiver() {
+                override fun onReceive(context: Context, intent: Intent) {
+                    startupScope.launch { AppIconUtil.setIcon() }
+                }
+            },
+            IntentFilter(Intent.ACTION_CONFIGURATION_CHANGED),
+            ContextCompat.RECEIVER_NOT_EXPORTED,
+        )
         PrivacyNotice.observe(this, startupScope)
         DiagnosticsRuntime.initialize(this)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
@@ -114,6 +132,9 @@ class App : Application(), SketchFactory {
             }
         }
         AppCompatDelegate.setDefaultNightMode(AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            startupScope.launch { observeSplashNightMode() }
+        }
         ThemeUtils.init(ThemeDelegate)
         CoroutineScope(Dispatchers.Main).launch {
             PrivacyNotice.awaitAcceptance()
@@ -134,6 +155,20 @@ class App : Application(), SketchFactory {
                 if (rules != null) HotWidgetContent.refresh(this@App, rules)
             }
         }
+    }
+
+    @RequiresApi(Build.VERSION_CODES.S)
+    private suspend fun observeSplashNightMode() {
+        val uiModeManager = getSystemService(UiModeManager::class.java)
+        dataStore.data.map { preferences ->
+            ThemeUtil.splashNightMode(
+                followSystem = preferences[booleanPreferencesKey(ThemeUtil.KEY_FOLLOW_SYSTEM_NIGHT)] ?: true,
+                theme = preferences[stringPreferencesKey(ThemeUtil.KEY_THEME)] ?: ThemeUtil.THEME_CUSTOM,
+            )
+        }.distinctUntilChanged().catch { error ->
+            if (error !is java.io.IOException) throw error
+            android.util.Log.w(TAG, "Unable to read startup theme", error)
+        }.collect { mode -> uiModeManager.setApplicationNightMode(mode) }
     }
 
     /**
@@ -282,14 +317,18 @@ class App : Application(), SketchFactory {
             get() = this::INSTANCE.isInitialized
 
         val isSystemNight: Boolean
-            get() = nightMode == Configuration.UI_MODE_NIGHT_YES
+            get() = when (INSTANCE.getSystemService(UiModeManager::class.java)?.nightMode) {
+                UiModeManager.MODE_NIGHT_YES -> true
+                UiModeManager.MODE_NIGHT_NO -> false
+                else -> nightMode == Configuration.UI_MODE_NIGHT_YES
+            }
 
         val isFirstRun: Boolean
             get() = SharedPreferencesUtil.get(SharedPreferencesUtil.SP_APP_DATA)
                 .getBoolean("first", true)
 
         private val nightMode: Int
-            get() = INSTANCE.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK
+            get() = Resources.getSystem().configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK
     }
 
     object ThemeDelegate : ThemeSwitcher {

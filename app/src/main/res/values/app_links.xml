@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_links_verified">贴吧链接已由系统验证</string>
+    <string name="app_links_selected">已允许在此应用中打开贴吧链接</string>
+    <string name="app_links_disabled">系统已关闭打开支持的链接，点击更改</string>
+    <string name="app_links_not_selected">未设置贴吧链接，点击并选择 tieba.baidu.com</string>
+    <string name="app_links_status_unavailable">无法读取默认打开状态，点击前往系统设置查看</string>
+    <string name="app_links_settings_unavailable">无法打开系统应用设置</string>
+</resources>

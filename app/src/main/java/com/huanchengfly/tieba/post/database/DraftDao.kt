@@ -8,6 +8,9 @@ import com.huanchengfly.tieba.post.models.database.Draft
 
 @Dao
 interface DraftDao {
+    @Query("SELECT * FROM draft WHERE content != '' ORDER BY id DESC LIMIT :limit")
+    suspend fun getForBackup(limit: Int): List<Draft>
+
     @Query("SELECT * FROM draft WHERE hash = :hash LIMIT 1")
     suspend fun getByHash(hash: String): Draft?
 

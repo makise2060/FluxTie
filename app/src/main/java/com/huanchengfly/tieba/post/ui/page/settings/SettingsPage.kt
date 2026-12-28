@@ -1,8 +1,5 @@
 package com.huanchengfly.tieba.post.ui.page.settings
 
-import android.content.Intent
-import android.net.Uri
-import android.provider.Settings
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -67,7 +64,9 @@ import com.huanchengfly.tieba.post.ui.page.destinations.LoginPageDestination
 import com.huanchengfly.tieba.post.ui.page.destinations.MemeEmoticonPageDestination
 import com.huanchengfly.tieba.post.ui.page.destinations.OKSignSettingsPageDestination
 import com.huanchengfly.tieba.post.ui.page.settings.components.AppearanceCard
+import com.huanchengfly.tieba.post.ui.page.settings.components.AppLinksSettingRow
 import com.huanchengfly.tieba.post.ui.page.settings.components.CardDivider
+import com.huanchengfly.tieba.post.ui.page.settings.components.ClientBackupRows
 import com.huanchengfly.tieba.post.ui.page.settings.components.ListSettingRow
 import com.huanchengfly.tieba.post.ui.page.settings.components.SectionLabel
 import com.huanchengfly.tieba.post.ui.page.settings.components.SettingRow
@@ -304,22 +303,9 @@ fun SettingsPage(
                             defaultValue = false,
                         )
                         CardDivider()
-                        SettingRow(
-                            icon = ImageVector.vectorResource(id = R.drawable.ic_link),
-                            title = stringResource(id = R.string.title_open_by_default),
-                            summary = stringResource(id = R.string.tip_open_by_default),
-                            onClick = {
-                                context.startActivity(
-                                    Intent(
-                                        Settings.ACTION_APP_OPEN_BY_DEFAULT_SETTINGS,
-                                        Uri.parse("package:${context.packageName}")
-                                    ).addFlags(
-                                        Intent.FLAG_ACTIVITY_NO_HISTORY or
-                                                Intent.FLAG_ACTIVITY_EXCLUDE_FROM_RECENTS
-                                    )
-                                )
-                            }
-                        )
+                        AppLinksSettingRow()
+                        CardDivider()
+                        ClientBackupRows()
                         CardDivider()
                         SwitchSettingRow(
                             icon = Icons.Outlined.Update,

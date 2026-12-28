@@ -46,6 +46,9 @@ interface HistoryDao {
     @Query("SELECT * FROM history WHERE data = :data LIMIT 1")
     suspend fun getByData(data: String): History?
 
+    @Query("SELECT * FROM history WHERE type = :type AND data = :data LIMIT 1")
+    suspend fun getByTarget(type: Int, data: String): History?
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insert(history: History): Long
 

@@ -1,5 +1,6 @@
 package com.huanchengfly.tieba.post.utils
 
+import androidx.room.withTransaction
 import com.huanchengfly.tieba.post.App
 import com.huanchengfly.tieba.post.database.AppDatabase
 import com.huanchengfly.tieba.post.database.AppDatabaseEntryPoint
@@ -85,6 +86,33 @@ object DatabaseUtil {
     }
 
     suspend fun deleteDraft(hash: String) = appDatabase.draftDao().deleteByHash(hash)
+
+    internal suspend fun getDraftsForBackup(limit: Int): List<Draft> = appDatabase.draftDao().getForBackup(limit)
+
+    internal suspend fun restoreLocalData(
+        pinnedForums: List<String>,
+        drafts: List<Draft>,
+        history: List<History>,
+    ) = appDatabase.withTransaction {
+        val topForums = appDatabase.topForumDao()
+        val existingForums = topForums.getAll().mapTo(mutableSetOf()) { it.forumId }
+        pinnedForums.forEach { forumId ->
+            if (existingForums.add(forumId)) topForums.insertOrReplace(TopForum(forumId = forumId))
+        }
+        val draftDao = appDatabase.draftDao()
+        drafts.forEach { draft ->
+            if (draftDao.getByHash(draft.hash)?.content.isNullOrEmpty()) draftDao.upsert(draft)
+        }
+        val historyDao = appDatabase.historyDao()
+        history.forEach { item ->
+            val existing = historyDao.getByTarget(item.type, item.data)
+            if (existing == null) {
+                historyDao.insert(item)
+            } else if (item.timestamp > existing.timestamp) {
+                historyDao.update(existing.copy(timestamp = item.timestamp, count = maxOf(item.count, existing.count)))
+            }
+        }
+    }
 
     // ── TopForum ────────────────────────────────────────────────
     suspend fun getTopForums(): List<TopForum> = appDatabase.topForumDao().getAll()

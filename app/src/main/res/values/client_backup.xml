@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="client_backup_export">导出本地备份</string>
+    <string name="client_backup_export_summary">备份外观与浏览设置、屏蔽规则和置顶贴吧</string>
+    <string name="client_backup_import">从本地备份恢复</string>
+    <string name="client_backup_privacy">备份为未加密的 JSON 文件，不包含登录凭据、设备标识、私信或图片。若勾选草稿或历史，文件会包含原文或浏览记录，请妥善保管。</string>
+    <string name="client_backup_include_drafts">包含最近 500 条文字草稿</string>
+    <string name="client_backup_include_history">包含最近的浏览记录（每类 1000 条）</string>
+    <string name="client_backup_restore_summary">将恢复 %1$d 项设置，并合并 %2$d 条屏蔽规则、%3$d 个置顶贴吧、%4$d 条草稿和 %5$d 条浏览记录。已有的非空草稿不会被覆盖。</string>
+    <string name="client_backup_exported">已导出本地备份</string>
+    <string name="client_backup_export_failed">导出失败，请检查存储空间或文件权限</string>
+    <string name="client_backup_invalid">无法读取此备份，文件格式不受支持或内容无效</string>
+    <string name="client_backup_restored">已恢复本地备份</string>
+    <string name="client_backup_restore_failed">未能完整恢复，可重新导入同一文件继续恢复</string>
+</resources>

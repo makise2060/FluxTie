@@ -65,6 +65,8 @@ internal object SettingsSearchIndex {
         SettingsSearchEntry(R.string.title_use_webview, SettingsDestination.SETTINGS, keywords = listOf("浏览器", "链接"), anchor = "general"),
         SettingsSearchEntry(R.string.title_use_custom_tabs, SettingsDestination.SETTINGS, keywords = listOf("chrome", "浏览器"), anchor = "general"),
         SettingsSearchEntry(R.string.title_open_by_default, SettingsDestination.SETTINGS, keywords = listOf("链接", "跳转"), anchor = "general"),
+        SettingsSearchEntry(R.string.client_backup_export, SettingsDestination.SETTINGS, keywords = listOf("备份", "导出", "换机"), anchor = "general"),
+        SettingsSearchEntry(R.string.client_backup_import, SettingsDestination.SETTINGS, keywords = listOf("恢复", "导入", "换机"), anchor = "general"),
         SettingsSearchEntry(R.string.title_auto_check_update, SettingsDestination.SETTINGS, keywords = listOf("更新", "版本"), anchor = "general"),
         SettingsSearchEntry(R.string.title_auto_check_interval, SettingsDestination.SETTINGS, keywords = listOf("更新", "频率"), anchor = "general"),
         SettingsSearchEntry(R.string.title_auto_download_update, SettingsDestination.SETTINGS, keywords = listOf("更新", "后台下载"), anchor = "general"),

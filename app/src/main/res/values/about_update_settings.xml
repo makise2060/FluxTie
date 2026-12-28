@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="title_software_update">软件更新</string>
+    <string name="summary_software_update">版本、渠道与自动检查</string>
+    <string name="title_update_status">当前状态</string>
+    <string name="title_follow_developer">关注开发者</string>
+</resources>

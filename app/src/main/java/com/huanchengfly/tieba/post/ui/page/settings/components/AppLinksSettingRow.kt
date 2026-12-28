@@ -12,10 +12,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Link
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.res.vectorResource
 import androidx.core.net.toUri
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
@@ -47,7 +47,7 @@ internal fun AppLinksSettingRow() {
     var status by remember(context) { mutableStateOf(readStatus()) }
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { status = readStatus() }
     SettingRow(
-        icon = ImageVector.vectorResource(R.drawable.ic_link),
+        icon = Icons.Outlined.Link,
         title = stringResource(R.string.title_open_by_default),
         summary = stringResource(when (status) {
             TiebaLinkStatus.Verified -> R.string.app_links_verified

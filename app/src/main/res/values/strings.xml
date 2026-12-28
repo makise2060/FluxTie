@@ -686,7 +686,7 @@
     <string name="title_dark_style_amoled">纯黑</string>
     <string name="title_dark_style">深色样式</string>
     <string name="title_theme_color">主题色彩</string>
-    <string name="title_theme_more">更多</string>
+    <string name="title_theme_more">界面与动效</string>
     <string name="title_theme_custom">自定义</string>
     <string name="title_dynamic_theme">动态取色</string>
     <string name="desc_night_theme">夜间主题</string>
@@ -700,8 +700,8 @@
     <string name="desc_photo">图片</string>
     <string name="btn_open_photos">查看图片 (%d)</string>
     <string name="title_hide_media">收起贴子列表的图片和视频</string>
-    <string name="title_lift_up_bottom_bar">全面屏优化</string>
-    <string name="summary_lift_up_bottom_bar">略微抬起贴子页面底栏以方便点按</string>
+    <string name="title_lift_up_bottom_bar">回复栏上浮</string>
+    <string name="summary_lift_up_bottom_bar">抬高帖子底部的回复栏，方便点按</string>
     <string name="button_open">打开</string>
     <string name="btn_hide">隐藏</string>
     <string name="desc_search_sug">搜索联想：%s</string>
@@ -806,7 +806,9 @@
     <string name="title_habit_group_image">图片与媒体</string>
     <string name="title_habit_group_browse">浏览与导航</string>
     <string name="title_habit_group_collect">收藏</string>
-    <string name="title_habit_group_privacy">隐私与互动</string>
+    <string name="title_habit_group_privacy">浏览隐私</string>
+    <string name="title_habit_group_list_layout">列表布局</string>
+    <string name="title_habit_group_interaction">回复与互动</string>
     <string name="title_oksign_group_sign">签到行为</string>
     <string name="title_oksign_group_background">后台运行</string>
     <string name="title_account_group_manage">账号操作</string>

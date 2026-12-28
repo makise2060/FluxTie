@@ -47,6 +47,9 @@ import com.huanchengfly.tieba.post.toastShort
 import com.huanchengfly.tieba.post.ui.common.theme.compose.ExtendedTheme
 import com.huanchengfly.tieba.post.ui.page.settings.components.AppearanceCard
 import com.huanchengfly.tieba.post.ui.page.settings.components.CardDivider
+import com.huanchengfly.tieba.post.ui.page.settings.components.SettingsDetailPage
+import com.ramcosta.composedestinations.annotation.Destination
+import com.ramcosta.composedestinations.navigation.DestinationsNavigator
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -56,6 +59,14 @@ import kotlin.math.roundToInt
 private const val KEY_BACKGROUND_PATH = "translucent_theme_background_path"
 private const val KEY_BACKGROUND_ALPHA = "translucent_background_alpha"
 private const val KEY_BACKGROUND_BLUR = "translucent_background_blur"
+
+@Destination
+@Composable
+fun BackgroundImageSettingsPage(navigator: DestinationsNavigator) {
+    SettingsDetailPage(R.string.title_background_image_section, navigator) {
+        item { BackgroundImageSetting() }
+    }
+}
 
 @Composable
 fun BackgroundImageSetting() {

@@ -1,6 +1,6 @@
 package com.huanchengfly.tieba.post.ui.page.settings.block
 
-import android.widget.Toast
+import com.huanchengfly.tieba.post.ui.feedback.AppFeedback
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.material.AlertDialog
@@ -43,11 +43,11 @@ internal fun BlockBackupRows() {
                     val data = BlockBackup.encode(BlockManager.rules.value?.entries.orEmpty())
                     checkNotNull(context.contentResolver.openOutputStream(uri, "wt")).use { it.write(data) }
                 }
-                Toast.makeText(context, R.string.block_backup_exported, Toast.LENGTH_SHORT).show()
+                AppFeedback.short(context, R.string.block_backup_exported)
             } catch (error: CancellationException) {
                 throw error
             } catch (_: Exception) {
-                Toast.makeText(context, R.string.block_backup_export_failed, Toast.LENGTH_LONG).show()
+                AppFeedback.showLong(context, context.getString(R.string.block_backup_export_failed))
             } finally {
                 busy = false
             }
@@ -63,7 +63,7 @@ internal fun BlockBackupRows() {
             } catch (error: CancellationException) {
                 throw error
             } catch (_: Exception) {
-                Toast.makeText(context, R.string.block_backup_import_failed, Toast.LENGTH_LONG).show()
+                AppFeedback.showLong(context, context.getString(R.string.block_backup_import_failed))
             } finally {
                 busy = false
             }
@@ -92,11 +92,11 @@ internal fun BlockBackupRows() {
                     scope.launch {
                         try {
                             val count = withContext(Dispatchers.IO) { BlockManager.mergeRules(rules) }
-                            Toast.makeText(context, context.getString(R.string.block_backup_imported, count), Toast.LENGTH_LONG).show()
+                            AppFeedback.showLong(context, context.getString(R.string.block_backup_imported, count))
                         } catch (error: CancellationException) {
                             throw error
                         } catch (_: Exception) {
-                            Toast.makeText(context, R.string.block_backup_import_failed, Toast.LENGTH_LONG).show()
+                            AppFeedback.showLong(context, context.getString(R.string.block_backup_import_failed))
                         } finally {
                             busy = false
                         }

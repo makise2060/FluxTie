@@ -5,7 +5,6 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
-import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
@@ -19,7 +18,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
@@ -29,34 +27,32 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.CircularProgressIndicator
+import androidx.compose.material.ButtonDefaults
 import androidx.compose.material.Divider
 import androidx.compose.material.Icon
 import androidx.compose.material.MaterialTheme
+import androidx.compose.material.TextButton
 import androidx.compose.material.Text
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.rounded.OpenInNew
+import androidx.compose.material.icons.filled.PersonAddAlt1
 import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.rounded.BugReport
 import androidx.compose.material.icons.rounded.Code
 import androidx.compose.material.icons.rounded.Description
 import androidx.compose.material.icons.rounded.Email
-import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Report
 import androidx.compose.material.icons.rounded.Star
-import androidx.compose.material.icons.rounded.SystemUpdateAlt
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
@@ -84,7 +80,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.huanchengfly.tieba.post.BuildConfig
 import com.huanchengfly.tieba.post.R
-import com.huanchengfly.tieba.post.arch.hiltViewModel
 import com.huanchengfly.tieba.post.toastShort
 import com.huanchengfly.tieba.post.ui.common.anim.MotionTokens
 import com.huanchengfly.tieba.post.ui.common.theme.compose.ExtendedTheme
@@ -94,8 +89,6 @@ import com.huanchengfly.tieba.post.ui.widgets.compose.BackNavigationIcon
 import com.huanchengfly.tieba.post.ui.widgets.compose.FluxTieBrandIconCanvas
 import com.huanchengfly.tieba.post.ui.widgets.compose.MyScaffold
 import com.huanchengfly.tieba.post.ui.widgets.compose.TitleCentredToolbar
-import com.huanchengfly.tieba.post.update.UpdateChannel
-import com.huanchengfly.tieba.post.update.UpdateUiState
 import com.huanchengfly.tieba.post.utils.LauncherIcons
 import com.huanchengfly.tieba.post.utils.appPreferences
 import com.huanchengfly.tieba.post.utils.launchUrl
@@ -117,9 +110,6 @@ private val BentoTileShape = RoundedCornerShape(22.dp)
 fun AboutPage(navigator: DestinationsNavigator) {
     val context = LocalContext.current
     val colors = ExtendedTheme.colors
-    val updateViewModel = hiltViewModel<UpdateViewModel>()
-    val channel by updateViewModel.channel.collectAsState()
-    val updateState by updateViewModel.state.collectAsState()
     val bottomInset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
 
     MyScaffold(
@@ -158,36 +148,14 @@ fun AboutPage(navigator: DestinationsNavigator) {
                     ),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                // 1. 品牌主视觉 Bento 卡片
                 AboutHeroBentoCard(
                     onStarClick = { launchUrl(context, navigator, REPO_URL) },
                 )
 
-                // 2. 双栏非对称 Bento：左 开发者名片 + 右 软件更新中心
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(IntrinsicSize.Min),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                ) {
-                    AboutDeveloperBentoCard(
-                        onClick = { launchUrl(context, navigator, AUTHOR_URL) },
-                        modifier = Modifier
-                            .weight(0.92f)
-                            .fillMaxHeight(),
-                    )
-                    AboutUpdateBentoCard(
-                        channel = channel,
-                        updateState = updateState,
-                        onSelectChannel = updateViewModel::selectChannel,
-                        onCheckUpdate = updateViewModel::check,
-                        modifier = Modifier
-                            .weight(1.08f)
-                            .fillMaxHeight(),
-                    )
-                }
+                AboutDeveloperCompactCard(
+                    onOpenProfile = { launchUrl(context, navigator, AUTHOR_URL) },
+                )
 
-                // 3. 三联快捷 Bento 小卡片：项目源码 / 开源许可 / 应用日志
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -223,7 +191,6 @@ fun AboutPage(navigator: DestinationsNavigator) {
                     )
                 }
 
-                // 4. 紧凑反馈双行小列表卡
                 AboutSupportCard(
                     onIssueClick = { launchUrl(context, navigator, "$REPO_URL/issues/new") },
                     onEmailClick = {
@@ -235,7 +202,7 @@ fun AboutPage(navigator: DestinationsNavigator) {
                     },
                 )
 
-                // 5. 克制页脚
+                // 6. 克制页脚
                 Text(
                     text = stringResource(R.string.summary_about_footer),
                     color = colors.textDisabled,
@@ -462,251 +429,102 @@ private fun AboutHeroBentoCard(
 }
 
 @Composable
-private fun AboutDeveloperBentoCard(
-    onClick: () -> Unit,
+private fun AboutDeveloperCompactCard(
+    onOpenProfile: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val colors = ExtendedTheme.colors
+    val haptic = LocalHapticFeedback.current
     Column(
         modifier = modifier
             .clip(BentoTileShape)
             .background(colors.card)
             .border(width = 1.dp, brush = bentoRimBrush(), shape = BentoTileShape)
-            .clickable(role = Role.Button, onClick = onClick)
             .padding(14.dp),
-        verticalArrangement = Arrangement.SpaceBetween,
+        verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.Top,
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Box(
                 modifier = Modifier
-                    .size(44.dp)
+                    .size(42.dp)
                     .clip(CircleShape)
                     .border(1.5.dp, colors.primary.copy(alpha = 0.28f), CircleShape),
                 contentAlignment = Alignment.Center,
             ) {
                 Avatar(
                     data = R.drawable.about_author_avatar,
-                    size = 44.dp,
+                    size = 42.dp,
                     contentDescription = null,
                 )
             }
-            Box(
+            Column(
                 modifier = Modifier
-                    .size(28.dp)
-                    .clip(CircleShape)
-                    .background(colors.primary.copy(alpha = if (colors.isNightMode) 0.16f else 0.09f)),
-                contentAlignment = Alignment.Center,
+                    .weight(1f)
+                    .widthIn(min = 0.dp)
+                    .clickable(role = Role.Button, onClick = onOpenProfile),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
             ) {
-                Icon(
-                    imageVector = Icons.AutoMirrored.Rounded.OpenInNew,
-                    contentDescription = null,
-                    tint = colors.primary,
-                    modifier = Modifier.size(14.dp),
-                )
-            }
-        }
-
-        Spacer(modifier = Modifier.height(14.dp))
-
-        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    Text(
+                        text = AUTHOR_NAME,
+                        color = colors.text,
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Rounded.OpenInNew,
+                        contentDescription = null,
+                        tint = colors.textDisabled,
+                        modifier = Modifier.size(12.dp),
+                    )
+                }
                 Text(
-                    text = AUTHOR_NAME,
-                    color = colors.text,
-                    fontSize = 16.sp,
-                    fontWeight = FontWeight.Bold,
+                    text = stringResource(R.string.summary_about_developer, AUTHOR_HANDLE),
+                    color = colors.textSecondary,
+                    fontSize = 11.5.sp,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
             }
-            Text(
-                text = stringResource(R.string.summary_about_developer, AUTHOR_HANDLE),
-                color = colors.textSecondary,
-                fontSize = 11.5.sp,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
-    }
-}
-
-@Composable
-private fun AboutUpdateBentoCard(
-    channel: UpdateChannel?,
-    updateState: UpdateUiState,
-    onSelectChannel: (UpdateChannel) -> Unit,
-    onCheckUpdate: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val colors = ExtendedTheme.colors
-    val haptic = LocalHapticFeedback.current
-    val channelLocked = updateState is UpdateUiState.Downloading
-    val isBusy = updateState is UpdateUiState.Checking || updateState is UpdateUiState.Downloading
-
-    val buttonLabel = when (updateState) {
-        is UpdateUiState.Checking -> stringResource(R.string.title_about_checking_update)
-        is UpdateUiState.Downloading -> if (updateState.indeterminate) {
-            stringResource(R.string.title_about_downloading_indeterminate)
-        } else {
-            stringResource(R.string.title_about_downloading_update, updateState.percent)
-        }
-        is UpdateUiState.Downloaded -> stringResource(R.string.title_about_install_update)
-        else -> stringResource(R.string.title_check_update)
-    }
-
-    val channelTip = when {
-        channelLocked -> stringResource(R.string.tip_about_channel_locked_short)
-        channel == UpdateChannel.BETA -> stringResource(R.string.tip_about_channel_beta_short)
-        else -> stringResource(R.string.tip_about_channel_stable_short)
-    }
-
-    Column(
-        modifier = modifier
-            .clip(BentoTileShape)
-            .background(colors.card)
-            .border(width = 1.dp, brush = bentoRimBrush(), shape = BentoTileShape)
-            .padding(14.dp),
-        verticalArrangement = Arrangement.SpaceBetween,
-    ) {
-        // 主色检查更新动作条
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(38.dp)
-                .clip(RoundedCornerShape(13.dp))
-                .background(colors.primary)
-                .clickable(role = Role.Button, onClick = onCheckUpdate)
-                .padding(horizontal = 10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
-        ) {
-            if (isBusy) {
-                CircularProgressIndicator(
-                    color = colors.onPrimary,
-                    strokeWidth = 2.dp,
-                    modifier = Modifier.size(14.dp),
-                )
-            } else {
-                Icon(
-                    imageVector = if (updateState is UpdateUiState.Downloaded) {
-                        Icons.Rounded.SystemUpdateAlt
-                    } else {
-                        Icons.Rounded.Refresh
-                    },
-                    contentDescription = null,
-                    tint = colors.onPrimary,
-                    modifier = Modifier.size(16.dp),
-                )
-            }
-            Text(
-                text = buttonLabel,
-                color = colors.onPrimary,
-                fontSize = 13.5.sp,
-                fontWeight = FontWeight.SemiBold,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
-
-        Spacer(modifier = Modifier.height(10.dp))
-
-        // 紧凑双段渠道胶囊
-        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(34.dp)
-                    .selectableGroup()
-                    .clip(RoundedCornerShape(11.dp))
-                    .background(lerp(colors.card, colors.text, if (colors.isNightMode) 0.10f else 0.06f))
-                    .padding(3.dp),
-                horizontalArrangement = Arrangement.spacedBy(3.dp),
+            TextButton(
+                onClick = {
+                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    onOpenProfile()
+                },
+                shape = RoundedCornerShape(11.dp),
+                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                colors = ButtonDefaults.buttonColors(
+                    backgroundColor = colors.primary.copy(alpha = if (colors.isNightMode) 0.22f else 0.13f),
+                    contentColor = colors.primary,
+                ),
+                elevation = ButtonDefaults.elevation(defaultElevation = 0.dp, pressedElevation = 0.dp),
             ) {
-                UpdateChannel.entries.forEach { option ->
-                    val selected = option == channel
-                    AboutCompactChannelChip(
-                        title = stringResource(
-                            when (option) {
-                                UpdateChannel.STABLE -> R.string.title_update_channel_stable
-                                UpdateChannel.BETA -> R.string.title_about_channel_beta_short
-                            }
-                        ),
-                        selected = selected,
-                        enabled = channel != null && !channelLocked,
-                        onClick = {
-                            if (!selected) {
-                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                onSelectChannel(option)
-                            }
-                        },
-                    )
-                }
+                Icon(
+                    imageVector = Icons.Filled.PersonAddAlt1,
+                    contentDescription = null,
+                    modifier = Modifier.size(15.dp),
+                )
+                Spacer(modifier = Modifier.width(5.dp))
+                Text(
+                    text = stringResource(R.string.title_follow_developer),
+                    fontSize = 12.5.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                )
             }
-            Text(
-                text = channelTip,
-                color = colors.textSecondary,
-                fontSize = 11.sp,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.padding(horizontal = 2.dp),
-            )
         }
     }
 }
 
-@Composable
-private fun RowScope.AboutCompactChannelChip(
-    title: String,
-    selected: Boolean,
-    enabled: Boolean,
-    onClick: () -> Unit,
-) {
-    val colors = ExtendedTheme.colors
-    val bgColor by animateColorAsState(
-        targetValue = if (selected) {
-            if (colors.isNightMode) colors.primary.copy(alpha = 0.24f) else colors.card
-        } else {
-            Color.Transparent
-        },
-        animationSpec = tween(durationMillis = MotionTokens.DurationFast),
-        label = "compactSegBg",
-    )
-    val fgColor by animateColorAsState(
-        targetValue = if (selected) colors.primary else colors.textSecondary,
-        animationSpec = tween(durationMillis = MotionTokens.DurationFast),
-        label = "compactSegFg",
-    )
-
-    Box(
-        modifier = Modifier
-            .weight(1f)
-            .fillMaxHeight()
-            .clip(RoundedCornerShape(8.dp))
-            .background(bgColor)
-            .selectable(
-                selected = selected,
-                enabled = enabled,
-                role = Role.RadioButton,
-                onClick = onClick,
-            ),
-        contentAlignment = Alignment.Center,
-    ) {
-        Text(
-            text = title,
-            color = fgColor,
-            fontSize = 12.sp,
-            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
-            maxLines = 1,
-        )
-    }
-}
 
 @Composable
 private fun AboutQuickTile(

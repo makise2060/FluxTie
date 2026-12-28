@@ -17,6 +17,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.Icon
+import androidx.compose.material.CircularProgressIndicator
 import androidx.compose.material.MaterialTheme
 import androidx.compose.material.Text
 import androidx.compose.material.icons.Icons
@@ -26,6 +27,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -52,6 +54,8 @@ import com.huanchengfly.tieba.post.ui.widgets.compose.Toolbar
 import com.huanchengfly.tieba.post.ui.widgets.compose.debounceClickable
 import com.ramcosta.composedestinations.annotation.Destination
 import com.ramcosta.composedestinations.navigation.DestinationsNavigator
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 /**
  * 设置搜索：中文/拼音/首字母多词检索，结果点击跳转目标设置页并按锚点分组定位。
@@ -65,8 +69,10 @@ fun SettingsSearchPage(
     var query by rememberSaveable(stateSaver = TextFieldValue.Saver) {
         mutableStateOf(TextFieldValue(""))
     }
-    val index = remember { SettingsSearchIndex.build(context) }
-    val results = remember(query.text) { SettingsSearchIndex.search(query.text, index) }
+    val index by produceState<List<SettingsSearchIndexedEntry>?>(null, context) {
+        value = withContext(Dispatchers.Default) { SettingsSearchIndex.build(context) }
+    }
+    val results = remember(query.text, index) { SettingsSearchIndex.search(query.text, index.orEmpty()) }
     val focusRequester = remember { FocusRequester() }
 
     LaunchedEffect(Unit) { focusRequester.requestFocus() }
@@ -98,7 +104,11 @@ fun SettingsSearchPage(
             )
         }
     ) { contentPadding ->
-        if (results.isEmpty()) {
+        if (index == null && query.text.isNotBlank()) {
+            Box(Modifier.fillMaxSize().padding(contentPadding), contentAlignment = Alignment.Center) {
+                CircularProgressIndicator(modifier = Modifier.size(24.dp), strokeWidth = 2.dp)
+            }
+        } else if (results.isEmpty()) {
             EmptyState(
                 title = stringResource(
                     id = if (query.text.isBlank()) R.string.tip_settings_search_hint else R.string.tip_settings_search_no_result
@@ -121,24 +131,15 @@ fun SettingsSearchPage(
                 ) { item ->
                     SettingsSearchResultRow(
                         title = item.title,
-                        summary = item.summary.ifBlank { stringResource(id = R.string.tip_settings_search_in_page, destinationLabel(item.entry.destination)) },
+                        summary = item.summary.ifBlank {
+                            stringResource(R.string.tip_settings_search_in_page, stringResource(item.entry.destination.title))
+                        },
                         onClick = { item.entry.destination.navigate(navigator, item.entry.anchor) }
                     )
                 }
             }
         }
     }
-}
-
-private fun destinationLabel(destination: SettingsDestination): String = when (destination) {
-    SettingsDestination.SETTINGS -> "设置"
-    SettingsDestination.CUSTOM -> "外观设置"
-    SettingsDestination.HABIT -> "使用习惯"
-    SettingsDestination.MEME -> "表情包管理"
-    SettingsDestination.BLOCK -> "屏蔽设置"
-    SettingsDestination.OKSIGN -> "一键签到"
-    SettingsDestination.ABOUT -> "关于"
-    SettingsDestination.ACCOUNT -> "账号管理"
 }
 
 @Composable

@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="my_content_title">我的内容</string>
+    <string name="my_service_title">贴吧服务</string>
+    <string name="my_app_title">应用</string>
+    <string name="settings_hub_content_title">浏览与显示</string>
+    <string name="settings_hub_tools_title">使用工具</string>
+    <string name="settings_hub_system_title">应用管理</string>
+    <string name="settings_sign_entry_title">签到设置</string>
+    <string name="settings_group_appearance">外观与动效</string>
+    <string name="settings_group_reading">阅读与互动</string>
+    <string name="settings_group_block">内容屏蔽</string>
+    <string name="settings_group_links">链接打开</string>
+    <string name="settings_group_data">数据与存储</string>
+    <string name="settings_summary_links">内置浏览器、Custom Tabs 与默认打开方式</string>
+    <string name="settings_summary_data">缓存清理、本地备份恢复与 WebDAV 同步</string>
+    <string name="settings_summary_software_update">检查更新、版本渠道与自动下载</string>
+    <string name="settings_summary_privacy">数据收集说明、权限用途与使用指引</string>
+    <string name="link_browser_section_title">应用内打开链接</string>
+    <string name="data_storage_section_title">缓存清理</string>
+    <string name="data_backup_section_title">本地备份</string>
+    <string name="data_cloud_section_title">云端同步</string>
+    <string name="data_webdav_summary">同步收藏分类与本地表情，手动备份设置与屏蔽规则</string>
+    <string name="settings_summary_appearance">明暗模式、配色、字号与动画</string>
+    <string name="settings_summary_reading">首页和列表、图片加载、收藏与回复</string>
+    <string name="settings_summary_block">屏蔽规则、帖子类型与回复等级</string>
+    <string name="settings_login_summary">登录后同步收藏、自动签到与账号偏好</string>
+    <string name="title_auto_update">自动更新</string>
+    <string name="update_about_entry_title">更新设置与应用信息</string>
+    <string name="summary_auto_update_section">选择是否自动检查更新与后台静默下载</string>
+</resources>

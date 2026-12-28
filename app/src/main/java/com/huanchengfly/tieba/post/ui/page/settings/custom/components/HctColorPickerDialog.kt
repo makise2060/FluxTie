@@ -43,7 +43,6 @@ import com.huanchengfly.tieba.post.ui.widgets.compose.DialogPositiveButton
 import com.huanchengfly.tieba.post.ui.widgets.compose.DialogState
 import com.huanchengfly.tieba.post.utils.formatColorHex
 import com.materialkolor.PaletteStyle
-import com.materialkolor.dynamicColorScheme
 import com.materialkolor.hct.Hct
 
 /**
@@ -56,11 +55,12 @@ internal fun HctColorPickerDialog(
     dialogState: DialogState,
     initialColor: Color,
     isNight: Boolean,
-    schemeVariant: String,
+    isAmoled: Boolean,
+    schemeVariant: PaletteStyle,
     onConfirm: (Color) -> Unit,
 ) {
     val hapticFeedback = LocalHapticFeedback.current
-    val initialHct = Hct.fromInt(initialColor.toArgb())
+    val initialHct = remember(initialColor) { Hct.fromInt(initialColor.toArgb()) }
     var hue by remember { mutableFloatStateOf(initialHct.hue.toFloat()) }
     var chroma by remember { mutableFloatStateOf(initialHct.chroma.toFloat()) }
     var tone by remember { mutableFloatStateOf(initialHct.tone.toFloat()) }
@@ -84,15 +84,6 @@ internal fun HctColorPickerDialog(
     val previewSeed = remember(hue, chroma, tone) {
         Color(Hct.from(hue.toDouble(), chroma.toDouble(), tone.toDouble()).toInt())
     }
-    val previewScheme = remember(previewSeed, isNight, schemeVariant) {
-        dynamicColorScheme(
-            seedColor = previewSeed,
-            isDark = isNight,
-            style = runCatching { PaletteStyle.valueOf(schemeVariant) }
-                .getOrDefault(PaletteStyle.TonalSpot),
-        )
-    }
-
     Dialog(
         dialogState = dialogState,
         title = { Text(text = stringResource(id = R.string.title_custom_seed_color)) },
@@ -104,6 +95,8 @@ internal fun HctColorPickerDialog(
             DialogNegativeButton(text = stringResource(id = R.string.button_cancel))
         }
     ) {
+        val previewScheme = palettePreview(previewSeed, isNight, schemeVariant, isAmoled)
+            ?: PaletteTones(previewSeed, previewSeed, previewSeed)
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -148,15 +141,15 @@ internal fun HctColorPickerDialog(
                 value = hue,
                 onValueChange = { hue = it },
                 valueRange = 0f..360f,
-                trackColors = List(25) { Color(Hct.from(it * 15.0, 100.0, 60.0).toInt()) }
+                trackColors = remember { List(25) { Color(Hct.from(it * 15.0, 100.0, 60.0).toInt()) } }
             )
             GradientSlider(
                 label = stringResource(id = R.string.label_color_chroma),
                 value = chroma,
                 onValueChange = { chroma = it },
                 valueRange = 0f..chromaMax,
-                trackColors = List(11) {
-                    Color(Hct.from(hue.toDouble(), chromaMax * it / 10.0, 60.0).toInt())
+                trackColors = remember(hue, chromaMax) {
+                    List(11) { Color(Hct.from(hue.toDouble(), chromaMax * it / 10.0, 60.0).toInt()) }
                 }
             )
 

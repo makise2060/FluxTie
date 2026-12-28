@@ -1,39 +1,51 @@
 package com.huanchengfly.tieba.post.ui.page.settings.search
 
 import android.content.Context
-import android.os.Build
 import android.icu.text.Transliterator
+import android.os.Build
+import androidx.annotation.StringRes
 import com.huanchengfly.tieba.post.R
 import com.huanchengfly.tieba.post.ui.page.destinations.AboutPageDestination
 import com.huanchengfly.tieba.post.ui.page.destinations.AccountManagePageDestination
+import com.huanchengfly.tieba.post.ui.page.destinations.BackgroundImageSettingsPageDestination
 import com.huanchengfly.tieba.post.ui.page.destinations.BlockSettingsPageDestination
 import com.huanchengfly.tieba.post.ui.page.destinations.CustomSettingsPageDestination
+import com.huanchengfly.tieba.post.ui.page.destinations.DataSettingsPageDestination
 import com.huanchengfly.tieba.post.ui.page.destinations.HabitSettingsPageDestination
+import com.huanchengfly.tieba.post.ui.page.destinations.LinkSettingsPageDestination
 import com.huanchengfly.tieba.post.ui.page.destinations.MemeEmoticonPageDestination
 import com.huanchengfly.tieba.post.ui.page.destinations.OKSignSettingsPageDestination
-import com.huanchengfly.tieba.post.ui.page.destinations.SettingsPageDestination
+import com.huanchengfly.tieba.post.ui.page.destinations.PrivacyGuidePageDestination
+import com.huanchengfly.tieba.post.ui.page.destinations.ThemePalettePageDestination
+import com.huanchengfly.tieba.post.ui.page.destinations.UpdateSettingsPageDestination
+import com.huanchengfly.tieba.post.ui.page.destinations.WebDavSettingsPageDestination
+import com.huanchengfly.tieba.post.ui.page.settings.settingsCategoryEntries
 import com.ramcosta.composedestinations.navigation.DestinationsNavigator
+import com.ramcosta.composedestinations.spec.Direction
 
-/** 设置搜索结果的跳转目标：携带锚点（分组 key）到目标页定位。 */
-internal enum class SettingsDestination(val navigate: (DestinationsNavigator, String) -> Unit) {
-    SETTINGS({ navigator, anchor -> navigator.navigate(SettingsPageDestination(anchor = anchor)) }),
-    CUSTOM({ navigator, anchor -> navigator.navigate(CustomSettingsPageDestination(anchor = anchor)) }),
-    HABIT({ navigator, anchor -> navigator.navigate(HabitSettingsPageDestination(anchor = anchor)) }),
-    MEME({ navigator, _ -> navigator.navigate(MemeEmoticonPageDestination) }),
-    BLOCK({ navigator, _ -> navigator.navigate(BlockSettingsPageDestination) }),
-    OKSIGN({ navigator, _ -> navigator.navigate(OKSignSettingsPageDestination) }),
-    ABOUT({ navigator, _ -> navigator.navigate(AboutPageDestination) }),
-    ACCOUNT({ navigator, _ -> navigator.navigate(AccountManagePageDestination) }),
+internal enum class SettingsDestination(@StringRes val title: Int, val direction: (String) -> Direction) {
+    CUSTOM(R.string.settings_group_appearance, { anchor -> CustomSettingsPageDestination(anchor = anchor) }),
+    PALETTE(R.string.title_theme_palette, { anchor -> ThemePalettePageDestination(anchor = anchor) }),
+    BACKGROUND(R.string.title_background_image_section, { BackgroundImageSettingsPageDestination }),
+    HABIT(R.string.settings_group_reading, { anchor -> HabitSettingsPageDestination(anchor = anchor) }),
+    MEME(R.string.title_meme_emoticon, { MemeEmoticonPageDestination }),
+    BLOCK(R.string.settings_group_block, { anchor -> BlockSettingsPageDestination(anchor = anchor) }),
+    OKSIGN(R.string.settings_sign_entry_title, { OKSignSettingsPageDestination }),
+    ABOUT(R.string.title_about, { AboutPageDestination }),
+    UPDATE(R.string.title_software_update, { anchor -> UpdateSettingsPageDestination(anchor = anchor) }),
+    ACCOUNT(R.string.title_account_manage, { AccountManagePageDestination }),
+    LINKS(R.string.settings_group_links, { anchor -> LinkSettingsPageDestination(anchor = anchor) }),
+    DATA(R.string.settings_group_data, { anchor -> DataSettingsPageDestination(anchor = anchor) }),
+    WEBDAV(R.string.webdav_title, { WebDavSettingsPageDestination }),
+    PRIVACY_GUIDE(R.string.privacy_guide_title, { PrivacyGuidePageDestination });
+
+    fun navigate(navigator: DestinationsNavigator, anchor: String) = navigator.navigate(direction(anchor))
 }
 
-/**
- * 搜索条目：标题/摘要引用既有字符串资源（避免双份文案），keywords 为额外检索词（含俗名），
- * anchor 为目标页内分组 itemKey，空串表示仅跳页。
- */
 internal data class SettingsSearchEntry(
-    val titleRes: Int,
+    @StringRes val titleRes: Int,
     val destination: SettingsDestination,
-    val summaryRes: Int? = null,
+    @StringRes val summaryRes: Int? = null,
     val keywords: List<String> = emptyList(),
     val anchor: String = "",
 )
@@ -47,49 +59,71 @@ internal data class SettingsSearchIndexedEntry(
 )
 
 internal object SettingsSearchIndex {
-
-    // Han-Latin 转写仅 API 24+ 可用；低版本退化为原文匹配
-    private val transliterator: Transliterator? =
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+    private val transliterator: Transliterator? by lazy {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             runCatching { Transliterator.getInstance("Han-Latin; Latin-ASCII; Lower") }.getOrNull()
         } else null
+    }
 
-    val entries: List<SettingsSearchEntry> = listOf(
-        // ── 设置主页
+    val entries: List<SettingsSearchEntry> = settingsCategoryEntries + listOf(
         SettingsSearchEntry(R.string.title_account_manage, SettingsDestination.ACCOUNT, keywords = listOf("账号", "登录", "bduss")),
-        SettingsSearchEntry(R.string.title_settings_custom, SettingsDestination.CUSTOM, summaryRes = R.string.summary_settings_custom, keywords = listOf("主题", "外观", "颜色", "深色", "浅色")),
-        SettingsSearchEntry(R.string.title_settings_read_habit, SettingsDestination.HABIT, summaryRes = R.string.summary_settings_habit, keywords = listOf("浏览", "习惯")),
-        SettingsSearchEntry(R.string.title_meme_emoticon, SettingsDestination.MEME, summaryRes = R.string.summary_meme_emoticon, keywords = listOf("表情", "斗图")),
-        SettingsSearchEntry(R.string.title_block_settings, SettingsDestination.BLOCK, summaryRes = R.string.summary_block_settings, keywords = listOf("屏蔽", "黑名单", "关键词", "贴吧", "吧名", "正则", "备份", "恢复")),
-        SettingsSearchEntry(R.string.title_oksign, SettingsDestination.OKSIGN, summaryRes = R.string.summary_settings_oksign, keywords = listOf("签到", "自动签到")),
-        SettingsSearchEntry(R.string.title_use_webview, SettingsDestination.SETTINGS, keywords = listOf("浏览器", "链接"), anchor = "general"),
-        SettingsSearchEntry(R.string.title_use_custom_tabs, SettingsDestination.SETTINGS, keywords = listOf("chrome", "浏览器"), anchor = "general"),
-        SettingsSearchEntry(R.string.title_open_by_default, SettingsDestination.SETTINGS, keywords = listOf("链接", "跳转"), anchor = "general"),
-        SettingsSearchEntry(R.string.client_backup_export, SettingsDestination.SETTINGS, keywords = listOf("备份", "导出", "换机"), anchor = "general"),
-        SettingsSearchEntry(R.string.client_backup_import, SettingsDestination.SETTINGS, keywords = listOf("恢复", "导入", "换机"), anchor = "general"),
-        SettingsSearchEntry(R.string.title_auto_check_update, SettingsDestination.SETTINGS, keywords = listOf("更新", "版本"), anchor = "general"),
-        SettingsSearchEntry(R.string.title_auto_check_interval, SettingsDestination.SETTINGS, keywords = listOf("更新", "频率"), anchor = "general"),
-        SettingsSearchEntry(R.string.title_auto_download_update, SettingsDestination.SETTINGS, keywords = listOf("更新", "后台下载"), anchor = "general"),
-        SettingsSearchEntry(R.string.title_clear_picture_cache, SettingsDestination.SETTINGS, keywords = listOf("缓存", "空间"), anchor = "general"),
-        SettingsSearchEntry(R.string.title_clear_cache_on_exit, SettingsDestination.SETTINGS, keywords = listOf("缓存", "退出"), anchor = "general"),
-        SettingsSearchEntry(R.string.title_about, SettingsDestination.ABOUT, keywords = listOf("版本", "开源")),
+        SettingsSearchEntry(R.string.title_about, SettingsDestination.ABOUT, keywords = listOf("开源", "开发者", "反馈", "日志")),
 
-        // ── 外观设置
-        SettingsSearchEntry(R.string.title_theme_mode, SettingsDestination.CUSTOM, keywords = listOf("深色", "浅色", "夜间", "自动"), anchor = "theme_mode"),
-        SettingsSearchEntry(R.string.title_dark_style, SettingsDestination.CUSTOM, keywords = listOf("纯黑", "amoled", "深邃灰"), anchor = "dark_style"),
-        SettingsSearchEntry(R.string.title_theme_color, SettingsDestination.CUSTOM, keywords = listOf("主题色", "种子色", "自定义颜色"), anchor = "theme_color"),
-        SettingsSearchEntry(R.string.title_scheme_style, SettingsDestination.CUSTOM, keywords = listOf("柔和", "中性", "鲜明", "monet"), anchor = "palette_style"),
-        SettingsSearchEntry(R.string.settings_app_icon, SettingsDestination.CUSTOM, keywords = listOf("图标", "桌面图标"), anchor = "app_icon"),
-        SettingsSearchEntry(R.string.title_settings_status_bar_darker, SettingsDestination.CUSTOM, keywords = listOf("状态栏"), anchor = "more"),
-        SettingsSearchEntry(R.string.title_reduced_motion, SettingsDestination.CUSTOM, summaryRes = R.string.summary_reduced_motion, keywords = listOf("动画", "动效"), anchor = "more"),
-        SettingsSearchEntry(R.string.tip_toolbar_primary_color, SettingsDestination.CUSTOM, keywords = listOf("顶栏", "工具栏颜色"), anchor = "more"),
-        SettingsSearchEntry(R.string.settings_forum_single, SettingsDestination.CUSTOM, keywords = listOf("单列", "双列"), anchor = "more"),
-        SettingsSearchEntry(R.string.title_hide_explore, SettingsDestination.CUSTOM, keywords = listOf("动态", "首页"), anchor = "more"),
-        SettingsSearchEntry(R.string.title_floating_bottom_nav, SettingsDestination.CUSTOM, keywords = listOf("底栏", "导航栏"), anchor = "more"),
+        SettingsSearchEntry(R.string.title_theme_mode, SettingsDestination.CUSTOM, keywords = listOf("深色", "浅色", "夜间", "跟随系统"), anchor = "theme"),
+        SettingsSearchEntry(R.string.title_dark_style, SettingsDestination.CUSTOM, keywords = listOf("纯黑", "amoled", "深邃灰"), anchor = "theme"),
+        SettingsSearchEntry(R.string.title_theme_palette, SettingsDestination.PALETTE, keywords = listOf("主题色", "种子色", "自定义颜色"), anchor = "theme_color"),
+        SettingsSearchEntry(R.string.title_scheme_style, SettingsDestination.PALETTE, keywords = listOf("柔和", "中性", "鲜明", "monet"), anchor = "palette_style"),
+        SettingsSearchEntry(R.string.settings_app_icon, SettingsDestination.CUSTOM, keywords = listOf("桌面图标"), anchor = "display"),
+        SettingsSearchEntry(R.string.title_settings_status_bar_darker, SettingsDestination.CUSTOM, keywords = listOf("状态栏"), anchor = "bars"),
+        SettingsSearchEntry(R.string.tip_toolbar_primary_color, SettingsDestination.CUSTOM, keywords = listOf("顶栏", "工具栏颜色"), anchor = "bars"),
+        SettingsSearchEntry(R.string.title_floating_bottom_nav, SettingsDestination.CUSTOM, keywords = listOf("导航栏", "底栏"), anchor = "bars"),
+        SettingsSearchEntry(R.string.title_auto_hide_bottom_bar, SettingsDestination.CUSTOM, keywords = listOf("底栏", "滚动"), anchor = "bars"),
+        SettingsSearchEntry(R.string.title_reduced_motion, SettingsDestination.CUSTOM, keywords = listOf("动画", "动效"), anchor = "motion"),
+        SettingsSearchEntry(R.string.title_predictive_back, SettingsDestination.CUSTOM, keywords = listOf("手势", "侧滑"), anchor = "motion"),
+        SettingsSearchEntry(R.string.title_background_image_section, SettingsDestination.BACKGROUND, keywords = listOf("壁纸", "透明", "模糊")),
+        SettingsSearchEntry(R.string.title_custom_font_size, SettingsDestination.CUSTOM, keywords = listOf("字号", "文字"), anchor = "display"),
 
-        // ── 使用习惯
-        SettingsSearchEntry(R.string.title_auto_hide_bottom_bar, SettingsDestination.HABIT, summaryRes = R.string.tip_auto_hide_bottom_bar_summary, keywords = listOf("底栏", "滚动"), anchor = "browse"),
-        SettingsSearchEntry(R.string.settings_home_page_show_history_forum, SettingsDestination.HABIT, keywords = listOf("经过贴吧", "最近逛的吧"), anchor = "browse"),
+        SettingsSearchEntry(R.string.settings_default_start, SettingsDestination.HABIT, keywords = listOf("首页", "启动"), anchor = "home"),
+        SettingsSearchEntry(R.string.title_hide_explore, SettingsDestination.HABIT, keywords = listOf("动态", "首页"), anchor = "home"),
+        SettingsSearchEntry(R.string.settings_forum_single, SettingsDestination.HABIT, keywords = listOf("单列", "双列"), anchor = "home"),
+        SettingsSearchEntry(R.string.title_compact_feed_card, SettingsDestination.HABIT, keywords = listOf("布局", "信息流"), anchor = "home"),
+        SettingsSearchEntry(R.string.settings_home_page_show_history_forum, SettingsDestination.HABIT, keywords = listOf("经过贴吧", "最近逛的吧"), anchor = "home"),
+        SettingsSearchEntry(R.string.title_settings_default_sort_type, SettingsDestination.HABIT, anchor = "reading"),
+        SettingsSearchEntry(R.string.settings_forum_fab_function, SettingsDestination.HABIT, keywords = listOf("悬浮按钮", "回到顶部"), anchor = "reading"),
+        SettingsSearchEntry(R.string.title_hide_reply, SettingsDestination.HABIT, anchor = "reading"),
+        SettingsSearchEntry(R.string.title_show_both_username_and_nickname, SettingsDestination.HABIT, anchor = "reading"),
+        SettingsSearchEntry(R.string.title_settings_image_load_type, SettingsDestination.HABIT, keywords = listOf("图片", "省流量", "无图"), anchor = "media"),
+        SettingsSearchEntry(R.string.settings_image_darken_when_night_mode, SettingsDestination.HABIT, anchor = "media"),
+        SettingsSearchEntry(R.string.title_hide_media, SettingsDestination.HABIT, keywords = listOf("图片", "视频"), anchor = "media"),
+        SettingsSearchEntry(R.string.title_lift_up_bottom_bar, SettingsDestination.HABIT, keywords = listOf("全面屏", "回复栏"), anchor = "compose"),
+        SettingsSearchEntry(R.string.title_post_or_reply_warning, SettingsDestination.HABIT, anchor = "compose"),
+        SettingsSearchEntry(R.string.title_reply_send_interval, SettingsDestination.HABIT, anchor = "compose"),
+        SettingsSearchEntry(R.string.title_settings_image_watermark, SettingsDestination.HABIT, anchor = "compose"),
+        SettingsSearchEntry(R.string.title_do_not_use_photo_picker, SettingsDestination.HABIT, anchor = "compose"),
+        SettingsSearchEntry(R.string.settings_collect_thread_see_lz, SettingsDestination.HABIT, anchor = "collect"),
+        SettingsSearchEntry(R.string.settings_collect_thread_desc_sort, SettingsDestination.HABIT, anchor = "collect"),
+        SettingsSearchEntry(R.string.settings_incognito_mode, SettingsDestination.PRIVACY_GUIDE, keywords = listOf("隐私", "无痕", "历史")),
+
+        SettingsSearchEntry(R.string.filter_content_types, SettingsDestination.BLOCK, keywords = listOf("投票", "带货", "推广", "抽奖", "打分"), anchor = "feed"),
+        SettingsSearchEntry(R.string.settings_block_video, SettingsDestination.BLOCK, keywords = listOf("视频"), anchor = "feed"),
+        SettingsSearchEntry(R.string.settings_show_followed_only, SettingsDestination.BLOCK, anchor = "feed"),
+        SettingsSearchEntry(R.string.filter_reply_level, SettingsDestination.BLOCK, keywords = listOf("回帖", "等级", "楼层", "折叠"), anchor = "replies"),
+        SettingsSearchEntry(R.string.title_block_list, SettingsDestination.BLOCK, keywords = listOf("黑名单", "白名单", "屏蔽词"), anchor = "rules"),
+        SettingsSearchEntry(R.string.block_backup_export, SettingsDestination.BLOCK, anchor = "transfer"),
+        SettingsSearchEntry(R.string.block_backup_import, SettingsDestination.BLOCK, anchor = "transfer"),
+
+        SettingsSearchEntry(R.string.link_browser_mode, SettingsDestination.LINKS, keywords = listOf("内置浏览器", "custom tabs", "chrome"), anchor = "browser"),
+        SettingsSearchEntry(R.string.title_open_by_default, SettingsDestination.LINKS, keywords = listOf("链接", "跳转", "默认打开"), anchor = "app_links"),
+        SettingsSearchEntry(R.string.title_clear_picture_cache, SettingsDestination.DATA, keywords = listOf("缓存", "空间"), anchor = "cache"),
+        SettingsSearchEntry(R.string.title_clear_cache_on_exit, SettingsDestination.DATA, keywords = listOf("退出"), anchor = "cache"),
+        SettingsSearchEntry(R.string.client_backup_export, SettingsDestination.DATA, keywords = listOf("导出", "换机"), anchor = "backup"),
+        SettingsSearchEntry(R.string.client_backup_import, SettingsDestination.DATA, keywords = listOf("恢复", "导入", "换机"), anchor = "backup"),
+        SettingsSearchEntry(R.string.webdav_title, SettingsDestination.WEBDAV, keywords = listOf("同步", "收藏", "坚果云")),
+
+        SettingsSearchEntry(R.string.title_update_channel, SettingsDestination.UPDATE, keywords = listOf("稳定版", "beta", "预览版"), anchor = "channel"),
+        SettingsSearchEntry(R.string.title_auto_check_update, SettingsDestination.UPDATE, keywords = listOf("更新", "版本"), anchor = "automatic"),
+        SettingsSearchEntry(R.string.title_auto_check_interval, SettingsDestination.UPDATE, keywords = listOf("更新", "频率"), anchor = "interval"),
+        SettingsSearchEntry(R.string.title_auto_download_update, SettingsDestination.UPDATE, keywords = listOf("更新", "后台下载", "静默下载"), anchor = "background_download"),
     )
 
     private fun indexedEntry(context: Context, entry: SettingsSearchEntry): SettingsSearchIndexedEntry {
@@ -129,7 +163,7 @@ internal object SettingsSearchIndex {
     private fun scoreOf(term: String, item: SettingsSearchIndexedEntry): Int? = when {
         item.title.contains(term) -> 0
         item.summary.contains(term) -> 1
-        item.entry.keywords.any { it.contains(term) || term.contains(it) } -> 2
+        item.entry.keywords.any { it.lowercase().contains(term) || term.contains(it.lowercase()) } -> 2
         item.pinyin.contains(term) -> 3
         item.initials.startsWith(term) -> 4
         isSubsequence(term, item.pinyin) -> 6

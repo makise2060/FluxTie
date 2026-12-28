@@ -1,6 +1,6 @@
 package com.huanchengfly.tieba.post.ui.page.settings.block.blocklist
 
-import android.widget.Toast
+import com.huanchengfly.tieba.post.ui.feedback.AppFeedback
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -83,7 +83,7 @@ fun BlockListPage(
     var editing by remember { mutableStateOf<Block?>(null) }
     val categories = remember { listOf(Block.CATEGORY_BLACK_LIST, Block.CATEGORY_WHITE_LIST) }
     LaunchedEffect(viewModel, context) {
-        viewModel.events.collect { Toast.makeText(context, it, Toast.LENGTH_SHORT).show() }
+        viewModel.events.collect { AppFeedback.short(context, it) }
     }
     editing?.let { block ->
         key(block) {
@@ -167,7 +167,7 @@ fun BlockListPage(
                                 DropdownMenuItem(onClick = {
                                     menu.expanded = false
                                     clipboard.setText(AnnotatedString(item.description()))
-                                    Toast.makeText(context, R.string.toast_copy_success, Toast.LENGTH_SHORT).show()
+                                    AppFeedback.short(context, R.string.toast_copy_success)
                                 }) { Text(stringResource(R.string.title_copy)) }
                                 DropdownMenuItem(onClick = {
                                     menu.expanded = false

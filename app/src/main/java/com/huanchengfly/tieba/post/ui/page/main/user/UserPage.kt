@@ -61,12 +61,15 @@ import com.huanchengfly.tieba.post.ui.common.theme.compose.ExtendedTheme
 import com.huanchengfly.tieba.post.ui.page.main.LocalMainBottomInsets
 import com.huanchengfly.tieba.post.ui.page.settings.components.AppearanceCard
 import com.huanchengfly.tieba.post.ui.page.settings.components.CardDivider
-import com.huanchengfly.tieba.post.ui.page.settings.components.SettingRow
+import com.huanchengfly.tieba.post.ui.page.settings.components.SectionLabel
+import com.huanchengfly.tieba.post.ui.page.settings.components.NavigationSettingRow
 import com.huanchengfly.tieba.post.ui.common.theme.compose.pullRefreshIndicator
 import com.huanchengfly.tieba.post.ui.page.LocalNavigator
 import com.huanchengfly.tieba.post.ui.page.destinations.AboutPageDestination
+import com.huanchengfly.tieba.post.ui.page.destinations.AccountManagePageDestination
 import com.huanchengfly.tieba.post.ui.page.destinations.FollowListPageDestination
 import com.huanchengfly.tieba.post.ui.page.destinations.HistoryPageDestination
+import com.huanchengfly.tieba.post.ui.page.destinations.LoginPageDestination
 import com.huanchengfly.tieba.post.ui.page.destinations.OfflineThreadListPageDestination
 import com.huanchengfly.tieba.post.ui.page.destinations.SettingsPageDestination
 import com.huanchengfly.tieba.post.ui.page.destinations.ThreadStorePageDestination
@@ -407,31 +410,51 @@ fun UserPage(
                     }
                 }
                 Spacer(modifier = Modifier.height(16.dp))
-                AppearanceCard {
-                    if (account != null) {
-                        SettingRow(
-                            icon = Icons.Rounded.CollectionsBookmark,
-                            title = stringResource(id = R.string.title_my_collect),
-                            onClick = { navigator.navigate(ThreadStorePageDestination) }
+                if (account == null && !isLoading) {
+                    AppearanceCard {
+                        NavigationSettingRow(
+                            icon = Icons.Rounded.AccountCircle,
+                            title = stringResource(id = R.string.button_login),
+                            summary = stringResource(id = R.string.settings_login_summary),
+                            onClick = { navigator.navigate(LoginPageDestination) }
                         )
-                        CardDivider()
                     }
-                    SettingRow(
+                    Spacer(modifier = Modifier.height(12.dp))
+                }
+                if (account != null) {
+                    AppearanceCard {
+                        NavigationSettingRow(
+                            icon = Icons.Rounded.AccountCircle,
+                            title = stringResource(id = R.string.title_account_manage),
+                            onClick = { navigator.navigate(AccountManagePageDestination) }
+                        )
+                    }
+                    Spacer(modifier = Modifier.height(12.dp))
+                }
+                SectionLabel(text = stringResource(R.string.my_content_title))
+                AppearanceCard {
+                    NavigationSettingRow(
+                        icon = Icons.Rounded.CollectionsBookmark,
+                        title = stringResource(id = R.string.title_my_collect),
+                        onClick = { navigator.navigate(ThreadStorePageDestination) }
+                    )
+                    CardDivider()
+                    NavigationSettingRow(
                         icon = Icons.Rounded.History,
                         title = stringResource(id = R.string.title_history),
                         onClick = { navigator.navigate(HistoryPageDestination) }
                     )
                     CardDivider()
-                    SettingRow(
+                    NavigationSettingRow(
                         icon = Icons.Rounded.OfflinePin,
                         title = stringResource(id = R.string.offline_thread_title),
                         onClick = { navigator.navigate(OfflineThreadListPageDestination) }
                     )
                 }
-                Spacer(modifier = Modifier.height(12.dp))
-                AppearanceCard {
-                    if (account != null) {
-                        SettingRow(
+                if (account != null) {
+                    SectionLabel(text = stringResource(R.string.my_service_title))
+                    AppearanceCard {
+                        NavigationSettingRow(
                             icon = Icons.Rounded.SupportAgent,
                             title = stringResource(id = R.string.my_info_service_center),
                             onClick = {
@@ -442,18 +465,20 @@ fun UserPage(
                                 )
                             }
                         )
-                        CardDivider()
                     }
-                    SettingRow(
+                }
+                SectionLabel(text = stringResource(R.string.my_app_title))
+                AppearanceCard {
+                    NavigationSettingRow(
                         icon = Icons.Rounded.Settings,
-                        title = stringResource(id = R.string.my_info_settings),
-                        onClick = { navigator.navigate(SettingsPageDestination()) }
+                        title = stringResource(R.string.title_settings),
+                        onClick = { navigator.navigate(SettingsPageDestination) },
                     )
                     CardDivider()
-                    SettingRow(
+                    NavigationSettingRow(
                         icon = Icons.Rounded.Info,
-                        title = stringResource(id = R.string.my_info_about),
-                        onClick = { navigator.navigate(AboutPageDestination) }
+                        title = stringResource(R.string.title_about),
+                        onClick = { navigator.navigate(AboutPageDestination) },
                     )
                 }
                 Spacer(modifier = Modifier.height(24.dp))

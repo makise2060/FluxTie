@@ -1,0 +1,17 @@
+<resources>
+    <string name="composer_new_thread">发布帖子</string>
+    <string name="composer_destination">发布到 %1$s吧</string>
+    <string name="composer_title_label">标题</string>
+    <string name="composer_title_count">%1$d / 31</string>
+    <string name="composer_body_count">%1$d 字</string>
+    <string name="composer_draft_local">草稿自动保存在本机</string>
+    <string name="composer_image_count">已选 %1$d / 9 张图片</string>
+    <string name="composer_attached_image">待发送的第 %1$d 张图片</string>
+    <string name="composer_remove_image">移除第 %1$d 张图片</string>
+    <string name="composer_publish">发布</string>
+    <string name="composer_send">发送</string>
+    <string name="composer_uploading">上传中</string>
+    <string name="composer_sending">发送中</string>
+    <string name="composer_clear_title">清空这份草稿？</string>
+    <string name="composer_clear_body">标题、正文和待发送图片都会清空，已发布的内容不受影响。</string>
+</resources>

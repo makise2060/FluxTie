@@ -957,7 +957,18 @@ class App : Application(), SketchFactory {
             addDrawableDecoder(wrapDecoder(webpAnimatedFactory))
             addDrawableDecoder(wrapDecoder(heifAnimatedFactory))
 
-            addDrawableDecoder(GifMovieDrawableDecoder.Factory())
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.P) {
+                val movieFactory = GifMovieDrawableDecoder.Factory()
+                addDrawableDecoder(object : DrawableDecoder.Factory {
+                    override fun create(sketch: Sketch, requestContext: RequestContext, fetchResult: FetchResult): DrawableDecoder? {
+                        val source = fetchResult.dataSource as? com.github.panpf.sketch.datasource.BasedStreamDataSource ?: return null
+                        val animated = runCatching {
+                            source.newInputStream().buffered().use { com.huanchengfly.tieba.post.ui.common.isAnimatedGif(it) }
+                        }.getOrDefault(false)
+                        return if (animated) movieFactory.create(sketch, requestContext, fetchResult) else null
+                    }
+                })
+            }
         }
     }.build()
 }

@@ -272,7 +272,9 @@ val List<PbContent>.renders: ImmutableList<PbContentRender>
                             picId = ImageUtil.getPicId(it.originSrc),
                             width = dimensions.width,
                             height = dimensions.height,
-                            animated = it.dynamic_.isNotBlank() || it.imgType.equals("gif", ignoreCase = true),
+                            animated = com.huanchengfly.tieba.post.ui.common.isAnimatedPostImage(
+                                it.dynamic_, it.imgType, it.originSrc, it.src, it.bigCdnSrc,
+                            ),
                         )
                     )
                 }
@@ -359,7 +361,9 @@ val List<PbContent>.renders: ImmutableList<PbContentRender>
                                 picId = ImageUtil.getPicId(it.src),
                                 width = dimensions.width,
                                 height = dimensions.height,
-                                animated = it.dynamic_.isNotBlank() || it.imgType.equals("gif", ignoreCase = true),
+                                animated = com.huanchengfly.tieba.post.ui.common.isAnimatedPostImage(
+                                    it.dynamic_, it.imgType, it.originSrc, it.src, it.bigCdnSrc,
+                                ),
                             )
                         )
                     }

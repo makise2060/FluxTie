@@ -481,7 +481,12 @@ fun NetworkImage(
             contentScale = contentScale,
             state = state,
         )
-        if (isAnimated) {
+        val animated = when (val result = state.result) {
+            is DisplayResult.Success -> result.drawable is android.graphics.drawable.Animatable
+            is DisplayResult.Error -> false
+            else -> isAnimated
+        }
+        if (animated) {
             Text(
                 stringResource(R.string.media_animated_label),
                 modifier = Modifier.align(Alignment.TopEnd).padding(5.dp)

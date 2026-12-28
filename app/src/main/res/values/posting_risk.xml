@@ -1,0 +1,9 @@
+<resources>
+    <string name="title_post_or_reply_warning">发帖与回帖风险提示</string>
+    <string name="posting_risk_message">FluxTie 是非官方客户端。发帖或回帖可能失败、要求验证码，也可能导致账号受限或被永久封禁。</string>
+    <string name="posting_risk_advice">如需发帖或回帖，建议使用百度贴吧官方客户端。</string>
+    <string name="posting_risk_skip_updates">以后更新时不再提示</string>
+    <string name="posting_risk_acknowledge">我已知晓</string>
+    <string name="posting_risk_on_update">更新后显示风险提示</string>
+    <string name="posting_risk_on_update_summary">安装更新后首次打开时提示，不打断发帖或回帖</string>
+</resources>

@@ -379,13 +379,6 @@
     <string name="snackbar_error">出现了一点小问题(%1$d)</string>
     <string name="toast_experimental_features_enabled">已启用实验性特性</string>
     <string name="toast_experimental_features_disabled">已禁用实验性特性</string>
-    <string name="title_dialog_reply_warning">建议使用官方途径回贴</string>
-    <string name="message_dialog_reply_warning">使用本 App 回贴可能会遇到回贴失败、需验证码等问题，甚至导致账户永久封禁等严重后果。\n建议你通过官方途径回贴。</string>
-    <string name="btn_cancel_reply">放弃回贴</string>
-    <string name="btn_continue_reply">无视风险，继续回贴</string>
-    <string name="button_official_client_reply">使用官方客户端回贴</string>
-    <string name="toast_official_client_not_install">未安装官方版客户端</string>
-    <string name="title_post_or_reply_warning">发贴回贴风险提示</string>
     <string name="title_reply_send_interval">回复发送间隔</string>
     <string name="reply_send_interval_unlimited">不限制</string>
     <string name="reply_send_interval_seconds">%d 秒</string>

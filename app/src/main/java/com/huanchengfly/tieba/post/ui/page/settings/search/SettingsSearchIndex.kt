@@ -96,7 +96,7 @@ internal object SettingsSearchIndex {
         SettingsSearchEntry(R.string.settings_image_darken_when_night_mode, SettingsDestination.HABIT, anchor = "media"),
         SettingsSearchEntry(R.string.title_hide_media, SettingsDestination.HABIT, keywords = listOf("图片", "视频"), anchor = "media"),
         SettingsSearchEntry(R.string.title_lift_up_bottom_bar, SettingsDestination.HABIT, keywords = listOf("全面屏", "回复栏"), anchor = "compose"),
-        SettingsSearchEntry(R.string.title_post_or_reply_warning, SettingsDestination.HABIT, anchor = "compose"),
+        SettingsSearchEntry(R.string.posting_risk_on_update, SettingsDestination.HABIT, anchor = "compose"),
         SettingsSearchEntry(R.string.title_reply_send_interval, SettingsDestination.HABIT, anchor = "compose"),
         SettingsSearchEntry(R.string.title_settings_image_watermark, SettingsDestination.HABIT, anchor = "compose"),
         SettingsSearchEntry(R.string.title_do_not_use_photo_picker, SettingsDestination.HABIT, anchor = "compose"),

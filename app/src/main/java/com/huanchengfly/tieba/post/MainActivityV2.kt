@@ -129,6 +129,7 @@ import com.huanchengfly.tieba.post.ui.widgets.compose.DialogPositiveButton
 import com.huanchengfly.tieba.post.ui.widgets.compose.Sizes
 import com.huanchengfly.tieba.post.ui.widgets.compose.UpdateDialogHost
 import com.huanchengfly.tieba.post.ui.widgets.compose.rememberDialogState
+import com.huanchengfly.tieba.post.ui.widgets.compose.rememberPostingRiskNoticeCleared
 import com.huanchengfly.tieba.post.utils.AccountUtil
 import com.huanchengfly.tieba.post.utils.ClientUtils
 import com.huanchengfly.tieba.post.utils.ImageCacheUtil
@@ -448,6 +449,7 @@ class MainActivityV2 : BaseComposeActivity() {
 
     private var localScreenReady = false
     private val firstPreDraw = kotlinx.coroutines.CompletableDeferred<Unit>()
+    private val postingRiskCleared = kotlinx.coroutines.CompletableDeferred<Unit>()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         val splash = installSplashScreen()
@@ -469,6 +471,7 @@ class MainActivityV2 : BaseComposeActivity() {
         launch {
             PrivacyNotice.awaitAcceptance()
             ClientUtils.setActiveTimestamp()
+            postingRiskCleared.await()
             intent?.let(::handleUpdateIntent)
             delay(2600)
             requestNotificationPermission()
@@ -625,9 +628,12 @@ class MainActivityV2 : BaseComposeActivity() {
             return
         }
         val okSignAlertDialogState = rememberDialogState()
-        ClipBoardDetectDialog()
+        if (rememberPostingRiskNoticeCleared()) {
+            SideEffect { postingRiskCleared.complete(Unit) }
+            ClipBoardDetectDialog()
+            UpdateDialogHost(updateManager)
+        }
         WebDavAutomaticSync(lifecycle)
-        UpdateDialogHost(updateManager)
         AlertDialog(
             dialogState = okSignAlertDialogState,
             title = { Text(text = stringResource(id = R.string.title_dialog_oksign_battery_optimization)) },

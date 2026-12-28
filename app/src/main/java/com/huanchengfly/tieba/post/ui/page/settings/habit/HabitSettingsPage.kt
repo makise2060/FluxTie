@@ -39,6 +39,7 @@ import com.huanchengfly.tieba.post.ui.page.settings.components.SectionLabel
 import com.huanchengfly.tieba.post.ui.page.settings.components.SettingsDetailPage
 import com.huanchengfly.tieba.post.ui.page.settings.components.SwitchSettingRow
 import com.huanchengfly.tieba.post.utils.REPLY_SEND_INTERVAL_KEY
+import com.huanchengfly.tieba.post.utils.POSTING_RISK_SHOW_ON_UPDATE
 import com.huanchengfly.tieba.post.utils.isPhotoPickerAvailable
 import com.ramcosta.composedestinations.annotation.Destination
 import com.ramcosta.composedestinations.navigation.DestinationsNavigator
@@ -133,8 +134,11 @@ fun HabitSettingsPage(navigator: DestinationsNavigator, anchor: String = "") {
                 )
                 CardDivider()
                 SwitchSettingRow(
-                    Icons.Rounded.VerifiedUser, stringResource(R.string.title_post_or_reply_warning),
-                    key = "postOrReplyWarning", defaultValue = true,
+                    icon = Icons.Rounded.VerifiedUser,
+                    title = stringResource(R.string.posting_risk_on_update),
+                    summary = stringResource(R.string.posting_risk_on_update_summary),
+                    key = POSTING_RISK_SHOW_ON_UPDATE,
+                    defaultValue = true,
                 )
                 CardDivider()
                 ListSettingRow(

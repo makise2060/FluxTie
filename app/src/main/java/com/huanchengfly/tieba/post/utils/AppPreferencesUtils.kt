@@ -241,7 +241,6 @@ open class AppPreferencesUtils private constructor(ctx: Context) {
         key = "pic_watermark_type",
     )
 
-    var postOrReplyWarning by DataStoreDelegates.boolean(defaultValue = true)
 
     internal suspend fun readReplySendIntervalSeconds(): Int =
         preferencesDataStore.data.first().replySendIntervalSeconds

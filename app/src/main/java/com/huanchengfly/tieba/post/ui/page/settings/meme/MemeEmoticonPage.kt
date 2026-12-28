@@ -22,6 +22,7 @@ import androidx.compose.material.IconButton
 import androidx.compose.material.MaterialTheme
 import androidx.compose.material.Tab
 import androidx.compose.material.Text
+import androidx.compose.material.TextButton
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.runtime.Composable
@@ -39,6 +40,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.github.panpf.sketch.compose.AsyncImage
 import com.huanchengfly.tieba.post.ui.page.settings.components.settingsListContentPadding
+import com.huanchengfly.tieba.post.ui.page.destinations.LocalStickerPageDestination
 import com.huanchengfly.tieba.post.R
 import com.huanchengfly.tieba.post.arch.collectPartialAsState
 import com.huanchengfly.tieba.post.arch.pageViewModel
@@ -121,6 +123,9 @@ fun MemeEmoticonPage(
                     BackNavigationIcon(onBackPressed = { navigator.navigateUp() })
                 },
                 actions = {
+                    TextButton(onClick = { navigator.navigate(LocalStickerPageDestination) }) {
+                        Text(stringResource(R.string.local_sticker_title))
+                    }
                     if (isLoggedIn) {
                         if (isSyncing) {
                             CircularProgressIndicator(

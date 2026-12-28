@@ -6,6 +6,7 @@ import androidx.compose.runtime.Stable
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import com.huanchengfly.tieba.post.App
+import com.huanchengfly.tieba.post.ui.page.settings.meme.LocalStickerRepository
 import com.huanchengfly.tieba.post.R
 import com.huanchengfly.tieba.post.api.models.UploadPictureResultBean
 import com.huanchengfly.tieba.post.api.models.protos.addPost.AddPostResponse
@@ -224,16 +225,16 @@ class ReplyViewModel @Inject constructor() :
         }
 
         private fun ReplyUiIntent.UploadImages.producePartialChange() =
-            ImageUploader(forumName)
-                .uploadImages(
-                    imageUris.map {
-                        FileUtil.getRealPathFromUri(
-                            App.INSTANCE,
-                            Uri.parse(it)
-                        )
-                    },
-                    isOriginImage
-                )
+            kotlinx.coroutines.flow.flow {
+                val paths = imageUris.map {
+                        val uri = Uri.parse(it)
+                        if (uri.scheme == "file") {
+                            val uid = com.huanchengfly.tieba.post.utils.AccountUtil.getUid()
+                            checkNotNull(uid?.let { owner -> LocalStickerRepository(App.INSTANCE).replyImagePath(owner, uri) })
+                        } else FileUtil.getRealPathFromUri(App.INSTANCE, uri)
+                }
+                ImageUploader(forumName).uploadImages(paths, isOriginImage).collect { emit(it) }
+            }
                 .map<List<UploadPictureResultBean>, ReplyPartialChange.UploadImages> {
                     ReplyPartialChange.UploadImages.Success(it)
                 }

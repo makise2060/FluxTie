@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="local_sticker_title">本地表情</string>
+    <string name="local_sticker_summary">最多 %1$d 张，每张不超过 %2$d KB。点按图片可以移除；在回帖的表情栏中可选作待发送图片。</string>
+    <string name="local_sticker_empty">还没有导入本地表情</string>
+    <string name="local_sticker_added">已保存到本地表情</string>
+    <string name="local_sticker_invalid">无法导入：图片格式、尺寸、数量或大小不符合限制。</string>
+    <string name="local_sticker_remove_hint">只移除本机记录，不撤回已发出的图片；同步时，服务器已有的表情可能重新出现。</string>
+    <string name="local_sticker_storage_failure">无法读取或保存本地表情</string>
+</resources>

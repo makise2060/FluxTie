@@ -117,6 +117,7 @@ import com.huanchengfly.tieba.post.pxToDpFloat
 import com.huanchengfly.tieba.post.repository.MemeRepository
 import com.huanchengfly.tieba.post.toMD5
 import com.huanchengfly.tieba.post.toastShort
+import com.huanchengfly.tieba.post.ui.page.settings.meme.LocalStickerGrid
 import com.huanchengfly.tieba.post.ui.common.theme.compose.ExtendedTheme
 import com.huanchengfly.tieba.post.ui.page.destinations.ReplyPageDestination
 import com.huanchengfly.tieba.post.ui.page.reply.ReplyPanelType.EMOJI
@@ -753,7 +754,13 @@ internal fun ReplyPageContent(
                             },
                             onMemeClick = { meme ->
                                 insertEmoticon(MemeRepository.buildSharpText(meme))
-                            }
+                            },
+                            onLocalStickerClick = { uri ->
+                                if (selectedImageList.size < 9 && uri.toString() !in selectedImageList) {
+                                    viewModel.send(ReplyUiIntent.AddImage(listOf(uri.toString())))
+                                    switchToPanel(IMAGE)
+                                }
+                            },
                         )
                     }
 
@@ -898,8 +905,9 @@ private fun EmoticonPanel(
     modifier: Modifier = Modifier,
     onEmoticonClick: (Emoticon) -> Unit,
     onMemeClick: (MemeEmoticon) -> Unit,
+    onLocalStickerClick: (Uri) -> Unit,
 ) {
-    val uid = remember { AccountUtil.getUid() }
+    val uid = AccountUtil.LocalAccount.current?.uid
     val memes by produceState(initialValue = emptyList<MemeEmoticon>(), uid) {
         if (uid != null) {
             MemeRepository.memeFlow(uid).collect { value = it }
@@ -919,7 +927,7 @@ private fun EmoticonPanel(
             ClassicEmoticonGrid(onEmoticonClick = onEmoticonClick)
         } else {
             val coroutineScope = rememberCoroutineScope()
-            val pagerState = rememberPagerState { 3 }
+            val pagerState = rememberPagerState { 4 }
             TabRow(
                 selectedTabIndex = pagerState.currentPage,
                 indicator = { tabPositions ->
@@ -977,6 +985,16 @@ private fun EmoticonPanel(
                         )
                     }
                 }
+                Tab(
+                    selected = pagerState.currentPage == 3,
+                    onClick = { coroutineScope.launch { pagerState.animateScrollToPage(3) } },
+                    selectedContentColor = ExtendedTheme.colors.primary,
+                    unselectedContentColor = ExtendedTheme.colors.textSecondary,
+                ) {
+                    Box(modifier = Modifier.height(48.dp), contentAlignment = Alignment.Center) {
+                        Text(text = stringResource(R.string.local_sticker_title), fontSize = 13.sp)
+                    }
+                }
             }
             HorizontalPager(
                 state = pagerState,
@@ -986,6 +1004,7 @@ private fun EmoticonPanel(
                 when (page) {
                     1 -> MemeEmoticonGrid(memes = collectList, onClick = onMemeClick)
                     2 -> MemeEmoticonGrid(memes = diyList, onClick = onMemeClick)
+                    3 -> LocalStickerGrid(uid) { _, uri -> onLocalStickerClick(uri) }
                     else -> ClassicEmoticonGrid(onEmoticonClick = onEmoticonClick)
                 }
             }

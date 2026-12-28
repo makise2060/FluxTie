@@ -10,6 +10,11 @@ import com.huanchengfly.tieba.post.models.database.Block
 import com.huanchengfly.tieba.post.models.database.Draft
 import com.huanchengfly.tieba.post.models.database.History
 import com.huanchengfly.tieba.post.ui.common.anim.KEY_REDUCED_MOTION
+import com.huanchengfly.tieba.post.ui.common.REPLY_LEVEL_KEY
+import com.huanchengfly.tieba.post.ui.common.ThreadFilterKind
+import com.huanchengfly.tieba.post.ui.common.replyLevelChoices
+import com.huanchengfly.tieba.post.ui.page.threadstore.FavoriteFolderData
+import com.huanchengfly.tieba.post.ui.page.threadstore.FavoriteFolders
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
@@ -22,7 +27,9 @@ import java.io.InputStream
 import java.nio.ByteBuffer
 
 internal object ClientBackup {
-    private const val VERSION = 1
+    private const val BASE_VERSION = 1
+    private const val FAVORITES_VERSION = 2
+    private const val SETTINGS_ONLY_VERSION = 3
     private const val MAX_BYTES = 4 * 1024 * 1024
     const val DRAFT_LIMIT = 500
     const val HISTORY_LIMIT_PER_TYPE = 1_000
@@ -35,7 +42,7 @@ internal object ClientBackup {
         "hideMedia", "imageDarkenWhenNightMode", "hideBlockedContent", "blockVideo", "showFollowedOnly",
         "collect_thread_see_lz", "collect_thread_desc_sort", "incognitoMode", "hideReply",
         "show_both_username_and_nickname", "postOrReplyWarning", "predictive_back", KEY_REDUCED_MOTION,
-    )
+    ) + ThreadFilterKind.entries.map { it.preferenceKey }
     private val textChoices = mapOf(
         "dark_theme" to setOf("grey_dark", "amoled_dark"),
         "theme_scheme_variant" to setOf(
@@ -43,6 +50,7 @@ internal object ClientBackup {
             "Content", "Monochrome", "Rainbow", "FruitSalad",
         ),
         "reply_send_interval_seconds" to setOf("0", "8", "15"),
+        REPLY_LEVEL_KEY to replyLevelChoices.map(Int::toString).toSet(),
     )
     private val color = Regex("(?:#|0[xX])(?:[0-9A-Fa-f]{6}|[0-9A-Fa-f]{8})")
     private val draftId = Regex("[a-fA-F0-9]{32}")
@@ -55,6 +63,7 @@ internal object ClientBackup {
         val pinnedForums: List<String>,
         val drafts: List<DraftRecord> = emptyList(),
         val history: List<VisitRecord> = emptyList(),
+        val favoriteFolders: JsonObject? = null,
     )
 
     @Serializable
@@ -78,6 +87,7 @@ internal object ClientBackup {
         val pinnedForums: List<String>,
         val drafts: List<Draft>,
         val history: List<History>,
+        val favoriteFolders: FavoriteFolderData?,
     )
 
     fun encode(
@@ -86,6 +96,8 @@ internal object ClientBackup {
         pinnedForums: List<String>,
         drafts: List<Draft>,
         history: List<History>,
+        favoriteFolders: FavoriteFolderData? = null,
+        settingsOnly: Boolean = false,
     ): ByteArray {
         val settings = buildMap {
             preferences.asMap().forEach { (key, value) ->
@@ -99,17 +111,43 @@ internal object ClientBackup {
             }
         }
         val file = FileContents(
-            version = VERSION,
+            version = when {
+                favoriteFolders != null -> FAVORITES_VERSION
+                settingsOnly -> SETTINGS_ONLY_VERSION
+                else -> BASE_VERSION
+            },
             settings = settings,
             rules = Json.parseToJsonElement(BlockBackup.encode(rules.filter(Block::isValidRule)).decodeToString()).jsonObject,
             pinnedForums = pinnedForums.distinct().filter(::isPositiveId).take(FORUM_LIMIT),
-            drafts = drafts.asSequence().map { DraftRecord(it.hash, it.content) }.filter(::validDraft).take(DRAFT_LIMIT).toList(),
-            history = history.asSequence().map(::toVisit).filter(::validVisit).take(HISTORY_LIMIT_PER_TYPE * 2).toList(),
+            drafts = if (settingsOnly) emptyList() else {
+                drafts.asSequence().map { DraftRecord(it.hash, it.content) }.filter(::validDraft).take(DRAFT_LIMIT).toList()
+            },
+            history = if (settingsOnly) emptyList() else {
+                history.asSequence().map(::toVisit).filter(::validVisit).take(HISTORY_LIMIT_PER_TYPE * 2).toList()
+            },
+            favoriteFolders = favoriteFolders?.let {
+                val encoded = FavoriteFolders.encode(it)
+                decodeFavoriteFolders(encoded)
+                Json.parseToJsonElement(encoded).jsonObject
+            },
         )
         return json.encodeToString(file).encodeToByteArray().also { require(it.size <= MAX_BYTES) }
     }
 
     fun decode(input: InputStream): Data {
+        val file = readContents(input)
+        require(file.version == if (file.favoriteFolders == null) BASE_VERSION else FAVORITES_VERSION)
+        return file.toData()
+    }
+
+    fun decodeSettingsOnly(input: InputStream): Data {
+        val file = readContents(input)
+        require(file.version == SETTINGS_ONLY_VERSION)
+        require(file.drafts.isEmpty() && file.history.isEmpty() && file.favoriteFolders == null)
+        return file.toData()
+    }
+
+    private fun readContents(input: InputStream): FileContents {
         val bytes = ByteArrayOutputStream()
         val buffer = ByteArray(8192)
         while (true) {
@@ -120,17 +158,28 @@ internal object ClientBackup {
         }
         val text = Charsets.UTF_8.newDecoder().decode(ByteBuffer.wrap(bytes.toByteArray())).toString()
         val file = json.decodeFromString<FileContents>(text.removePrefix("﻿"))
-        require(file.version == VERSION && file.settings.all { (key, value) -> validSetting(key, value) })
+        require(file.settings.all { (key, value) -> validSetting(key, value) })
         require(file.pinnedForums.size <= FORUM_LIMIT && file.pinnedForums.all(::isPositiveId))
         require(file.drafts.size <= DRAFT_LIMIT && file.drafts.all(::validDraft))
         require(file.history.size <= HISTORY_LIMIT_PER_TYPE * 2 && file.history.all(::validVisit))
+        return file
+    }
+
+    private fun FileContents.toData(): Data {
         return Data(
-            settings = file.settings,
-            rules = BlockBackup.decode(file.rules.toString().byteInputStream()),
-            pinnedForums = file.pinnedForums.distinct(),
-            drafts = file.drafts.distinctBy { it.key }.map { Draft(hash = it.key, content = it.text) },
-            history = file.history.map(::toHistory),
+            settings = settings,
+            rules = BlockBackup.decode(rules.toString().byteInputStream()),
+            pinnedForums = pinnedForums.distinct(),
+            drafts = drafts.distinctBy { it.key }.map { Draft(hash = it.key, content = it.text) },
+            history = history.map(::toHistory),
+            favoriteFolders = favoriteFolders?.let { decodeFavoriteFolders(it.toString()) },
         )
+    }
+
+    private fun decodeFavoriteFolders(value: String): FavoriteFolderData {
+        val result = FavoriteFolders.decode(value.encodeToByteArray())
+        require(result is FavoriteFolders.FolderResult.Success)
+        return result.data
     }
 
     fun applySettings(preferences: MutablePreferences, settings: Map<String, JsonPrimitive>) {

@@ -1,10 +1,12 @@
 package com.huanchengfly.tieba.post.ui.page.settings.components
 
-import android.widget.Toast
+import com.huanchengfly.tieba.post.ui.feedback.AppFeedback
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.AlertDialog
 import androidx.compose.material.Checkbox
 import androidx.compose.material.Text
@@ -20,11 +22,15 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.datastore.preferences.core.edit
 import com.huanchengfly.tieba.post.R
 import com.huanchengfly.tieba.post.dataStore
+import com.huanchengfly.tieba.post.ui.page.threadstore.FavoriteFolderRepository
+import com.huanchengfly.tieba.post.ui.page.threadstore.FavoriteFolders
+import com.huanchengfly.tieba.post.utils.AccountUtil
 import com.huanchengfly.tieba.post.utils.BlockManager
 import com.huanchengfly.tieba.post.utils.ClientBackup
 import com.huanchengfly.tieba.post.utils.DatabaseUtil
@@ -39,9 +45,14 @@ import kotlinx.coroutines.withContext
 internal fun ClientBackupRows() {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    val currentUid = AccountUtil.currentAccount?.uid
+    val folders = remember(context) { FavoriteFolderRepository(context) }
     var showExportOptions by remember { mutableStateOf(false) }
     var includeDrafts by rememberSaveable { mutableStateOf(false) }
     var includeHistory by rememberSaveable { mutableStateOf(false) }
+    var includeFavorites by rememberSaveable { mutableStateOf(false) }
+    var exportUid by rememberSaveable { mutableStateOf<String?>(null) }
+    var restoreUid by rememberSaveable { mutableStateOf<String?>(null) }
     var pendingRestore by remember { mutableStateOf<ClientBackup.Data?>(null) }
     var busy by remember { mutableStateOf(false) }
 
@@ -54,7 +65,7 @@ internal fun ClientBackupRows() {
             } catch (error: CancellationException) {
                 throw error
             } catch (_: Exception) {
-                Toast.makeText(context, failureRes, Toast.LENGTH_LONG).show()
+                AppFeedback.showLong(context, context.getString(failureRes))
             } finally {
                 busy = false
             }
@@ -65,6 +76,11 @@ internal fun ClientBackupRows() {
         if (uri != null) {
             val exportDrafts = includeDrafts
             val exportHistory = includeHistory
+            val favoriteUid = exportUid
+            if (includeFavorites && (favoriteUid == null || AccountUtil.currentAccount?.uid != favoriteUid)) {
+                AppFeedback.showLong(context, context.getString(R.string.client_backup_account_changed))
+                return@rememberLauncherForActivityResult
+            }
             runBackupTask(R.string.client_backup_export_failed) {
                 withContext(Dispatchers.IO) {
                     val bytes = ClientBackup.encode(
@@ -75,10 +91,11 @@ internal fun ClientBackupRows() {
                         history = if (exportHistory) listOf(HistoryUtil.TYPE_THREAD, HistoryUtil.TYPE_FORUM).flatMap { type ->
                             DatabaseUtil.getHistoryByType(type, pageSize = ClientBackup.HISTORY_LIMIT_PER_TYPE)
                         } else emptyList(),
+                        favoriteFolders = favoriteUid?.let { folders.dataFlow(it).first() },
                     )
                     checkNotNull(context.contentResolver.openOutputStream(uri, "wt")).use { it.write(bytes) }
                 }
-                Toast.makeText(context, R.string.client_backup_exported, Toast.LENGTH_SHORT).show()
+                AppFeedback.short(context, R.string.client_backup_exported)
             }
         }
     }
@@ -98,6 +115,7 @@ internal fun ClientBackupRows() {
             if (!busy) {
                 includeDrafts = false
                 includeHistory = false
+                includeFavorites = false
                 showExportOptions = true
             }
         },
@@ -106,7 +124,12 @@ internal fun ClientBackupRows() {
     SettingRow(
         icon = Icons.Outlined.FileDownload,
         title = stringResource(R.string.client_backup_import),
-        onClick = { if (!busy) restoreLauncher.launch(arrayOf("application/json", "text/plain", "application/octet-stream")) },
+        onClick = {
+            if (!busy) {
+                restoreUid = AccountUtil.currentAccount?.uid
+                restoreLauncher.launch(arrayOf("application/json", "text/plain", "application/octet-stream"))
+            }
+        },
     )
 
     if (showExportOptions) {
@@ -114,7 +137,7 @@ internal fun ClientBackupRows() {
             onDismissRequest = { showExportOptions = false },
             title = { Text(stringResource(R.string.client_backup_export)) },
             text = {
-                Column {
+                Column(Modifier.verticalScroll(rememberScrollState())) {
                     Text(stringResource(R.string.client_backup_privacy))
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Checkbox(checked = includeDrafts, onCheckedChange = { includeDrafts = it })
@@ -124,11 +147,18 @@ internal fun ClientBackupRows() {
                         Checkbox(checked = includeHistory, onCheckedChange = { includeHistory = it })
                         Text(stringResource(R.string.client_backup_include_history))
                     }
+                    if (currentUid != null) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Checkbox(checked = includeFavorites, onCheckedChange = { includeFavorites = it })
+                            Text(stringResource(R.string.client_backup_include_favorites))
+                        }
+                    }
                 }
             },
             confirmButton = {
                 TextButton(onClick = {
                     showExportOptions = false
+                    exportUid = currentUid.takeIf { includeFavorites }
                     exportLauncher.launch("FluxTie-backup.json")
                 }) { Text(stringResource(R.string.button_sure_default)) }
             },
@@ -139,23 +169,40 @@ internal fun ClientBackupRows() {
     }
 
     pendingRestore?.let { backup ->
+        val favoriteBackup = backup.favoriteFolders
+        val favoriteUid = restoreUid
+        val canRestore = favoriteBackup == null || (favoriteUid != null && favoriteUid == currentUid)
         AlertDialog(
             onDismissRequest = { pendingRestore = null },
             title = { Text(stringResource(R.string.client_backup_import)) },
             text = {
-                Text(stringResource(
-                    R.string.client_backup_restore_summary,
-                    backup.settings.size, backup.rules.size, backup.pinnedForums.size, backup.drafts.size, backup.history.size,
-                ))
+                Column(Modifier.verticalScroll(rememberScrollState())) {
+                    Text(stringResource(
+                        R.string.client_backup_restore_summary,
+                        backup.settings.size, backup.rules.size, backup.pinnedForums.size, backup.drafts.size, backup.history.size,
+                    ))
+                    if (!canRestore) {
+                        Text(stringResource(if (currentUid == null) R.string.client_backup_restore_login else R.string.client_backup_account_changed))
+                    } else if (favoriteBackup != null) {
+                        Text(stringResource(R.string.client_backup_restore_favorites, favoriteBackup.folders.size))
+                    }
+                }
             },
             confirmButton = {
-                TextButton(onClick = {
+                TextButton(enabled = canRestore, onClick = {
+                    if (favoriteBackup != null && AccountUtil.currentAccount?.uid != favoriteUid) return@TextButton
                     pendingRestore = null
                     runBackupTask(R.string.client_backup_restore_failed) {
                         DatabaseUtil.restoreLocalData(backup.pinnedForums, backup.drafts, backup.history)
                         BlockManager.mergeRules(backup.rules)
                         context.dataStore.edit { ClientBackup.applySettings(it, backup.settings) }
-                        Toast.makeText(context, R.string.client_backup_restored, Toast.LENGTH_SHORT).show()
+                        if (favoriteBackup != null) {
+                            checkNotNull(folders.edit(favoriteUid) { current ->
+                                check(AccountUtil.currentAccount?.uid == favoriteUid)
+                                FavoriteFolders.merge(current, favoriteBackup, System.currentTimeMillis()).data
+                            })
+                        }
+                        AppFeedback.short(context, R.string.client_backup_restored)
                     }
                 }) { Text(stringResource(R.string.button_sure_default)) }
             },

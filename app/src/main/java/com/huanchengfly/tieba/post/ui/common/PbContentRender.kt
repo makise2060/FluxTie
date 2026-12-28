@@ -135,6 +135,7 @@ data class PicContentRender(
     val height: Int,
     val picId: String,
     val photoViewData: PhotoViewData? = null,
+    val animated: Boolean = false,
 ) : PbContentRender {
     @Composable
     override fun Render() {
@@ -149,9 +150,10 @@ data class PicContentRender(
                 .focusable()
                 .clip(RoundedCornerShape(context.appPreferences.radius.dp))
                 .fillMaxWidth(widthFraction)
-                .aspectRatio(width * 1f / height),
+                .aspectRatio(MediaDimensions(width, height).aspectRatio),
             photoViewData = photoViewData,
-            contentScale = ContentScale.Crop
+            contentScale = ContentScale.Crop,
+            isAnimated = animated,
         )
     }
 
@@ -165,12 +167,10 @@ data class PicContentRender(
                 .focusable()
                 .clip(RoundedCornerShape(context.appPreferences.radius.dp))
                 .fillMaxWidth()
-                .aspectRatio(
-                    if (width > 0 && height > 0) width * 1f / height
-                    else 1f
-                ),
+                .aspectRatio(MediaDimensions(width, height).aspectRatio),
             photoViewData = photoViewData,
-            contentScale = ContentScale.Crop
+            contentScale = ContentScale.Crop,
+            isAnimated = animated,
         )
     }
 
@@ -371,7 +371,7 @@ private fun assignToColumns(
     val ratios = FloatArray(columns) { 0f }
     val result = MutableList(columns) { mutableListOf<PicContentRender>() }
     for (image in images) {
-        val ratio = if (image.width > 0) image.height.toFloat() / image.width else 1f
+        val ratio = 1f / MediaDimensions(image.width, image.height).aspectRatio
         val idx = ratios.indices.minByOrNull { ratios[it] }!!
         result[idx].add(image)
         ratios[idx] += ratio

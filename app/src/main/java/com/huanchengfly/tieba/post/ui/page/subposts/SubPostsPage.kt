@@ -87,6 +87,8 @@ import com.huanchengfly.tieba.post.utils.DateTimeUtils
 import com.huanchengfly.tieba.post.utils.StringUtil
 import com.huanchengfly.tieba.post.utils.TiebaUtil
 import com.huanchengfly.tieba.post.utils.appPreferences
+import com.huanchengfly.tieba.post.utils.ImageUtil
+import com.huanchengfly.tieba.post.ui.common.PicContentRender
 import com.ramcosta.composedestinations.annotation.Destination
 import com.ramcosta.composedestinations.navigation.DestinationsNavigator
 import com.ramcosta.composedestinations.spec.DestinationStyleBottomSheet
@@ -624,6 +626,13 @@ private fun SubPostItem(
             menuState = menuState,
             indication = null,
             menuContent = {
+                val imageUrls = contentRenders.filterIsInstance<PicContentRender>().map { it.originUrl.ifBlank { it.picUrl } }
+                if (imageUrls.isNotEmpty()) {
+                    DropdownMenuItem(onClick = {
+                        menuState.dismiss()
+                        ImageUtil.downloadAll(context, imageUrls)
+                    }) { Text(stringResource(R.string.media_save_floor_images)) }
+                }
                 if (onMenuCopyClick != null) {
                     DropdownMenuItem(
                         onClick = {

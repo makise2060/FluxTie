@@ -18,6 +18,7 @@ import com.huanchengfly.tieba.post.ui.common.PicContentRender
 import com.huanchengfly.tieba.post.ui.common.TextContentRender.Companion.appendText
 import com.huanchengfly.tieba.post.ui.common.VideoContentRender
 import com.huanchengfly.tieba.post.ui.common.VoiceContentRender
+import com.huanchengfly.tieba.post.ui.common.postImageDimensions
 import com.huanchengfly.tieba.post.ui.common.theme.utils.ThemeUtils
 import com.huanchengfly.tieba.post.ui.page.thread.SubPostItemData
 import com.huanchengfly.tieba.post.ui.utils.getPhotoViewData
@@ -261,8 +262,7 @@ val List<PbContent>.renders: ImmutableList<PbContentRender>
                 }
 
                 3 -> {
-                    val width = it.bsize.split(",")[0].toInt()
-                    val height = it.bsize.split(",")[1].toInt()
+                    val dimensions = postImageDimensions(it.width, it.height, it.bsize)
                     renders.add(
                         PicContentRender(
                             picUrl = it.picUrl,
@@ -270,8 +270,9 @@ val List<PbContent>.renders: ImmutableList<PbContentRender>
                             showOriginBtn = it.showOriginalBtn == 1,
                             originSize = it.originSize,
                             picId = ImageUtil.getPicId(it.originSrc),
-                            width = width,
-                            height = height
+                            width = dimensions.width,
+                            height = dimensions.height,
+                            animated = it.dynamic_.isNotBlank() || it.imgType.equals("gif", ignoreCase = true),
                         )
                     )
                 }
@@ -348,8 +349,7 @@ val List<PbContent>.renders: ImmutableList<PbContentRender>
                             )
                         )
                     } else {
-                        val width = it.bsize.split(",")[0].toInt()
-                        val height = it.bsize.split(",")[1].toInt()
+                        val dimensions = postImageDimensions(it.width, it.height, it.bsize)
                         renders.add(
                             PicContentRender(
                                 picUrl = it.src,
@@ -357,8 +357,9 @@ val List<PbContent>.renders: ImmutableList<PbContentRender>
                                 showOriginBtn = it.showOriginalBtn == 1,
                                 originSize = it.originSize,
                                 picId = ImageUtil.getPicId(it.src),
-                                width = width,
-                                height = height
+                                width = dimensions.width,
+                                height = dimensions.height,
+                                animated = it.dynamic_.isNotBlank() || it.imgType.equals("gif", ignoreCase = true),
                             )
                         )
                     }

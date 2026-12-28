@@ -2,6 +2,7 @@ package com.huanchengfly.tieba.post.ui.widgets.compose
 
 import androidx.compose.foundation.gestures.FlingBehavior
 import androidx.compose.foundation.gestures.ScrollableDefaults
+import androidx.compose.foundation.gestures.ScrollScope
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.lazy.LazyColumn
@@ -14,13 +15,32 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import com.github.panpf.sketch.request.PauseLoadWhenScrollingDrawableDecodeInterceptor
 import com.huanchengfly.tieba.post.arch.GlobalEvent
 import com.huanchengfly.tieba.post.arch.onGlobalEvent
+import kotlin.math.abs
+
+private var pendingImageFlings = 0
+
+private class ImageDecodeFling(private val delegate: FlingBehavior) : FlingBehavior {
+    override suspend fun ScrollScope.performFling(initialVelocity: Float): Float {
+        if (abs(initialVelocity) < 800f) return with(delegate) { performFling(initialVelocity) }
+        pendingImageFlings++
+        PauseLoadWhenScrollingDrawableDecodeInterceptor.scrolling = true
+        return try {
+            with(delegate) { performFling(initialVelocity) }
+        } finally {
+            pendingImageFlings--
+            PauseLoadWhenScrollingDrawableDecodeInterceptor.scrolling = pendingImageFlings > 0
+        }
+    }
+}
 
 @Composable
 fun MyLazyColumn(
@@ -49,7 +69,7 @@ fun MyLazyColumn(
         reverseLayout = reverseLayout,
         verticalArrangement = verticalArrangement,
         horizontalAlignment = horizontalAlignment,
-        flingBehavior = flingBehavior,
+        flingBehavior = remember(flingBehavior) { ImageDecodeFling(flingBehavior) },
         userScrollEnabled = userScrollEnabled,
         content = content
     )
@@ -84,7 +104,7 @@ fun MyLazyVerticalGrid(
         reverseLayout = reverseLayout,
         verticalArrangement = verticalArrangement,
         horizontalArrangement = horizontalArrangement,
-        flingBehavior = flingBehavior,
+        flingBehavior = remember(flingBehavior) { ImageDecodeFling(flingBehavior) },
         userScrollEnabled = userScrollEnabled,
         content = content
     )

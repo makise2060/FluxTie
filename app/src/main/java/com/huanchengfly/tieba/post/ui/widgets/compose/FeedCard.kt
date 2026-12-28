@@ -656,6 +656,7 @@ private fun ThreadMedia(
                                     photoViewData = photoViewData,
                                     contentScale = ContentScale.Crop,
                                     enablePreview = true,
+                                    isAnimated = media.get { dynamicPic }.isNotBlank(),
                                     aspectRatioHint = remember(media) {
                                         val m = media.get()
                                         if (m.width > 0 && m.height > 0) {

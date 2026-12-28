@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="media_animated_label">动图</string>
+    <string name="media_save_floor_images">保存本楼全部图片</string>
+</resources>

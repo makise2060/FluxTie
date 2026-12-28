@@ -3,7 +3,6 @@ package com.huanchengfly.tieba.post.arch
 import android.content.Intent
 import android.os.Bundle
 import android.os.Parcelable
-import android.widget.Toast
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.runtime.Composable
@@ -24,6 +23,7 @@ import com.huanchengfly.tieba.post.activities.BaseActivity
 import com.huanchengfly.tieba.post.ui.common.theme.compose.TiebaLiteTheme
 import com.huanchengfly.tieba.post.ui.common.windowsizeclass.WindowSizeClass
 import com.huanchengfly.tieba.post.ui.common.windowsizeclass.calculateWindowSizeClass
+import com.huanchengfly.tieba.post.ui.feedback.AppFeedback
 import com.huanchengfly.tieba.post.utils.AccountUtil.LocalAccountProvider
 import com.huanchengfly.tieba.post.utils.ThemeUtil
 
@@ -131,7 +131,7 @@ abstract class BaseComposeActivity : BaseActivity<Nothing>() {
     fun handleCommonEvent(event: CommonUiEvent) {
         when (event) {
             is CommonUiEvent.Toast -> {
-                Toast.makeText(this, event.message, event.length).show()
+                AppFeedback.show(this, event.message, event.length == android.widget.Toast.LENGTH_LONG)
             }
 
             else -> {}

@@ -12,13 +12,13 @@ import android.content.res.Configuration.SCREENLAYOUT_SIZE_MASK
 import android.os.Build
 import android.view.View
 import android.view.ViewGroup
-import android.widget.Toast
 import androidx.annotation.ColorRes
 import androidx.appcompat.content.res.AppCompatResources
 import androidx.core.content.ContextCompat
 import androidx.fragment.app.Fragment
 import com.google.gson.Gson
 import com.google.gson.reflect.TypeToken
+import com.huanchengfly.tieba.post.ui.feedback.AppFeedback
 import com.huanchengfly.tieba.post.utils.GsonUtil
 import com.huanchengfly.tieba.post.utils.MD5Util
 import kotlinx.collections.immutable.ImmutableList
@@ -106,11 +106,19 @@ inline fun <reified T : Activity> Fragment.goToActivity(pre: Intent.() -> Unit) 
 }
 
 fun Context.toastShort(text: String) {
-    runCatching { Toast.makeText(this, text, Toast.LENGTH_SHORT).show() }
+    AppFeedback.show(this, text)
 }
 
 fun Context.toastShort(resId: Int, vararg args: Any) {
     toastShort(getString(resId, *args))
+}
+
+fun Context.toastLong(text: String) {
+    AppFeedback.showLong(this, text)
+}
+
+fun Context.toastLong(resId: Int, vararg args: Any) {
+    toastLong(getString(resId, *args))
 }
 
 fun ViewGroup.enableChangingLayoutTransition() {

@@ -1,17 +1,24 @@
 package com.huanchengfly.tieba.post.ui.widgets.compose
 
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material.ButtonDefaults
 import androidx.compose.material.DismissValue
 import androidx.compose.material.DrawerDefaults
 import androidx.compose.material.ExperimentalMaterialApi
 import androidx.compose.material.FabPosition
 import androidx.compose.material.MaterialTheme
+import androidx.compose.material.LocalContentColor
 import androidx.compose.material.Scaffold
 import androidx.compose.material.ScaffoldState
 import androidx.compose.material.SnackbarHost
 import androidx.compose.material.SnackbarHostState
 import androidx.compose.material.SwipeToDismiss
+import androidx.compose.material.SnackbarData
+import androidx.compose.material.Text
+import androidx.compose.material.TextButton
 import androidx.compose.material.contentColorFor
 import androidx.compose.material.rememberDismissState
 import androidx.compose.material.rememberScaffoldState
@@ -20,9 +27,15 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.unit.Dp
+import com.huanchengfly.tieba.post.ui.common.theme.compose.ExtendedTheme
+import com.huanchengfly.tieba.post.ui.feedback.FeedbackSurface
+import com.huanchengfly.tieba.post.ui.feedback.FeedbackText
 
 @OptIn(ExperimentalMaterialApi::class)
 @Composable
@@ -43,7 +56,28 @@ private fun SwipeToDismissSnackbarHost(hostState: SnackbarHostState) {
         }
     }
     SwipeToDismiss(state = dismissState, background = {}) {
-        SnackbarHost(hostState = hostState)
+        SnackbarHost(hostState = hostState) { data ->
+            UnifiedFeedbackSnackbar(data)
+        }
+    }
+}
+
+@Composable
+private fun UnifiedFeedbackSnackbar(data: SnackbarData) {
+    FeedbackSurface(dark = ExtendedTheme.colors.isNightMode) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            FeedbackText(data.message, Modifier.weight(1f).padding(vertical = 12.dp))
+            data.actionLabel?.let { label ->
+                TextButton(
+                    onClick = data::performAction,
+                    colors = ButtonDefaults.textButtonColors(contentColor = LocalContentColor.current),
+                ) {
+                    Text(text = label, fontSize = 14.sp)
+                }
+            }
+        }
     }
 }
 

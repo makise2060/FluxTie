@@ -44,6 +44,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.huanchengfly.tieba.post.R
+import com.huanchengfly.tieba.post.ui.common.LocalContentFilters
 import com.huanchengfly.tieba.post.api.models.protos.OriginThreadInfo
 import com.huanchengfly.tieba.post.api.models.protos.SimpleForum
 import com.huanchengfly.tieba.post.api.models.protos.ThreadInfo
@@ -70,6 +71,7 @@ import com.huanchengfly.tieba.post.ui.widgets.compose.PullRefreshLogoIndicator
 import com.huanchengfly.tieba.post.ui.widgets.compose.BlockableContent
 import com.huanchengfly.tieba.post.ui.widgets.compose.Chip
 import com.huanchengfly.tieba.post.ui.widgets.compose.FeedCard
+import com.huanchengfly.tieba.post.ui.widgets.compose.ForumFilteredEmpty
 import com.huanchengfly.tieba.post.ui.widgets.compose.feedCardListSpacing
 import com.huanchengfly.tieba.post.ui.widgets.compose.LazyLoad
 import com.huanchengfly.tieba.post.ui.widgets.compose.LoadMoreLayout
@@ -78,6 +80,7 @@ import com.huanchengfly.tieba.post.ui.widgets.compose.MyLazyColumn
 import com.huanchengfly.tieba.post.ui.widgets.compose.debounceClickable
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
+import kotlinx.collections.immutable.toImmutableList
 
 private fun getFirstLoadIntent(
     context: Context,
@@ -470,6 +473,15 @@ fun ForumThreadListPage(
         prop1 = ForumThreadListUiState::goodClassifies,
         initial = persistentListOf()
     )
+    val filters = LocalContentFilters.current
+    val visibleThreads = remember(threadList, filters) {
+        threadList.filterNot { item -> filters.hidesThread(item.thread.get()) }.toImmutableList()
+    }
+    val loadNext = {
+        viewModel.send(
+            getLoadMoreIntent(context, forumId, forumName, currentPage, threadListIds, type, goodClassifyId)
+        )
+    }
     val pullRefreshState = rememberPullRefreshState(
         refreshing = isRefreshing,
         onRefresh = { viewModel.send(getRefreshIntent(context, forumName, type)) }
@@ -499,27 +511,17 @@ fun ForumThreadListPage(
 
             LoadMoreLayout(
                 isLoading = isLoadingMore,
-                onLoadMore = {
-                    viewModel.send(
-                        getLoadMoreIntent(
-                            context,
-                            forumId,
-                            forumName,
-                            currentPage,
-                            threadListIds,
-                            type,
-                            goodClassifyId = goodClassifyId
-                        )
-                    )
-                },
+                onLoadMore = loadNext,
                 loadEnd = !hasMore,
                 lazyListState = lazyListState,
-                isEmpty = threadList.isEmpty(),
+                isEmpty = visibleThreads.isEmpty(),
                 modifier = Modifier.weight(1f)
             ) {
-                ThreadList(
+                if (visibleThreads.isEmpty() && threadList.isNotEmpty()) {
+                    ForumFilteredEmpty(onNext = loadNext.takeIf { hasMore }, loading = isLoadingMore)
+                } else ThreadList(
                     state = lazyListState,
-                    items = threadList,
+                    items = visibleThreads,
                     forum = forum,
                     onItemClicked = {
                         navigator.navigate(

@@ -24,6 +24,7 @@ import androidx.compose.material.pullrefresh.pullRefresh
 import androidx.compose.material.pullrefresh.rememberPullRefreshState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -33,6 +34,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.huanchengfly.tieba.post.R
+import com.huanchengfly.tieba.post.ui.common.LocalContentFilters
 import com.huanchengfly.tieba.post.api.models.protos.FrsTabInfo
 import com.huanchengfly.tieba.post.api.models.protos.SimpleForum
 import com.huanchengfly.tieba.post.api.models.protos.ThreadInfo
@@ -55,6 +57,7 @@ import com.huanchengfly.tieba.post.ui.widgets.compose.PullRefreshLogoIndicator
 import com.huanchengfly.tieba.post.ui.widgets.compose.BlockableContent
 import com.huanchengfly.tieba.post.ui.widgets.compose.Chip
 import com.huanchengfly.tieba.post.ui.widgets.compose.FeedCard
+import com.huanchengfly.tieba.post.ui.widgets.compose.ForumFilteredEmpty
 import com.huanchengfly.tieba.post.ui.widgets.compose.feedCardListSpacing
 import com.huanchengfly.tieba.post.ui.widgets.compose.debounceClickable
 import com.huanchengfly.tieba.post.ui.widgets.compose.LazyLoad
@@ -63,6 +66,7 @@ import com.huanchengfly.tieba.post.ui.widgets.compose.LocalSnackbarHostState
 import com.huanchengfly.tieba.post.ui.widgets.compose.MyLazyColumn
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
+import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterialApi::class)
@@ -116,6 +120,22 @@ fun GeneralTabListPage(
         prop1 = GeneralTabListUiState::sortType,
         initial = -1
     )
+    val filters = LocalContentFilters.current
+    val visibleThreads = remember(threadList, filters) {
+        threadList.filterNot { item -> filters.hidesThread(item.thread.get()) }.toImmutableList()
+    }
+    val loadNext = {
+        viewModel.send(
+            GeneralTabListUiIntent.LoadMore(
+                forumId = forumId,
+                forumName = forumName,
+                navTabInfo = navTabInfo,
+                currentPage = currentPage,
+                lastThreadId = threadList.lastOrNull()?.thread?.get { id } ?: 0,
+                sortType = sortType,
+            )
+        )
+    }
 
     onGlobalEvent<GeneralTabListUiEvent.BackToTop> {
         lazyListState.animateScrollToItem(0)
@@ -193,26 +213,17 @@ fun GeneralTabListPage(
 
             LoadMoreLayout(
                 isLoading = isLoadingMore,
-                onLoadMore = {
-                    viewModel.send(
-                        GeneralTabListUiIntent.LoadMore(
-                            forumId = forumId,
-                            forumName = forumName,
-                            navTabInfo = navTabInfo,
-                            currentPage = currentPage,
-                            lastThreadId = threadList.lastOrNull()?.thread?.get { id } ?: 0,
-                            sortType = sortType,
-                        )
-                    )
-                },
+                onLoadMore = loadNext,
                 loadEnd = !hasMore,
                 lazyListState = lazyListState,
-                isEmpty = threadList.isEmpty(),
+                isEmpty = visibleThreads.isEmpty(),
                 modifier = Modifier.weight(1f)
             ) {
-                ThreadList(
+                if (visibleThreads.isEmpty() && threadList.isNotEmpty()) {
+                    ForumFilteredEmpty(onNext = loadNext.takeIf { hasMore }, loading = isLoadingMore)
+                } else ThreadList(
                     state = lazyListState,
-                    items = threadList,
+                    items = visibleThreads,
                     forum = forum,
                     onItemClicked = {
                         navigator.navigate(

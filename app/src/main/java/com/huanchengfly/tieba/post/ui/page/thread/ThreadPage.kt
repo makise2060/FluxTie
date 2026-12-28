@@ -132,7 +132,9 @@ import com.huanchengfly.tieba.post.ui.common.PbContentRender
 import com.huanchengfly.tieba.post.ui.common.PicContentRender
 import com.huanchengfly.tieba.post.ui.common.PbContentText
 import com.huanchengfly.tieba.post.ui.common.PicWaterfallContentRender
+import com.huanchengfly.tieba.post.ui.utils.withPostGallery
 import com.huanchengfly.tieba.post.ui.common.anim.LocalReducedMotion
+import com.huanchengfly.tieba.post.ui.common.LocalContentFilters
 import com.huanchengfly.tieba.post.ui.common.theme.compose.ExtendedTheme
 import com.huanchengfly.tieba.post.ui.common.theme.compose.invertChipBackground
 import com.huanchengfly.tieba.post.ui.common.theme.compose.invertChipContent
@@ -824,6 +826,8 @@ fun ThreadPage(
         return if (!desc && latestIndex >= 0) beforePosts + data.size + 1 + latestIndex else null
     }
 
+    var levelFilterTarget by rememberSaveable(threadId, postId) { mutableStateOf(postId) }
+
     fun locateThreadLocation(location: ThreadToolLocation) {
         val index = loadedListIndex(location)
         if (index == null) {
@@ -833,6 +837,7 @@ fun ThreadPage(
                 )
             }
         } else {
+            levelFilterTarget = location.postId
             coroutineScope.launch {
                 if (reducedMotion) lazyListState.scrollToItem(index) else lazyListState.animateScrollToItem(index)
             }
@@ -1015,6 +1020,7 @@ fun ThreadPage(
     onGlobalEvent<GlobalEvent.ScrollToPost>(
         filter = { it.threadId == threadId }
     ) { event ->
+        levelFilterTarget = event.postId
         val index = postListIndex(event.postId)
         if (index != null) {
             coroutineScope.launch { lazyListState.animateScrollToItem(index) }
@@ -1453,6 +1459,12 @@ fun ThreadPage(
     }
 
     @Composable
+    fun GalleryContent(post: Post, content: ImmutableList<PbContentRender>): ImmutableList<PbContentRender> =
+        remember(post.id, post.floor, content, threadId, curForumId, curForumName, isSeeLz) {
+            content.withPostGallery(post.id, post.floor, threadId, curForumId ?: 0L, curForumName.orEmpty(), isSeeLz)
+        }
+
+    @Composable
     fun PostCard(
         item: ImmutableHolder<Post>,
         contentRenders: ImmutableList<PbContentRender>,
@@ -1461,9 +1473,11 @@ fun ThreadPage(
     ) {
         PostCard(
             postHolder = item,
-            contentRenders = contentRenders,
+            contentRenders = GalleryContent(item.get(), contentRenders),
             subPosts = subPosts,
             threadAuthorId = author?.get { id } ?: 0L,
+            levelFilterEnabled = true,
+            levelFilterTarget = levelFilterTarget,
             blocked = blocked,
             canDelete = { it.author_id == user.get { id } },
             immersiveMode = isImmersiveMode,
@@ -1976,7 +1990,7 @@ fun ThreadPage(
                                             Column {
                                                 PostCard(
                                                     postHolder = firstPost!!,
-                                                    contentRenders = firstPostContentRenders,
+                                                    contentRenders = GalleryContent(firstPost!!.get(), firstPostContentRenders),
                                                     canDelete = { it.author_id == user.get { id } },
                                                     immersiveMode = isImmersiveMode,
                                                     isCollected = {
@@ -2379,6 +2393,8 @@ fun PostCard(
     immersiveMode: Boolean = false,
     isCollected: (Post) -> Boolean = { false },
     showSubPosts: Boolean = true,
+    levelFilterEnabled: Boolean = false,
+    levelFilterTarget: Long = 0L,
     onUserClick: (User) -> Unit = {},
     onAgree: () -> Unit = {},
     onReplyClick: (Post) -> Unit = {},
@@ -2393,6 +2409,9 @@ fun PostCard(
     val account = LocalAccount.current
     val coroutineScope = rememberCoroutineScope()
     val post = remember(postHolder) { postHolder.get() }
+    val filters = LocalContentFilters.current
+    val selfId = account?.uid?.toLongOrNull()
+    val foldByLevel = levelFilterEnabled && filters.foldsReply(post, threadAuthorId, selfId, levelFilterTarget)
     val hasPadding = remember(key1 = postHolder, key2 = immersiveMode) {
         postHolder.get { floor > 1 } && !immersiveMode
     }
@@ -2409,15 +2428,18 @@ fun PostCard(
     }
     val menuState = rememberMenuState()
     BlockableContent(
-        blocked = blocked,
+        blocked = blocked || foldByLevel,
+        expandable = foldByLevel && !blocked,
         blockedTip = {
-            BlockTip {
+            if (foldByLevel && !blocked) {
+                Text(stringResource(R.string.filter_reply_level_hit, filters.minReplyLevel))
+            } else BlockTip {
                 Text(
                     text = stringResource(id = R.string.tip_blocked_post, postHolder.get { floor }),
                 )
             }
         },
-        hideBlockedContent = context.appPreferences.hideBlockedContent || immersiveMode,
+        hideBlockedContent = blocked && (context.appPreferences.hideBlockedContent || immersiveMode),
         modifier = Modifier
             .fillMaxWidth()
             .padding(vertical = 8.dp, horizontal = 16.dp)
@@ -2613,11 +2635,18 @@ fun PostCard(
                             verticalArrangement = Arrangement.spacedBy(2.dp)
                         ) {
                             subPosts.fastForEach { item ->
+                                val foldSubPost = levelFilterEnabled && item.subPost.get {
+                                    filters.foldsReply(this, threadAuthorId, selfId)
+                                }
                                 BlockableContent(
-                                    blocked = item.blocked,
+                                    blocked = item.blocked || foldSubPost,
+                                    hideBlockedContent = item.blocked && context.appPreferences.hideBlockedContent,
+                                    expandable = foldSubPost && !item.blocked,
                                     blockedTip = {
                                         Text(
-                                            text = stringResource(id = R.string.tip_blocked_sub_post),
+                                            text = if (foldSubPost && !item.blocked) {
+                                                stringResource(R.string.filter_reply_level_hit, filters.minReplyLevel)
+                                            } else stringResource(R.string.tip_blocked_sub_post),
                                             style = MaterialTheme.typography.body2.copy(
                                                 color = ExtendedTheme.colors.textDisabled,
                                                 fontSize = 13.sp

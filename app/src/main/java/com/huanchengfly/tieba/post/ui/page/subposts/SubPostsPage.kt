@@ -45,6 +45,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.fastForEach
 import com.huanchengfly.tieba.post.App
 import com.huanchengfly.tieba.post.R
+import com.huanchengfly.tieba.post.ui.common.LocalContentFilters
 import com.huanchengfly.tieba.post.api.models.protos.SubPostList
 import com.huanchengfly.tieba.post.api.models.protos.User
 import com.huanchengfly.tieba.post.api.models.protos.bawuType
@@ -89,6 +90,7 @@ import com.huanchengfly.tieba.post.utils.TiebaUtil
 import com.huanchengfly.tieba.post.utils.appPreferences
 import com.huanchengfly.tieba.post.utils.ImageUtil
 import com.huanchengfly.tieba.post.ui.common.PicContentRender
+import com.huanchengfly.tieba.post.ui.utils.withPostGallery
 import com.ramcosta.composedestinations.annotation.Destination
 import com.ramcosta.composedestinations.navigation.DestinationsNavigator
 import com.ramcosta.composedestinations.spec.DestinationStyleBottomSheet
@@ -448,7 +450,9 @@ internal fun SubPostsContent(
                             Column {
                                 PostCard(
                                     postHolder = it,
-                                    contentRenders = postContentRenders,
+                                    contentRenders = remember(it, postContentRenders) {
+                                        postContentRenders.withPostGallery(it.get { id }, it.get { floor })
+                                    },
                                     canDelete = { it.author_id == account?.uid?.toLongOrNull() || it.author?.id == account?.uid?.toLongOrNull() || thread?.get { author?.id } ==  account?.uid?.toLongOrNull() },
                                         showSubPosts = false,
                                     onUserClick = {
@@ -518,6 +522,7 @@ internal fun SubPostsContent(
                             item = item,
                             canDelete = { it.author_id == account?.uid?.toLongOrNull() || it.author?.id == account?.uid?.toLongOrNull() || thread?.get { author?.id } ==  account?.uid?.toLongOrNull() },
                             threadAuthorId = thread?.get { author?.id },
+                            levelFilterTarget = subPostId,
                             onUserClick = {
                                 navigator.navigate(UserProfilePageDestination(it.id))
                             },
@@ -595,6 +600,7 @@ private fun getDescText(
 private fun SubPostItem(
     item: SubPostItemData,
     threadAuthorId: Long? = null,
+    levelFilterTarget: Long = 0L,
     canDelete: (SubPostList) -> Boolean = { false },
     onUserClick: (User) -> Unit = {},
     onAgree: (SubPostList) -> Unit = {},
@@ -608,6 +614,10 @@ private fun SubPostItem(
     val account = LocalAccount.current
     val coroutineScope = rememberCoroutineScope()
     val author = remember(subPost) { subPost.get { author }?.wrapImmutable() }
+    val filters = LocalContentFilters.current
+    val foldByLevel = subPost.get {
+        filters.foldsReply(this, threadAuthorId ?: 0L, account?.uid?.toLongOrNull(), levelFilterTarget)
+    }
     val hasAgreed = remember(subPost) {
         subPost.get { agree?.hasAgree == 1 }
     }
@@ -616,8 +626,13 @@ private fun SubPostItem(
     }
     val menuState = rememberMenuState()
     BlockableContent(
-        blocked = blocked,
-        blockedTip = { BlockTip(text = { Text(text = stringResource(id = R.string.tip_blocked_sub_post)) }) },
+        blocked = blocked || foldByLevel,
+        hideBlockedContent = blocked && context.appPreferences.hideBlockedContent,
+        expandable = foldByLevel && !blocked,
+        blockedTip = {
+            if (foldByLevel && !blocked) Text(stringResource(R.string.filter_reply_level_hit, filters.minReplyLevel))
+            else BlockTip { Text(stringResource(R.string.tip_blocked_sub_post)) }
+        },
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 16.dp, vertical = 8.dp),
@@ -733,7 +748,10 @@ private fun SubPostItem(
                         .padding(top = 8.dp, start = Sizes.Small + 8.dp)
                         .fillMaxWidth()
                 ) {
-                    contentRenders.fastForEach { it.Render() }
+                    val gallery = remember(subPost, contentRenders) {
+                        contentRenders.withPostGallery(subPost.get { id })
+                    }
+                    gallery.fastForEach { it.Render() }
                 }
             }
         }

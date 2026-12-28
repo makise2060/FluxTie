@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="filter_content_types">按帖子类型过滤</string>
+    <string name="filter_content_types_off">不过滤任何帖子类型</string>
+    <string name="filter_content_types_hint">选中的帖子类型将从列表中隐藏。</string>
+    <string name="filter_content_types_apply">应用筛选</string>
+    <string name="filter_content_types_save_error">未能保存帖子类型筛选，请重试。</string>
+    <string name="filter_thread_poll">投票帖</string>
+    <string name="filter_thread_goods">带货帖</string>
+    <string name="filter_thread_promotion">应用与推广帖</string>
+    <string name="filter_thread_lottery">抽奖帖</string>
+    <string name="filter_thread_rating">打分帖</string>
+    <string name="filter_feed_section">帖子列表</string>
+    <string name="filter_replies_section">回帖</string>
+    <string name="filter_rules_section">个人屏蔽规则</string>
+    <string name="filter_rules_transfer_section">规则备份与迁移</string>
+    <string name="filter_reply_level">按回帖用户等级折叠</string>
+    <string name="filter_reply_level_off">不按等级折叠</string>
+    <string name="filter_reply_level_choice">低于 %1$d 级</string>
+    <string name="filter_reply_level_hit">此回复低于 %1$d 级</string>
+</resources>

@@ -10,8 +10,10 @@ import "Agree.proto";
 import "AlaLiveInfo.proto";
 import "DislikeInfo.proto";
 import "HotTWThreadInfo.proto";
+import "Item.proto";
 import "Media.proto";
 import "OriginThreadInfo.proto";
+import "PbGoodsInfo.proto";
 import "PbContent.proto";
 import "SimpleForum.proto";
 import "TiebaPlusAd.proto";
@@ -38,6 +40,7 @@ message ThreadInfo {
   int32 commentNum = 20;
   repeated Abstract _abstract = 21;
   repeated Media media = 22;
+  int32 thread_type = 26;
   int64 forumId = 27;
   string forumName = 28;
   int32 isNoTitle = 38;
@@ -70,6 +73,9 @@ message ThreadInfo {
   string nid = 164;
   int32 tabId = 175;
   string tabName = 176;
+  Item item = 179;
   int32 isDeleted = 181;
   int32 hotNum = 182;
+  repeated PbGoodsInfo pb_goods_info = 183;
+  string is_tiebaplus_ad = 193;
 }

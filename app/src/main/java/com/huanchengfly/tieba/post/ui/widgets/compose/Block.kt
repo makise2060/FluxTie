@@ -58,15 +58,23 @@ fun BlockableContent(
     blockedTip: @Composable () -> Unit = { BlockTip() },
     hideBlockedContent: Boolean = LocalContext.current.appPreferences.hideBlockedContent,
     reason: BlockMatch? = null,
+    expandable: Boolean = false,
     content: @Composable () -> Unit,
 ) {
-    var temporarilyExpanded by remember(reason) { mutableStateOf(false) }
+    var temporarilyExpanded by remember(reason, blocked, expandable) { mutableStateOf(false) }
     if (!blocked || (temporarilyExpanded && !hideBlockedContent)) {
         content()
     } else if (!hideBlockedContent) {
         Column(modifier = modifier) {
             if (reason == null) {
-                blockedTip()
+                if (expandable) {
+                    BlockTip {
+                        blockedTip()
+                        TextButton(onClick = { temporarilyExpanded = true }) { Text(stringResource(R.string.block_rule_show_once)) }
+                    }
+                } else {
+                    blockedTip()
+                }
             } else {
                 val navigator = LocalNavigator.current
                 val type = stringResource(when (reason.type) {

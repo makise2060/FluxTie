@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="notifications_like_group">共 %1$d 人点赞 · 展开</string>
+</resources>

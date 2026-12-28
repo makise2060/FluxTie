@@ -10,12 +10,17 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.Text
+import androidx.compose.material.TextButton
 import androidx.compose.material.pullrefresh.pullRefresh
 import androidx.compose.material.pullrefresh.rememberPullRefreshState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -27,6 +32,8 @@ import com.huanchengfly.tieba.post.R
 import com.huanchengfly.tieba.post.arch.ImmutableHolder
 import com.huanchengfly.tieba.post.arch.wrapImmutable
 import com.huanchengfly.tieba.post.api.models.protos.agreeMe.AgreeItem
+import com.huanchengfly.tieba.post.api.models.protos.User
+import kotlinx.collections.immutable.ImmutableList
 import com.huanchengfly.tieba.post.api.models.protos.plainText
 import com.huanchengfly.tieba.post.ui.common.theme.compose.ExtendedTheme
 import com.huanchengfly.tieba.post.ui.common.theme.compose.pullRefreshIndicator
@@ -57,7 +64,9 @@ import com.huanchengfly.tieba.post.utils.StringUtil
 fun LikesNotificationsPage(viewModel: LikesViewModel = hiltViewModel()) {
     val account = LocalAccount.current
     val uid = account?.uid
-    val state by viewModel.state.collectAsState()
+    val latest by viewModel.state.collectAsState()
+    val state = latest.takeIf { it.accountUid == uid } ?: LikesUiState(isRefreshing = uid != null)
+    val groups = remember(state.data) { groupLikes(state.data) }
     val context = LocalContext.current
     val navigator = LocalNavigator.current
     LaunchedEffect(uid) { viewModel.setAccount(uid) }
@@ -110,8 +119,9 @@ fun LikesNotificationsPage(viewModel: LikesViewModel = hiltViewModel()) {
                             }
                         }
                     }
-                    items(state.data, key = { "like_${it.id}" }) { item ->
-                        LikeNotificationCard(item.wrapImmutable(), onClick = {
+                    items(groups, key = { "like_" + uid + ":" + it.key.stableId }) { group ->
+                        val item = group.participants.first()
+                        LikeNotificationCard(item.wrapImmutable(), group.participants, onClick = {
                             val thread = item.thread_info ?: return@LikeNotificationCard
                             val post = item.post_info ?: return@LikeNotificationCard
                             if (item.type == 2) {
@@ -140,24 +150,23 @@ fun LikesNotificationsPage(viewModel: LikesViewModel = hiltViewModel()) {
 }
 
 @Composable
-private fun LikeNotificationCard(item: ImmutableHolder<AgreeItem>, onClick: () -> Unit, onUserClick: (Long) -> Unit) {
+private fun LikeNotificationCard(
+    item: ImmutableHolder<AgreeItem>,
+    participants: ImmutableList<AgreeItem>,
+    onClick: () -> Unit,
+    onUserClick: (Long) -> Unit,
+) {
     val thread = item.get { thread_info } ?: return
     val post = item.get { post_info } ?: return
     val user = item.get { agreeer } ?: return
+    var expanded by rememberSaveable { mutableStateOf(false) }
     Container {
         Column(
             Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp)
                 .debounceClickable(onClick = onClick),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            UserHeader(
-                avatar = {
-                    Avatar(data = StringUtil.getAvatarUrl(user.portrait), size = Sizes.Small, contentDescription = user.nameShow.ifBlank { user.name })
-                },
-                name = { Text(user.nameShow.ifBlank { user.name }) },
-                onClick = { if (user.id > 0L) onUserClick(user.id) },
-                desc = { Text(DateTimeUtils.getRelativeTimeString(LocalContext.current, item.get { time }.toLong())) },
-            ) { Text(stringResource(R.string.title_notifications_likes), fontSize = 12.sp) }
+            LikeParticipant(user, item.get { time }.toLong(), onUserClick)
             val deleted = item.get { is_del } == 1
             EmoticonText(
                 text = if (deleted) stringResource(R.string.notifications_likes_deleted) else post.content.plainText.ifBlank { thread.title },
@@ -170,6 +179,27 @@ private fun LikeNotificationCard(item: ImmutableHolder<AgreeItem>, onClick: () -
                 modifier = Modifier.fillMaxWidth(),
                 maxLines = 1,
             )
+            if (participants.size > 1) {
+                TextButton(onClick = { expanded = !expanded }) {
+                    Text(if (expanded) stringResource(R.string.action_show_less) else stringResource(R.string.notifications_like_group, participants.size))
+                }
+                if (expanded) {
+                    participants.drop(1).forEach { event ->
+                        event.agreeer?.let { LikeParticipant(it, event.time.toLong(), onUserClick) }
+                    }
+                }
+            }
         }
     }
+}
+
+@Composable
+private fun LikeParticipant(user: User, timestamp: Long, onUserClick: (Long) -> Unit) {
+    val name = user.nameShow.ifBlank { user.name }
+    UserHeader(
+        avatar = { Avatar(data = StringUtil.getAvatarUrl(user.portrait), size = Sizes.Small, contentDescription = name) },
+        name = { Text(name) },
+        onClick = { if (user.id > 0L) onUserClick(user.id) },
+        desc = { Text(DateTimeUtils.getRelativeTimeString(LocalContext.current, timestamp)) },
+    ) { Text(stringResource(R.string.title_notifications_likes), fontSize = 12.sp) }
 }

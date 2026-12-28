@@ -8,12 +8,13 @@ import com.huanchengfly.tieba.post.api.models.protos.agreeMe.AgreeMeResponseData
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.catch
-import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.launch
 
 data class LikesUiState(
+    val accountUid: String? = null,
     val data: List<AgreeItem> = emptyList(),
     val isRefreshing: Boolean = false,
     val isLoadingMore: Boolean = false,
@@ -35,7 +36,7 @@ class LikesViewModel @Inject constructor() : ViewModel() {
         request?.cancel()
         nextId = 0L
         requestedIds = emptySet()
-        state.value = LikesUiState()
+        state.value = LikesUiState(accountUid = uid)
         if (uid != null) refresh()
     }
 
@@ -49,42 +50,34 @@ class LikesViewModel @Inject constructor() : ViewModel() {
     }
 
     private fun load(afterId: Long, refreshing: Boolean) {
-        if (accountUid == null || request?.isActive == true) return
+        val uid = accountUid ?: return
+        if (request?.isActive == true) return
         state.value = state.value.copy(isRefreshing = refreshing, isLoadingMore = !refreshing, error = null)
         request = viewModelScope.launch {
-            var received = false
-            var failure: Throwable? = null
-            TiebaApi.getInstance().agreeMeFlow(afterId)
-                .catch { failure = it }
-                .collect { response ->
-                    received = true
-                    val page = response.data_ ?: run {
-                        failure = IllegalStateException("点赞列表没有响应数据")
-                        return@collect
-                    }
-                    val raw = page.agree_list
-                    val rawLastId = raw.lastOrNull()?.id ?: 0L
-                    val advances = rawLastId > afterId
-                    val filtered = page.visibleLikes()
-                    val existing = if (refreshing) emptyList() else state.value.data
-                    val pageItems = filtered.filterNot { it.id in requestedIds }
-                    val uniqueRawIds = raw.map { it.id }.filter { it > 0 }.toSet()
-                    requestedIds = if (refreshing) uniqueRawIds else requestedIds + uniqueRawIds
-                    nextId = rawLastId.takeIf { advances } ?: afterId
-                    state.value = state.value.copy(
-                        data = (existing + pageItems).distinctBy { it.id },
-                        isRefreshing = false,
-                        isLoadingMore = false,
-                        hasMore = page.has_more == 1 && advances,
-                        error = null,
-                    )
-                }
-            if (!received) {
+            try {
+                val page = TiebaApi.getInstance().agreeMeFlow(afterId).firstOrNull()?.data_
+                    ?: error("点赞列表没有响应数据")
+                if (accountUid != uid) return@launch
+                val raw = page.agree_list
+                val rawLastId = raw.lastOrNull()?.id ?: 0L
+                val advances = rawLastId > afterId
+                val filtered = page.visibleLikes()
+                val existing = if (refreshing) emptyList() else state.value.data
+                val pageItems = if (refreshing) filtered else filtered.filterNot { it.id in requestedIds }
+                val uniqueRawIds = raw.map { it.id }.filter { it > 0 }.toSet()
+                requestedIds = if (refreshing) uniqueRawIds else requestedIds + uniqueRawIds
+                nextId = rawLastId.takeIf { advances } ?: afterId
                 state.value = state.value.copy(
+                    data = (existing + pageItems).distinctBy { it.id },
                     isRefreshing = false,
                     isLoadingMore = false,
-                    error = failure ?: IllegalStateException("未收到点赞列表"),
+                    hasMore = page.has_more == 1 && advances,
+                    error = null,
                 )
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                if (accountUid == uid) state.value = state.value.copy(isRefreshing = false, isLoadingMore = false, error = error)
             }
         }
     }

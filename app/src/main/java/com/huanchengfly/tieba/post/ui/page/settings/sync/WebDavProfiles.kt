@@ -30,6 +30,27 @@ internal class WebDavProfile(
     val syncStickers: Boolean = false,
 ) {
     fun endpoint() = WebDavEndpoint.create(address, userName, password)
+
+    fun matchesFormEndpoint(address: String, userName: String): Boolean =
+        this.address == address.trim() && this.userName == userName.trim()
+
+    fun sameConfigurationAs(other: WebDavProfile?): Boolean = other != null &&
+        address == other.address && userName == other.userName && password == other.password &&
+        wifiOnly == other.wifiOnly && automatic == other.automatic && syncStickers == other.syncStickers
+}
+
+internal fun webDavProfileFromForm(
+    address: String,
+    userName: String,
+    password: String,
+    wifiOnly: Boolean,
+    automatic: Boolean,
+    syncStickers: Boolean,
+    saved: WebDavProfile?,
+): WebDavProfile? {
+    val secret = password.ifEmpty { saved?.takeIf { it.matchesFormEndpoint(address, userName) }?.password.orEmpty() }
+    return WebDavProfile(address.trim(), userName.trim(), secret, wifiOnly, automatic, syncStickers)
+        .takeIf { it.endpoint() != null }
 }
 
 internal object WebDavProfiles {

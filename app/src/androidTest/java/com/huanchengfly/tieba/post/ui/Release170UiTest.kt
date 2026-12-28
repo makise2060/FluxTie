@@ -38,6 +38,8 @@ import com.huanchengfly.tieba.post.ui.common.anim.LocalReducedMotion
 import com.huanchengfly.tieba.post.ui.page.main.home.HomeAutoSignCapsule
 import com.huanchengfly.tieba.post.ui.page.reply.PostComposer
 import com.huanchengfly.tieba.post.ui.page.reply.ReplyPanelType
+import com.huanchengfly.tieba.post.ui.page.reply.ReplyUiState
+import com.huanchengfly.tieba.post.ui.page.reply.ReplyPartialChange
 import com.huanchengfly.tieba.post.ui.page.settings.oksign.AutoSignEnableDialog
 import com.huanchengfly.tieba.post.ui.widgets.compose.NetworkImage
 import com.huanchengfly.tieba.post.utils.AutoSignPhase
@@ -46,6 +48,7 @@ import kotlinx.collections.immutable.persistentListOf
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
+import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -136,6 +139,28 @@ class Release170UiTest {
         compose.runOnIdle { assertFalse(cleared) }
         compose.onNode(hasText("清空草稿") and hasAnyAncestor(isDialog())).performClick()
         compose.runOnIdle { assertTrue(cleared) }
+    }
+
+    @Test
+    fun repeatedPhotosDoNotCrashThePreviewAndRemovalKeepsTheChosenOrder() {
+        val first = newResourceUri(R.drawable.ic_launcher_new_round)
+        val second = newResourceUri(R.drawable.ic_oksign)
+        val state = mutableStateOf(ReplyUiState(selectedImageList = persistentListOf(first, second, first)))
+        compose.setContent {
+            TiebaLiteTheme {
+                PostComposer(
+                    isTopicThread = true, forumName = "配图验收", title = "配图顺序", onTitleChange = {},
+                    textLength = 5, images = state.value.selectedImageList, panel = ReplyPanelType.NONE,
+                    isUploading = false, isSending = false, canSend = true, maxHeight = 650.dp,
+                    onClose = {}, onClear = {}, onPanel = {}, onRemoveImage = { index -> state.value = ReplyPartialChange.RemoveImage(index).reduce(state.value) }, onSend = {},
+                ) { Text("配图顺序验收") }
+            }
+        }
+        compose.onNodeWithContentDescription("移除第 3 张图片").performClick()
+        compose.runOnIdle {
+            assertEquals(listOf(first, second), state.value.selectedImageList)
+            assertEquals(state.value, ReplyPartialChange.RemoveImage(99).reduce(state.value))
+        }
     }
 
     @Test

@@ -157,7 +157,7 @@ internal fun PostComposer(
                 }
                 if (images.isNotEmpty() && panel != ReplyPanelType.IMAGE) {
                     LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        itemsIndexed(images, key = { _, image -> image }) { index, image ->
+                        itemsIndexed(images) { index, image ->
                             Box(Modifier.size(72.dp).clip(RoundedCornerShape(12.dp))) {
                                 AsyncImage(imageUri = image, contentDescription = stringResource(R.string.composer_attached_image, index + 1), contentScale = ContentScale.Crop, modifier = Modifier.matchParentSize())
                                 IconButton(

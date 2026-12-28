@@ -101,8 +101,6 @@
     <string name="tip_ban_interaction_interact">包含转,评,赞踩,@</string>
     <string name="text_ban_interaction_chat">禁止TA私信</string>
     <string name="title_main">首页</string>
-    <string name="title_jump_page">跳页</string>
-    <string name="tip_jump_page">当前 %1$d/%2$d 页</string>
     <string name="title_default">FluxTie</string>
     <string name="title_my_collect">我的收藏</string>
     <string name="title_at_me">提到我的</string>

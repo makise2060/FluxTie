@@ -1389,6 +1389,7 @@ object MixedTiebaApiImpl : ITiebaApi {
         stType: String,
         mark: Int,
         lastPostId: Long?,
+        jumpFloor: Int?,
     ): Flow<PbPageResponse> {
         return RetrofitTiebaApi.OFFICIAL_PROTOBUF_TIEBA_V12_API.pbPageFlow(
             buildProtobufRequestBody(
@@ -1419,8 +1420,8 @@ object MixedTiebaApiImpl : ITiebaApi {
                         immersion_video_comment_source = 0,
                         is_comm_reverse = 0,
                         is_fold_comment_req = 0,
-                        is_jumpfloor = 0,
-                        jumpfloor_num = 0,
+                        is_jumpfloor = if (jumpFloor != null) 1 else 0,
+                        jumpfloor_num = jumpFloor ?: 0,
                         need_repost_recommend_forum = 0,
                         obj_locate = "",
                         obj_param1 = "10",

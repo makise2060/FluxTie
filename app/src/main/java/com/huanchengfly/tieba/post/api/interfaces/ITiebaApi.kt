@@ -1506,6 +1506,7 @@ interface ITiebaApi {
         stType: String = "",
         mark: Int = 0,
         lastPostId: Long? = null,
+        jumpFloor: Int? = null,
     ): Flow<PbPageResponse>
 
     /**

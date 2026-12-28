@@ -19,7 +19,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.ButtonDefaults
 import androidx.compose.material.Divider
 import androidx.compose.material.MaterialTheme
 import androidx.compose.material.OutlinedTextField
@@ -36,11 +35,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -238,192 +235,6 @@ private fun searchHitLabel(hit: ThreadSearchHit): String {
         } else {
             stringResource(R.string.thread_tools_unknown_floor)
         }
-    }
-}
-
-@Composable
-internal fun ThreadLocateDialog(
-    dialogState: DialogState,
-    document: ThreadToolDocument,
-    onLocated: (ThreadToolLocation) -> Unit,
-) {
-    val context = LocalContext.current
-    val focusRequester = remember { FocusRequester() }
-    var mode by remember { mutableStateOf(ThreadLocateMode.FLOOR) }
-    var input by remember { mutableStateOf("") }
-    var feedback by remember { mutableStateOf<String?>(null) }
-
-    LaunchedEffect(dialogState.show) {
-        if (dialogState.show) {
-            mode = ThreadLocateMode.FLOOR
-            input = ""
-            feedback = null
-        }
-    }
-
-    fun submit() {
-        val trimmed = input.trim()
-        val location: ThreadToolLocation? = when (mode) {
-            ThreadLocateMode.FLOOR -> {
-                val floor = trimmed.toIntOrNull()
-                if (floor == null || floor <= 0) {
-                    feedback = context.getString(R.string.thread_tools_locate_invalid)
-                    return
-                }
-                document.findFloor(floor).also {
-                    if (it == null) {
-                        feedback = context.getString(
-                            R.string.thread_tools_locate_not_found_floor,
-                            floor,
-                        )
-                    }
-                }
-            }
-
-            ThreadLocateMode.POST_ID -> {
-                val postId = trimmed.toLongOrNull()
-                if (postId == null || postId <= 0L) {
-                    feedback = context.getString(R.string.thread_tools_locate_invalid)
-                    return
-                }
-                document.findPostId(postId).also {
-                    if (it == null) {
-                        feedback = context.getString(
-                            R.string.thread_tools_locate_not_found_post,
-                            postId.toString(),
-                        )
-                    }
-                }
-            }
-        }
-
-        if (location != null) {
-            feedback = null
-            dialogState.show = false
-            onLocated(location)
-        }
-    }
-
-    Dialog(
-        dialogState = dialogState,
-        title = { Text(stringResource(R.string.thread_tools_locate_title)) },
-        buttons = {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                AppTextButton(
-                    onClick = { dialogState.show = false },
-                    modifier = Modifier.weight(1f),
-                    contentPadding = PaddingValues(vertical = 10.dp),
-                ) {
-                    Text(stringResource(R.string.button_cancel))
-                }
-                AppButton(
-                    onClick = { submit() },
-                    modifier = Modifier.weight(1f),
-                    contentPadding = PaddingValues(vertical = 10.dp),
-                ) {
-                    Text(stringResource(R.string.button_sure_default))
-                }
-            }
-        },
-    ) {
-        Column(
-            modifier = Modifier.padding(horizontal = 24.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            Text(
-                text = stringResource(R.string.thread_tools_scope_loaded),
-                color = ExtendedTheme.colors.textSecondary,
-                fontSize = 12.sp,
-            )
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                ThreadToolModeButton(
-                    selected = mode == ThreadLocateMode.FLOOR,
-                    text = stringResource(R.string.thread_tools_locate_mode_floor),
-                    onClick = {
-                        mode = ThreadLocateMode.FLOOR
-                        input = ""
-                        feedback = null
-                    },
-                    modifier = Modifier.weight(1f),
-                )
-                ThreadToolModeButton(
-                    selected = mode == ThreadLocateMode.POST_ID,
-                    text = stringResource(R.string.thread_tools_locate_mode_post),
-                    onClick = {
-                        mode = ThreadLocateMode.POST_ID
-                        input = ""
-                        feedback = null
-                    },
-                    modifier = Modifier.weight(1f),
-                )
-            }
-            OutlinedTextField(
-                value = input,
-                onValueChange = { value ->
-                    input = value.filter { it.isDigit() }
-                    feedback = null
-                },
-                placeholder = {
-                    Text(
-                        stringResource(
-                            if (mode == ThreadLocateMode.FLOOR) {
-                                R.string.thread_tools_locate_hint_floor
-                            } else {
-                                R.string.thread_tools_locate_hint_post
-                            }
-                        )
-                    )
-                },
-                singleLine = true,
-                keyboardOptions = KeyboardOptions(
-                    keyboardType = KeyboardType.Number,
-                    imeAction = ImeAction.Done,
-                ),
-                keyboardActions = KeyboardActions(onDone = { submit() }),
-                colors = TextFieldDefaults.outlinedTextFieldColors(
-                    cursorColor = ExtendedTheme.colors.primary,
-                    focusedBorderColor = ExtendedTheme.colors.primary,
-                    focusedLabelColor = ExtendedTheme.colors.primary,
-                ),
-                modifier = Modifier
-                    .focusRequester(focusRequester)
-                    .fillMaxWidth(),
-            )
-            LaunchedEffect(Unit) { focusRequester.requestFocus() }
-            feedback?.let {
-                Text(
-                    text = it,
-                    color = MaterialTheme.colors.error,
-                    fontSize = 13.sp,
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun ThreadToolModeButton(
-    selected: Boolean,
-    text: String,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    AppButton(
-        onClick = onClick,
-        modifier = modifier,
-        colors = ButtonDefaults.buttonColors(
-            backgroundColor = if (selected) ExtendedTheme.colors.primary else ExtendedTheme.colors.chip,
-            contentColor = if (selected) ExtendedTheme.colors.onAccent else ExtendedTheme.colors.text,
-        ),
-        contentPadding = PaddingValues(vertical = 8.dp),
-    ) {
-        Text(text = text, fontSize = 13.sp)
     }
 }
 

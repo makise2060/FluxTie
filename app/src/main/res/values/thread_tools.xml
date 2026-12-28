@@ -1,8 +1,22 @@
 <resources>
     <string name="thread_tools_menu_search">帖内查找</string>
-    <string name="thread_tools_menu_locate">楼层 / 回帖定位</string>
+    <string name="thread_tools_menu_locate">跳楼层</string>
     <string name="thread_tools_menu_export">导出 Markdown</string>
     <string name="thread_tools_menu_stats">帖内统计</string>
+    <string name="thread_actions_title">帖子工具</string>
+    <string name="thread_actions_reading">阅读方式</string>
+    <string name="thread_actions_sharing">分享与保存</string>
+    <string name="thread_actions_collect">收藏</string>
+    <string name="thread_actions_share_link">分享链接</string>
+    <string name="thread_actions_floor_dock">悬浮楼层导航</string>
+    <string name="thread_share_forum">%1$s吧</string>
+    <string name="thread_share_untitled">无标题帖子</string>
+    <string name="thread_share_scan_prompt">扫码打开原帖</string>
+    <string name="thread_share_qr_description">原帖二维码</string>
+    <string name="thread_share_excerpt">内容节选，扫码查看完整原帖</string>
+    <string name="thread_share_photo_unavailable">配图加载失败</string>
+    <string name="thread_share_image_preparing">正在准备图片…</string>
+    <string name="thread_share_image_failed">没能生成分享图片，请重试</string>
 
     <string name="thread_tools_scope_loaded">仅处理当前已加载内容；未加载或已删除的内容不会发起网络请求</string>
     <string name="thread_tools_scope_see_lz">当前为「只看楼主」，已加载内容不代表整帖</string>
@@ -19,14 +33,23 @@
     <string name="thread_tools_search_source_reply">第 %1$d 楼</string>
     <string name="thread_tools_search_source_sub">第 %1$d 楼 · 楼中楼</string>
 
-    <string name="thread_tools_locate_title">楼层 / 回帖定位</string>
-    <string name="thread_tools_locate_mode_floor">楼层号</string>
-    <string name="thread_tools_locate_mode_post">回帖 ID</string>
-    <string name="thread_tools_locate_hint_floor">输入楼层号</string>
-    <string name="thread_tools_locate_hint_post">输入回帖 ID</string>
-    <string name="thread_tools_locate_invalid">请输入有效的正整数</string>
-    <string name="thread_tools_locate_not_found_floor">当前已加载内容中没有第 %1$d 楼；可能尚未加载或已删除</string>
-    <string name="thread_tools_locate_not_found_post">当前已加载内容中没有回帖 ID %1$s；可能尚未加载或已删除</string>
+    <string name="thread_floor_current">当前在第 %1$d 楼</string>
+    <string name="thread_floor_adjust">拖动时间轴选择楼层</string>
+    <string name="thread_floor_filtered">当前筛选下，仅显示已加载楼层</string>
+    <string name="thread_floor_not_loaded">跳转时从贴吧加载此楼</string>
+    <string name="thread_floor_previous">上一楼</string>
+    <string name="thread_floor_next">下一楼</string>
+    <string name="thread_floor_first">首楼</string>
+    <string name="thread_floor_last">末楼</string>
+    <string name="thread_floor_last_target">最新一楼</string>
+    <string name="thread_floor_last_fetch">跳转时加载当前的最后一楼</string>
+    <string name="thread_floor_first_loaded">第一处</string>
+    <string name="thread_floor_last_loaded">最后一处</string>
+    <string name="thread_floor_go">前往此楼</string>
+    <string name="thread_floor_unavailable">未找到第 %1$d 楼，可能已删除或不在当前筛选中</string>
+    <string name="thread_floor_failed">跳转到第 %1$d 楼失败：%2$s</string>
+    <string name="thread_floor_last_unavailable">未能定位到末楼</string>
+    <string name="thread_floor_last_failed">跳转到末楼失败：%1$s</string>
     <string name="thread_tools_locate_stale">当前列表状态已变化，未能定位到该楼</string>
 
     <string name="thread_tools_export_title">导出 Markdown</string>

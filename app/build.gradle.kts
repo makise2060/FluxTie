@@ -202,6 +202,7 @@ dependencies {
     implementation(libs.sketch.ext.compose)
     implementation(libs.sketch.gif)
     implementation(libs.sketch.okhttp)
+    implementation(libs.zxing.core)
 
     implementation(libs.zoomimage.compose.sketch)
 

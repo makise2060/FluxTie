@@ -96,6 +96,7 @@ internal fun ThreadFloorNavigator(
     document: ThreadToolDocument,
     backdrop: Backdrop,
     onLocate: (ThreadToolLocation) -> Unit,
+    onOpenPicker: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val loadedPosts = remember(document) {
@@ -126,7 +127,9 @@ internal fun ThreadFloorNavigator(
         }) {
             Icon(Icons.Rounded.KeyboardArrowUp, stringResource(R.string.thread_previous_floor))
         }
-        Text(stringResource(R.string.tip_post_floor, currentFloor), style = MaterialTheme.typography.caption)
+        TextButton(onClick = onOpenPicker) {
+            Text(stringResource(R.string.tip_post_floor, currentFloor), style = MaterialTheme.typography.caption)
+        }
         IconButton(enabled = next != null, onClick = {
             next?.let(document::findFloor)?.let {
                 haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)

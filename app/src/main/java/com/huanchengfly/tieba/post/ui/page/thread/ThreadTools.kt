@@ -4,6 +4,7 @@ import com.huanchengfly.tieba.post.api.models.protos.PbContent
 import com.huanchengfly.tieba.post.api.models.protos.Post
 import com.huanchengfly.tieba.post.api.models.protos.SubPostList
 import com.huanchengfly.tieba.post.api.models.protos.User
+import com.huanchengfly.tieba.post.api.models.protos.pbPage.PbPageResponse
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -81,11 +82,6 @@ internal data class ThreadToolDocument(
         }
         return threadAuthorName.isNotBlank() && authorName.trim() == threadAuthorName.trim()
     }
-}
-
-internal enum class ThreadLocateMode {
-    FLOOR,
-    POST_ID,
 }
 
 internal data class ThreadToolLocation(
@@ -210,6 +206,41 @@ internal fun ThreadToolDocument.findFloor(floor: Int): ThreadToolLocation? {
     }
     replies.firstOrNull { it.floor == floor }?.let {
         return ThreadToolLocation(it.postId, it.floor, isFirstPost = false)
+    }
+    return null
+}
+
+internal fun PbPageResponse.postIdAtFloor(floor: Int): Long? {
+    val data = data_ ?: return null
+    return data.first_floor_post?.id?.takeIf { floor == 1 && it > 0L }
+        ?: data.post_list.firstOrNull { it.floor == floor && it.id > 0L }?.id
+}
+
+internal fun PbPageResponse.lastReturnedFloor(): Int =
+    data_?.post_list?.asSequence()?.filter { it.id > 0L && it.floor > 1 }?.maxOfOrNull(Post::floor) ?: 1
+
+private const val MAX_FLOOR_PAGE_PROBES = 12
+
+internal suspend fun findAscendingFloorPage(
+    floor: Int,
+    totalPages: Int,
+    loadPage: suspend (Int) -> PbPageResponse?,
+): PbPageResponse? {
+    var low = 1
+    var high = totalPages
+    repeat(MAX_FLOOR_PAGE_PROBES) {
+        if (low > high) return null
+        val index = low + (high - low) / 2
+        val response = loadPage(index)
+        if (response?.postIdAtFloor(floor) != null) return response
+        val floors = response?.data_?.post_list.orEmpty().filter { it.floor > 1 && it.id > 0L }
+        val firstFloor = floors.minOfOrNull(Post::floor)
+        val lastFloor = floors.maxOfOrNull(Post::floor)
+        when {
+            firstFloor == null || floor < firstFloor -> high = index - 1
+            lastFloor != null && floor > lastFloor -> low = index + 1
+            else -> return null
+        }
     }
     return null
 }

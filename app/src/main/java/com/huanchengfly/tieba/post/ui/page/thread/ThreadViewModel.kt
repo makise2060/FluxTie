@@ -47,13 +47,17 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.filterIsInstance
+import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.flatMapConcat
 import kotlinx.coroutines.flow.flatMapMerge
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.onCompletion
 import kotlinx.coroutines.flow.onStart
+import kotlinx.coroutines.withTimeoutOrNull
+import java.net.SocketTimeoutException
 import javax.inject.Inject
 
 private fun ThreadInfo.getNextPagePostId(
@@ -73,6 +77,10 @@ private fun ThreadInfo.getNextPagePostId(
     return if (nextPostIds.isNotEmpty()) nextPostIds.last() else 0
 }
 
+private class UnavailableThreadFloor : Exception()
+
+private data class ThreadReadPage(val response: PbPageResponse, val targetPostId: Long? = null)
+
 @Stable
 @HiltViewModel
 class ThreadViewModel @Inject constructor() :
@@ -91,7 +99,26 @@ class ThreadViewModel @Inject constructor() :
             )
 
             ThreadPartialChange.RemoveFavorite.Success -> ThreadUiEvent.RemoveFavoriteSuccess
-            is ThreadPartialChange.Load.Success -> ThreadUiEvent.LoadSuccess(partialChange.currentPage)
+            is ThreadPartialChange.Load.Success -> ThreadUiEvent.LoadSuccess(
+                partialChange.currentPage, partialChange.jumpedToPostId,
+            )
+            is ThreadPartialChange.Load.Failure -> partialChange.floorTarget?.let { target ->
+                val error = partialChange.error
+                val reason = when (error) {
+                    is UnavailableThreadFloor, EmptyDataException -> null
+                    is SocketTimeoutException -> App.INSTANCE.getString(R.string.connectivity_timeout)
+                    else -> error.getErrorMessage()
+                }
+                val message = when (target) {
+                    is ThreadFloorTarget.Numbered -> if (reason == null) {
+                        App.INSTANCE.getString(R.string.thread_floor_unavailable, target.floor)
+                    } else App.INSTANCE.getString(R.string.thread_floor_failed, target.floor, reason)
+                    ThreadFloorTarget.Last -> if (reason == null) {
+                        App.INSTANCE.getString(R.string.thread_floor_last_unavailable)
+                    } else App.INSTANCE.getString(R.string.thread_floor_last_failed, reason)
+                }
+                CommonUiEvent.Toast(message)
+            }
 
             is ThreadPartialChange.LoadMyLatestReply.Success -> ThreadUiEvent.ScrollToLatestReply.takeIf {
                 partialChange.hasNewPost
@@ -182,13 +209,60 @@ class ThreadViewModel @Inject constructor() :
                 )
             ).catch { emit(ThreadPartialChange.Init.Failure(it)) }
 
+        private suspend fun Flow<PbPageResponse>.firstAvailablePage(): PbPageResponse? =
+            catch { if (it != EmptyDataException) throw it }.firstOrNull()
+
+        private fun ThreadUiIntent.Load.readPage(): Flow<ThreadReadPage> {
+            val target = floorTarget ?: return PbPageRepository.pbPage(
+                threadId, page, postId, forumId, seeLz, sortType,
+                from = from.takeIf { it == ThreadPageFrom.FROM_STORE }.orEmpty(),
+            ).map { ThreadReadPage(it) }
+            return flow {
+                val result = withTimeoutOrNull(12_000L) {
+                    when (target) {
+                        is ThreadFloorTarget.Numbered -> locateFloor(target.floor)
+                        ThreadFloorTarget.Last -> {
+                            val tail = PbPageRepository.pbPage(
+                                threadId, page = 0, forumId = forumId, sortType = ThreadSortType.SORT_TYPE_DESC,
+                            ).firstAvailablePage() ?: throw UnavailableThreadFloor()
+                            useFloorPage(tail, tail.lastReturnedFloor(), ThreadSortType.SORT_TYPE_DESC)
+                        }
+                    }
+                } ?: throw SocketTimeoutException()
+                emit(result)
+            }
+        }
+
+        private suspend fun ThreadUiIntent.Load.locateFloor(floor: Int): ThreadReadPage {
+            val direct = PbPageRepository.pbPage(
+                threadId, page, postId, forumId, seeLz, sortType, jumpFloor = floor,
+            ).firstAvailablePage()
+            direct?.postIdAtFloor(floor)?.let { return ThreadReadPage(direct, it) }
+
+            val pageInfo = direct?.data_?.page
+            val totalPages = maxOf(knownPageCount, pageInfo?.new_total_page ?: 0, pageInfo?.total_page ?: 0, 1)
+            val matching = findAscendingFloorPage(floor, totalPages) { index ->
+                PbPageRepository.pbPage(threadId, page = index, forumId = forumId).firstAvailablePage()
+            } ?: throw UnavailableThreadFloor()
+            return useFloorPage(matching, floor, ThreadSortType.SORT_TYPE_DEFAULT)
+        }
+
+        private suspend fun ThreadUiIntent.Load.useFloorPage(
+            candidate: PbPageResponse,
+            floor: Int,
+            pageSort: Int,
+        ): ThreadReadPage {
+            val targetId = candidate.postIdAtFloor(floor) ?: throw UnavailableThreadFloor()
+            if (sortType == pageSort && !seeLz) return ThreadReadPage(candidate, targetId)
+            val response = PbPageRepository.pbPage(
+                threadId, page = 0, postId = targetId, forumId = forumId, seeLz = seeLz, sortType = sortType,
+            ).firstAvailablePage()?.takeIf { it.postIdAtFloor(floor) == targetId } ?: throw UnavailableThreadFloor()
+            return ThreadReadPage(response, targetId)
+        }
+
         fun ThreadUiIntent.Load.producePartialChange(): Flow<ThreadPartialChange.Load> =
-            PbPageRepository
-                .pbPage(
-                    threadId, page, postId, forumId, seeLz, sortType,
-                    from = from.takeIf { it == ThreadPageFrom.FROM_STORE }.orEmpty()
-                )
-                .map<PbPageResponse, ThreadPartialChange.Load> { response ->
+            readPage()
+                .map<ThreadReadPage, ThreadPartialChange.Load> { (response, targetPostId) ->
                     if (response.data_?.page == null
                         || response.data_.thread?.author == null
                         || response.data_.forum == null
@@ -225,10 +299,11 @@ class ThreadViewModel @Inject constructor() :
                         seeLz = seeLz,
                         sortType = sortType,
                         poll = poll,
+                        jumpedToPostId = targetPostId,
                     )
                 }
                 .onStart { emit(ThreadPartialChange.Load.Start) }
-                .catch { emit(ThreadPartialChange.Load.Failure(it)) }
+                .catch { emit(ThreadPartialChange.Load.Failure(it, floorTarget)) }
 
         fun ThreadUiIntent.LoadFirstPage.producePartialChange(): Flow<ThreadPartialChange.LoadFirstPage> =
             PbPageRepository
@@ -614,7 +689,9 @@ sealed interface ThreadUiIntent : UiIntent {
         val forumId: Long? = null,
         val seeLz: Boolean = false,
         val sortType: Int = 0,
-        val from: String = ""
+        val from: String = "",
+        val floorTarget: ThreadFloorTarget? = null,
+        val knownPageCount: Int = 0,
     ) : ThreadUiIntent
 
     data class LoadFirstPage(
@@ -809,7 +886,7 @@ sealed interface ThreadPartialChange : PartialChange<ThreadUiState> {
                 poll = poll ?: oldState.poll,
             )
 
-            is Failure -> oldState.copy(
+            is Failure -> if (floorTarget != null) oldState.copy(isRefreshing = false) else oldState.copy(
                 isRefreshing = false,
                 isError = true,
                 error = error.wrapImmutable()
@@ -837,10 +914,12 @@ sealed interface ThreadPartialChange : PartialChange<ThreadUiState> {
             val seeLz: Boolean = false,
             val sortType: Int = 0,
             val poll: ThreadPoll? = null,
+            val jumpedToPostId: Long? = null,
         ) : Load()
 
         data class Failure(
             val error: Throwable,
+            val floorTarget: ThreadFloorTarget? = null,
         ) : Load()
     }
 
@@ -1394,7 +1473,8 @@ sealed interface ThreadUiEvent : UiEvent {
     data object ScrollToLatestReply : ThreadUiEvent
 
     data class LoadSuccess(
-        val page: Int
+        val page: Int,
+        val jumpedToPostId: Long? = null,
     ) : ThreadUiEvent
 
     data class AddFavoriteSuccess(val floor: Int) : ThreadUiEvent

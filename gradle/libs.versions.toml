@@ -72,6 +72,7 @@ wire-runtime = { group = "com.squareup.wire", name = "wire-runtime", version.ref
 
 # Semver
 net-swiftzer-semver-semver = { group = "net.swiftzer.semver", name = "semver", version = "2.1.0" }
+zxing-core = { module = "com.google.zxing:core", version = "3.5.4" }
 
 
 # Lottie

@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/images/logo.png?v=4.0.0" width="132" alt="FluxTie Logo" />
+  <img src="docs/images/logo.png?v=4.1.0" width="132" alt="FluxTie Logo" />
 </p>
 
 <h1 align="center">FluxTie</h1>
@@ -30,7 +30,7 @@
 > 本项目仅供学习交流，不用于商业用途；它不是百度或贴吧的官方客户端，相关商标与内容权利归其权利人所有。
 
 <p align="center">
-  <img src="docs/images/showcase_hero.png?v=4.0.0" alt="FluxTie Material × Liquid Glass 主视觉" />
+  <img src="docs/images/showcase_hero.png?v=4.1.0" alt="FluxTie Material × Liquid Glass 主视觉" />
 </p>
 
 ## 项目简介
@@ -46,7 +46,7 @@
 FluxTie 将 **Material 极简几何秩序** 与 **Liquid Glass 液态光学折射质感** 融为一体，以贴吧「**主帖与回帖**」的对话意象打造出纯矢量 2.5D 图标体系，并收敛为克制耐看的 **浅色 / 暗色** 双模式：
 
 <p align="center">
-  <img src="docs/images/icon_matrix_showcase.png?v=4.0.0" alt="FluxTie Material × Liquid Glass 明暗双模图标体系" />
+  <img src="docs/images/icon_matrix_showcase.png?v=4.1.0" alt="FluxTie Material × Liquid Glass 明暗双模图标体系" />
 </p>
 
 - **主帖与回帖 · 弯月内收折射**：左上角陶瓷白主帖卡片与右下角通透液态玻璃回帖气泡错落交叠，交叠区采用物理感弯月内收折射曲线与几何月牙高光，在纯矢量下呈现清澈的光学景深。
@@ -58,7 +58,7 @@ FluxTie 将 **Material 极简几何秩序** 与 **Liquid Glass 液态光学折�
 ## 核心特性
 
 <p align="center">
-  <img src="docs/images/feature_showcase.png?v=4.0.0" alt="FluxTie 核心特性" />
+  <img src="docs/images/feature_showcase.png?v=4.1.0" alt="FluxTie 核心特性" />
 </p>
 
 - **Material × 液态玻璃明暗图标**：全新「主帖与回帖」弯月折射纯矢量图标，支持在「外观设置」一键切换浅色 / 暗色桌面图标；系统启动屏直连原生圆形图标，冷启动轻快直达首页。
@@ -73,16 +73,16 @@ FluxTie 将 **Material 极简几何秩序** 与 **Liquid Glass 液态光学折�
 
 <div align="center">
 
-| 一屏 Bento 关于页 | 动态信息流 | 沉浸式帖子页 |
+| 一屏 Bento 关于页 | 动态流与悬浮底栏 | 沉浸式帖子页 |
 | :---: | :---: | :---: |
-| <img src="docs/images/preview_about.png?v=4.0.0" width="240" alt="一屏 Bento 关于页" /> | <img src="docs/images/preview_explore.png?v=3.0.0" width="240" alt="动态信息流" /> | <img src="docs/images/preview_thread.png?v=3.0.0" width="240" alt="沉浸式帖子页" /> |
+| <img src="docs/images/preview_about.png?v=4.1.0" width="240" alt="一屏 Bento 关于页" /> | <img src="docs/images/preview_explore.png?v=4.1.0" width="240" alt="动态流与悬浮底栏" /> | <img src="docs/images/preview_thread.png?v=4.1.0" width="240" alt="沉浸式帖子页" /> |
 | **吧页信息流** | **外观与明暗图标** | **现代化设置主页** |
-| <img src="docs/images/preview_forum.png?v=3.0.0" width="240" alt="吧页信息流" /> | <img src="docs/images/preview_appearance.png?v=4.0.0" width="240" alt="外观与明暗图标" /> | <img src="docs/images/preview_settings.png?v=3.0.0" width="240" alt="现代化设置主页" /> |
+| <img src="docs/images/preview_forum.png?v=4.1.0" width="240" alt="吧页信息流" /> | <img src="docs/images/preview_appearance.png?v=4.1.0" width="240" alt="外观与明暗图标" /> | <img src="docs/images/preview_settings.png?v=4.1.0" width="240" alt="现代化设置主页" /> |
 
 </div>
 
 <p align="center">
-  <img src="docs/images/bento_grid_showcase.png?v=4.0.0" alt="FluxTie 设计美学与现代工程架构看板" />
+  <img src="docs/images/bento_grid_showcase.png?v=4.1.0" alt="FluxTie 设计美学与现代工程架构看板" />
 </p>
 
 ## 相对原版的升级
@@ -148,7 +148,7 @@ app/build/outputs/apk/debug/FluxTie-v{version}.apk
 ## Linux.do 致谢
 
 <p align="center">
-  <img src="docs/images/linuxdo_thanks.png?v=4.0.0" alt="感谢 Linux.do 社区" />
+  <img src="docs/images/linuxdo_thanks.png?v=4.1.0" alt="感谢 Linux.do 社区" />
 </p>
 
 FluxTie 的开发与迭代离不开 [Linux.do](https://linux.do/) 社区。感谢分享搞机经验、讨论设计方向、试用开发版并反馈问题的每一位朋友；你们的真诚、友善、团结与专业，让这个项目得以持续完善。

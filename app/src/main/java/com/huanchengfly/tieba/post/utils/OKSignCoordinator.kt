@@ -1,12 +1,15 @@
 package com.huanchengfly.tieba.post.utils
 
 import android.Manifest
+import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.os.Build
+import android.os.SystemClock
 import android.util.Log
-import android.widget.Toast
+import com.huanchengfly.tieba.post.ui.feedback.AppFeedback
 import androidx.core.app.ActivityCompat
 import androidx.core.app.NotificationChannelCompat
 import androidx.core.app.NotificationCompat
@@ -19,6 +22,7 @@ import com.huanchengfly.tieba.post.pendingIntentFlagImmutable
 import com.huanchengfly.tieba.post.services.OKSignService
 import com.huanchengfly.tieba.post.ui.common.theme.utils.ThemeUtils
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
 import java.util.concurrent.atomic.AtomicBoolean
 
@@ -30,7 +34,6 @@ import java.util.concurrent.atomic.AtomicBoolean
  */
 object OKSignCoordinator {
     private const val TAG = "OKSignCoordinator"
-    private const val PROGRESS_NOTIFY_INTERVAL_MS = 500L
 
     private val isSigning = AtomicBoolean(false)
 
@@ -77,40 +80,44 @@ object OKSignCoordinator {
         isAuto: Boolean,
         externalListener: ProgressListener? = null,
     ): Boolean {
+        if (!PrivacyNotice.decisions(context.applicationContext).first()) {
+            if (!isAuto) withContext(Dispatchers.Main) {
+                AppFeedback.short(context.applicationContext, R.string.privacy_before_sign)
+            }
+            return false
+        }
         if (!isSigning.compareAndSet(false, true)) {
             Log.i(TAG, "skip sign: already signing")
             return true
         }
         val appContext = context.applicationContext
         var lastSignData: SignDataBean? = null
-        var lastProgressNotifyAt = 0L
+        val progressUpdates = SignProgressUpdates()
         var signerRef: SingleAccountSigner? = null
+
+        fun publishProgress(title: String, text: String?, completed: Int, total: Int) {
+            val progress = SignProgress.normalized(completed, total)
+            if (!progressUpdates.shouldPublish(SystemClock.elapsedRealtime(), progress)) return
+            updateOngoing(appContext, title, text, progress, allowPromotion = !isAuto)
+        }
 
         val internalListener = object : ProgressListener {
             override fun onStart(total: Int) {
-                updateOngoing(appContext, appContext.getString(R.string.title_start_sign), null)
+                publishProgress(appContext.getString(R.string.title_start_sign), null, completed = 0, total = total)
                 if (!isAuto && total > 0) {
-                    Toast.makeText(appContext, R.string.toast_oksign_start, Toast.LENGTH_SHORT).show()
+                    AppFeedback.short(appContext, R.string.toast_oksign_start)
                 }
                 externalListener?.onStart(total)
             }
 
             override fun onProgressStart(signDataBean: SignDataBean, current: Int, total: Int) {
                 lastSignData = signDataBean
-                val now = System.currentTimeMillis()
-                if (now - lastProgressNotifyAt >= PROGRESS_NOTIFY_INTERVAL_MS || current == 0) {
-                    lastProgressNotifyAt = now
-                    updateOngoing(
-                        appContext,
-                        appContext.getString(
-                            R.string.title_signing_progress,
-                            signDataBean.userName,
-                            current,
-                            total
-                        ),
-                        appContext.getString(R.string.title_forum_name, signDataBean.forumName)
-                    )
-                }
+                publishProgress(
+                    appContext.getString(R.string.title_signing_progress, signDataBean.userName, current, total),
+                    appContext.getString(R.string.title_forum_name, signDataBean.forumName),
+                    completed = current,
+                    total = total,
+                )
                 externalListener?.onProgressStart(signDataBean, current, total)
             }
 
@@ -120,35 +127,21 @@ object OKSignCoordinator {
                 current: Int,
                 total: Int
             ) {
-                val now = System.currentTimeMillis()
-                if (now - lastProgressNotifyAt >= PROGRESS_NOTIFY_INTERVAL_MS || current + 1 >= total) {
-                    lastProgressNotifyAt = now
-                    updateOngoing(
-                        appContext,
-                        appContext.getString(
-                            R.string.title_signing_progress,
-                            signDataBean.userName,
-                            current + 1,
-                            total
-                        ),
-                        if (signResultBean.userInfo?.signBonusPoint != null) {
-                            appContext.getString(
-                                R.string.text_singing_progress_exp,
-                                signDataBean.forumName,
-                                signResultBean.userInfo.signBonusPoint
-                            )
-                        } else {
-                            appContext.getString(R.string.text_singing_progress, signDataBean.forumName)
-                        }
-                    )
-                }
+                val completed = if (current < total) current + 1 else total
+                publishProgress(
+                    appContext.getString(R.string.title_signing_progress, signDataBean.userName, completed, total),
+                    if (signResultBean.userInfo?.signBonusPoint != null) {
+                        appContext.getString(R.string.text_singing_progress_exp, signDataBean.forumName, signResultBean.userInfo.signBonusPoint)
+                    } else {
+                        appContext.getString(R.string.text_singing_progress, signDataBean.forumName)
+                    },
+                    completed = completed,
+                    total = total,
+                )
                 externalListener?.onProgressFinish(signDataBean, signResultBean, current, total)
             }
 
             override fun onFinish(success: Boolean, signedCount: Int, total: Int) {
-                val launchIntent = appContext.packageManager
-                    .getLaunchIntentForPackage(appContext.packageName)
-                    ?.apply { addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP) }
                 val skipped = signerRef?.skippedForumCount ?: 0
                 val blocked = signerRef?.blockedForumCount ?: 0
                 val text = when {
@@ -179,18 +172,7 @@ object OKSignCoordinator {
                     appContext,
                     appContext.getString(R.string.title_oksign_finish),
                     text
-                ).apply {
-                    if (launchIntent != null) {
-                        setContentIntent(
-                            PendingIntent.getActivity(
-                                appContext,
-                                0,
-                                launchIntent,
-                                pendingIntentFlagImmutable()
-                            )
-                        )
-                    }
-                }
+                ).setContentIntent(openAppIntent(appContext))
                 notifySafe(appContext, OKSignService.NOTIFICATION_ID, builder.build())
                 appContext.sendBroadcast(
                     Intent(OKSignService.ACTION_SIGN_SUCCESS_ALL).setPackage(appContext.packageName)
@@ -257,14 +239,41 @@ object OKSignCoordinator {
         }
     }
 
-    private fun updateOngoing(context: Context, title: String, text: String?) {
-        val notification = buildNotification(context, title, text).build()
-        notification.flags = notification.flags or NotificationCompat.FLAG_ONGOING_EVENT
-        notifySafe(context, OKSignService.NOTIFICATION_ID, notification)
+    private fun openAppIntent(context: Context): PendingIntent? {
+        val intent = context.packageManager.getLaunchIntentForPackage(context.packageName) ?: return null
+        intent.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP)
+        return PendingIntent.getActivity(context, 0, intent, pendingIntentFlagImmutable())
+    }
+
+    private fun updateOngoing(
+        context: Context,
+        title: String,
+        text: String?,
+        progress: SignProgress,
+        allowPromotion: Boolean,
+    ) {
+        val indeterminate = progress.total == 0
+        val builder = buildNotification(context, title, text)
+            .setAutoCancel(false)
+            .setOnlyAlertOnce(true)
+            .setOngoing(true)
+            .setContentIntent(openAppIntent(context))
+            .setProgress(progress.total, progress.completed, indeterminate)
+        if (allowPromotion && Build.VERSION.SDK_INT >= Build.VERSION_CODES.BAKLAVA &&
+            context.getSystemService(NotificationManager::class.java)?.canPostPromotedNotifications() == true
+        ) {
+            val style = NotificationCompat.ProgressStyle().setProgressIndeterminate(indeterminate)
+            if (!indeterminate) {
+                style.addProgressSegment(NotificationCompat.ProgressStyle.Segment(progress.total))
+                    .setProgress(progress.completed)
+            }
+            builder.setStyle(style).setRequestPromotedOngoing(true)
+        }
+        notifySafe(context, OKSignService.NOTIFICATION_ID, builder.build())
     }
 
     private fun notifySafe(context: Context, id: Int, notification: android.app.Notification) {
-        if (ActivityCompat.checkSelfPermission(
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && ActivityCompat.checkSelfPermission(
                 context,
                 Manifest.permission.POST_NOTIFICATIONS
             ) != PackageManager.PERMISSION_GRANTED

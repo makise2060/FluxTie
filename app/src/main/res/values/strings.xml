@@ -458,6 +458,9 @@
     <string name="summary_oksign_blacklist_empty">不跳过任何贴吧</string>
     <string name="summary_oksign_blacklist">签到时跳过 %1$d 个贴吧</string>
     <string name="summary_oksign_blacklist_input">输入贴吧名称，用逗号或换行分隔</string>
+    <string name="oksign_blacklist_scope">这里只影响一键签到，不会屏蔽帖子或搜索结果。</string>
+    <string name="oksign_blacklist_names">贴吧名称</string>
+    <string name="oksign_blacklist_save">保存跳过名单</string>
     <string name="toast_oksign_blacklist_saved">已保存签到黑名单（%1$d 个贴吧）</string>
     <string name="text_oksign_done_with_blocked">共签到 %1$d 个吧（跳过 %2$d 个黑名单吧）</string>
     <string name="text_oksign_done_with_skipped_and_blocked">共签到 %1$d 个吧（跳过 %2$d 个异常吧、%3$d 个黑名单吧）</string>

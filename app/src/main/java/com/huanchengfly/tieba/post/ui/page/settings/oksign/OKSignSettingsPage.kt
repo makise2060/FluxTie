@@ -1,12 +1,19 @@
 package com.huanchengfly.tieba.post.ui.page.settings.oksign
 
 import android.os.Build
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.AlertDialog
 import androidx.compose.material.MaterialTheme
+import androidx.compose.material.OutlinedTextField
 import androidx.compose.material.Text
+import androidx.compose.material.TextButton
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.BatteryAlert
 import androidx.compose.material.icons.outlined.Block
@@ -20,6 +27,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -35,6 +43,7 @@ import com.huanchengfly.tieba.post.ui.page.settings.components.settingsListConte
 import com.huanchengfly.tieba.post.R
 import com.huanchengfly.tieba.post.collectPreferenceAsState
 import com.huanchengfly.tieba.post.dataStore
+import com.huanchengfly.tieba.post.ui.common.theme.compose.ExtendedTheme
 import com.huanchengfly.tieba.post.ui.page.settings.components.AppearanceCard
 import com.huanchengfly.tieba.post.ui.page.settings.components.CardDivider
 import com.huanchengfly.tieba.post.ui.page.settings.components.SectionLabel
@@ -45,9 +54,7 @@ import com.huanchengfly.tieba.post.ui.page.settings.components.TipCard
 import com.huanchengfly.tieba.post.ui.widgets.compose.BackNavigationIcon
 import com.huanchengfly.tieba.post.ui.widgets.compose.LocalSnackbarHostState
 import com.huanchengfly.tieba.post.ui.widgets.compose.MyScaffold
-import com.huanchengfly.tieba.post.ui.widgets.compose.PromptDialog
 import com.huanchengfly.tieba.post.ui.widgets.compose.TitleCentredToolbar
-import com.huanchengfly.tieba.post.ui.widgets.compose.rememberDialogState
 import com.huanchengfly.tieba.post.utils.AutoSignScheduler
 import com.huanchengfly.tieba.post.utils.SignForumFilter
 import com.huanchengfly.tieba.post.utils.TiebaUtil
@@ -81,7 +88,7 @@ fun OKSignSettingsPage(
     ) { paddingValues ->
         val context = LocalContext.current
         val snackbarHostState = LocalSnackbarHostState.current
-        val blacklistDialogState = rememberDialogState()
+        var editingBlacklist by rememberSaveable { mutableStateOf(false) }
         var blacklistText by remember {
             mutableStateOf(context.appPreferences.oksignForumBlacklist.orEmpty())
         }
@@ -139,7 +146,7 @@ fun OKSignSettingsPage(
                         } else {
                             stringResource(id = R.string.summary_oksign_blacklist, blacklistCount)
                         },
-                        onClick = { blacklistDialogState.show() }
+                        onClick = { editingBlacklist = true }
                     )
                     CardDivider()
                     SwitchSettingRow(
@@ -247,24 +254,55 @@ fun OKSignSettingsPage(
                 )
             }
         }
-        PromptDialog(
-            dialogState = blacklistDialogState,
-            initialValue = blacklistText,
-            title = { Text(stringResource(id = R.string.title_oksign_blacklist)) },
-            content = { Text(stringResource(id = R.string.summary_oksign_blacklist_input)) },
-            onConfirm = { raw ->
-                val normalized = SignForumFilter.encode(SignForumFilter.parse(raw))
+        if (editingBlacklist) {
+            SignBlacklistEditor(blacklistText, onDismiss = { editingBlacklist = false }) { forums ->
+                val normalized = SignForumFilter.encode(forums)
                 blacklistText = normalized
                 context.appPreferences.oksignForumBlacklist = normalized
+                editingBlacklist = false
                 coroutineScope.launch {
                     snackbarHostState.showSnackbar(
                         context.getString(
                             R.string.toast_oksign_blacklist_saved,
-                            SignForumFilter.parse(normalized).size
+                            forums.size
                         )
                     )
                 }
             }
-        )
+        }
     }
+}
+
+@Composable
+private fun SignBlacklistEditor(initialText: String, onDismiss: () -> Unit, onSave: (Set<String>) -> Unit) {
+    var draft by rememberSaveable(initialText) { mutableStateOf(SignForumFilter.parse(initialText).joinToString("\n")) }
+    val forums = remember(draft) { SignForumFilter.parse(draft) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        shape = RoundedCornerShape(24.dp),
+        title = { Text(stringResource(R.string.title_oksign_blacklist)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text(stringResource(R.string.oksign_blacklist_scope), style = MaterialTheme.typography.body2)
+                OutlinedTextField(
+                    value = draft,
+                    onValueChange = { draft = it },
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(14.dp),
+                    label = { Text(stringResource(R.string.oksign_blacklist_names)) },
+                    placeholder = { Text(stringResource(R.string.summary_oksign_blacklist_input)) },
+                    minLines = 3,
+                    maxLines = 5,
+                )
+                Text(
+                    if (forums.isEmpty()) stringResource(R.string.summary_oksign_blacklist_empty)
+                    else stringResource(R.string.summary_oksign_blacklist, forums.size),
+                    style = MaterialTheme.typography.caption,
+                    color = ExtendedTheme.colors.textSecondary,
+                )
+            }
+        },
+        confirmButton = { TextButton(onClick = { onSave(forums) }) { Text(stringResource(R.string.oksign_blacklist_save)) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.button_cancel)) } },
+    )
 }

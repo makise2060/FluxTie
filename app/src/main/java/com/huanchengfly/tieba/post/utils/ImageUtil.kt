@@ -20,7 +20,7 @@ import android.text.TextUtils
 import android.util.Base64
 import android.webkit.URLUtil
 import android.widget.ImageView
-import android.widget.Toast
+import com.huanchengfly.tieba.post.ui.feedback.AppFeedback
 import androidx.annotation.IntDef
 import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
@@ -322,14 +322,13 @@ object ImageUtil {
             val success = saveToGallery(context, url)
             if (success) {
                 withContext(Dispatchers.Main) {
-                    Toast.makeText(
+                    AppFeedback.show(
                         context,
                         context.getString(
                             R.string.toast_photo_saved,
                             Environment.DIRECTORY_PICTURES + File.separator + FileUtil.FILE_FOLDER
-                        ),
-                        Toast.LENGTH_SHORT
-                    ).show()
+                        )
+                    )
                 }
             }
         }
@@ -407,11 +406,10 @@ object ImageUtil {
                 if (saveToGallery(context, url)) success++
             }
             withContext(Dispatchers.Main) {
-                Toast.makeText(
+                AppFeedback.show(
                     context,
-                    context.getString(R.string.toast_save_all_result, success, distinctUrls.size),
-                    Toast.LENGTH_SHORT
-                ).show()
+                    context.getString(R.string.toast_save_all_result, success, distinctUrls.size)
+                )
             }
         }
     }
@@ -449,11 +447,10 @@ object ImageUtil {
                             )
                         )
                         withContext(Dispatchers.Main) {
-                            Toast.makeText(
+                            AppFeedback.show(
                                 context,
-                                context.getString(R.string.toast_photo_saved, destFile.path),
-                                Toast.LENGTH_SHORT
-                            ).show()
+                                context.getString(R.string.toast_photo_saved, destFile.path)
+                            )
                         }
                     }
                 }

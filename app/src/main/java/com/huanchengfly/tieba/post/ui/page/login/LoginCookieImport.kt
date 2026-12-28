@@ -1,6 +1,6 @@
 package com.huanchengfly.tieba.post.ui.page.login
 
-import android.widget.Toast
+import com.huanchengfly.tieba.post.ui.feedback.AppFeedback
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -100,13 +100,13 @@ internal fun LoginCookieImportDialog(onDismiss: () -> Unit, onLoggedIn: () -> Un
                         }
                         if (signedIn) {
                             text = ""
-                            Toast.makeText(context, R.string.text_login_success, Toast.LENGTH_SHORT).show()
+                            AppFeedback.short(context, R.string.text_login_success)
                             onLoggedIn()
-                        } else Toast.makeText(context, R.string.login_cookie_failed, Toast.LENGTH_SHORT).show()
+                        } else AppFeedback.short(context, R.string.login_cookie_failed)
                     } catch (error: CancellationException) {
                         throw error
                     } catch (_: Exception) {
-                        Toast.makeText(context, R.string.login_cookie_failed, Toast.LENGTH_SHORT).show()
+                        AppFeedback.short(context, R.string.login_cookie_failed)
                     } finally {
                         working = false
                     }

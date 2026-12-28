@@ -1,6 +1,6 @@
 package com.huanchengfly.tieba.post.ui.page.threadstore
 
-import android.widget.Toast
+import com.huanchengfly.tieba.post.ui.feedback.AppFeedback
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
@@ -175,11 +175,10 @@ fun ThreadStorePage(
         if (uri != null) {
             coroutineScope.launch {
                 val exported = viewModel.exportBackup(uri)
-                Toast.makeText(
+                AppFeedback.short(
                     context,
-                    if (exported) R.string.favorite_folders_export_success else R.string.favorite_folders_export_failed,
-                    Toast.LENGTH_SHORT
-                ).show()
+                    if (exported) R.string.favorite_folders_export_success else R.string.favorite_folders_export_failed
+                )
             }
         }
     }
@@ -191,7 +190,7 @@ fun ThreadStorePage(
                 when (val result = viewModel.readImportBackup(uri)) {
                     is FavoriteFolders.FolderResult.Success -> pendingImport = result.data
                     is FavoriteFolders.FolderResult.Failure ->
-                        Toast.makeText(context, R.string.favorite_folders_import_invalid, Toast.LENGTH_LONG).show()
+                        AppFeedback.showLong(context, context.getString(R.string.favorite_folders_import_invalid))
                 }
             }
         }

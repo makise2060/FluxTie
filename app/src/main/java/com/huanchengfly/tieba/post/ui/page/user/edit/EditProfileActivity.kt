@@ -34,7 +34,9 @@ import androidx.compose.material.MaterialTheme
 import androidx.compose.material.Scaffold
 import androidx.compose.material.Text
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.PhotoCamera
+import androidx.compose.material.icons.rounded.Save
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
@@ -49,11 +51,9 @@ import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.dimensionResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.constraintlayout.compose.ConstraintLayout
@@ -426,7 +426,7 @@ fun EditProfileCard(
                         modifier = Modifier.weight(1f)
                     )
                     Icon(
-                        imageVector = ImageVector.vectorResource(id = R.drawable.ic_round_chevron_right),
+                        imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
                         contentDescription = null,
                         tint = ExtendedTheme.colors.textSecondary,
                         modifier = Modifier
@@ -488,7 +488,7 @@ fun PageEditProfile(
                     navigationIcon = { BackNavigationIcon { onBackPressed() } },
                     actions = {
                         ActionItem(
-                            icon = ImageVector.vectorResource(id = R.drawable.ic_round_save_24),
+                            icon = Icons.Rounded.Save,
                             contentDescription = stringResource(id = R.string.button_save_profile)
                         ) {
                             if (sex != uiState.sex ||

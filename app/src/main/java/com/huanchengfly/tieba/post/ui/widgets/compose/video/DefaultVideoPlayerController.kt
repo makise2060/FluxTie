@@ -1,13 +1,17 @@
 package com.huanchengfly.tieba.post.ui.widgets.compose.video
 
 import android.annotation.SuppressLint
+import android.Manifest
 import android.content.Context
+import android.content.pm.PackageManager
+import android.os.Build
 import android.util.Log
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.State
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
+import androidx.core.content.ContextCompat
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
 import androidx.media3.common.Player.STATE_ENDED
@@ -21,15 +25,28 @@ import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.MediaSource
 import androidx.media3.exoplayer.source.ProgressiveMediaSource
 import androidx.media3.ui.PlayerView
+import com.huanchengfly.tieba.post.R
+import com.huanchengfly.tieba.post.findActivity
+import com.huanchengfly.tieba.post.toastShort
+import com.huanchengfly.tieba.post.utils.PermissionUtils
+import com.huanchengfly.tieba.post.utils.VideoSaveFailure
+import com.huanchengfly.tieba.post.utils.VideoSaveManager
+import com.huanchengfly.tieba.post.utils.VideoSavePolicy
+import com.huanchengfly.tieba.post.utils.VideoSaveResult
+import com.huanchengfly.tieba.post.utils.VideoSaveUrlCheck
+import com.huanchengfly.tieba.post.utils.requestPermission
 import com.huanchengfly.tieba.post.ui.widgets.compose.video.util.FlowDebouncer
 import com.huanchengfly.tieba.post.ui.widgets.compose.video.util.set
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import java.util.concurrent.atomic.AtomicBoolean
@@ -45,6 +62,14 @@ internal class DefaultVideoPlayerController(
     private val fullScreenModeChangedListener: OnFullScreenModeChangedListener? = null
 ) : VideoPlayerController {
     private val released = AtomicBoolean(false)
+
+    private val saveManager by lazy(LazyThreadSafetyMode.NONE) { VideoSaveManager(context) }
+    private val saveInProgress = AtomicBoolean(false)
+    private var saveJob: Job? = null
+
+    private val _videoSaveState = MutableStateFlow<VideoSaveState>(VideoSaveState.Idle)
+    val videoSaveState: StateFlow<VideoSaveState>
+        get() = _videoSaveState.asStateFlow()
 
     private val _state = MutableStateFlow(initialState)
     override val state: StateFlow<VideoPlayerState>
@@ -250,11 +275,139 @@ internal class DefaultVideoPlayerController(
     }
 
     override fun setSource(source: VideoPlayerSource) {
+        if (this::source.isInitialized && this.source != source && saveInProgress.get()) {
+            saveManager.cancel()
+            saveJob?.cancel()
+            saveJob = null
+            saveInProgress.set(false)
+            _videoSaveState.value = VideoSaveState.Idle
+        }
         this.source = source
         if (playerView == null) {
             waitPlayerViewToPrepare.set(true)
         } else {
             prepare()
+        }
+    }
+
+    fun canSaveVideo(): Boolean =
+        this::source.isInitialized && source is VideoPlayerSource.Network
+
+    fun startVideoSave() {
+        if (released.get()) return
+        if (!saveInProgress.compareAndSet(false, true)) return
+        val networkSource = if (this::source.isInitialized) {
+            source as? VideoPlayerSource.Network
+        } else {
+            null
+        }
+        if (networkSource == null) {
+            saveInProgress.set(false)
+            _videoSaveState.value = VideoSaveState.Failed(VideoSaveFailure.UNSUPPORTED_URL)
+            return
+        }
+        when (VideoSavePolicy.checkUrl(networkSource.url)) {
+            VideoSaveUrlCheck.INVALID -> {
+                saveInProgress.set(false)
+                _videoSaveState.value = VideoSaveState.Failed(VideoSaveFailure.UNSUPPORTED_URL)
+                return
+            }
+
+            VideoSaveUrlCheck.STREAMING -> {
+                saveInProgress.set(false)
+                _videoSaveState.value = VideoSaveState.Failed(VideoSaveFailure.UNSUPPORTED_STREAM)
+                return
+            }
+
+            VideoSaveUrlCheck.OK -> Unit
+        }
+        if (!hasVideoSaveStoragePermission()) {
+            saveInProgress.set(false)
+            requestVideoSaveStoragePermission()
+            return
+        }
+        launchVideoSave(networkSource)
+    }
+
+    fun cancelVideoSave() {
+        if (!saveInProgress.get()) return
+        saveManager.cancel()
+        saveJob?.cancel()
+        _videoSaveState.value = VideoSaveState.Idle
+        context.toastShort(R.string.video_save_cancelled)
+    }
+
+    fun dismissVideoSaveResult() {
+        if (_videoSaveState.value !is VideoSaveState.Downloading) {
+            _videoSaveState.value = VideoSaveState.Idle
+        }
+    }
+
+    private fun hasVideoSaveStoragePermission(): Boolean {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) return true
+        return ContextCompat.checkSelfPermission(
+            context,
+            Manifest.permission.WRITE_EXTERNAL_STORAGE,
+        ) == PackageManager.PERMISSION_GRANTED
+    }
+
+    private fun requestVideoSaveStoragePermission() {
+        val activity = context.findActivity()
+        if (activity == null) {
+            _videoSaveState.value = VideoSaveState.Failed(VideoSaveFailure.PERMISSION_DENIED)
+            return
+        }
+        activity.requestPermission {
+            permissions = listOf(PermissionUtils.WRITE_EXTERNAL_STORAGE)
+            description = activity.getString(R.string.video_save_permission_description)
+            onGranted = { startVideoSave() }
+            onDenied = { _videoSaveState.value = VideoSaveState.Failed(VideoSaveFailure.PERMISSION_DENIED) }
+            onCancel = {}
+        }
+    }
+
+    private fun launchVideoSave(networkSource: VideoPlayerSource.Network) {
+        _videoSaveState.value = VideoSaveState.Downloading()
+        saveJob = coroutineScope.launch {
+            try {
+                val result = saveManager.save(
+                    url = networkSource.url,
+                    headers = networkSource.headers,
+                    onProgress = { bytesRead, totalBytes ->
+                        _videoSaveState.update { current ->
+                            if (current is VideoSaveState.Downloading) {
+                                if (current.bytesRead == bytesRead && current.totalBytes == totalBytes) {
+                                    current
+                                } else {
+                                    VideoSaveState.Downloading(bytesRead, totalBytes)
+                                }
+                            } else {
+                                current
+                            }
+                        }
+                    },
+                )
+                ensureActive()
+                when (result) {
+                    is VideoSaveResult.Success -> {
+                        context.toastShort(R.string.video_save_success, result.savedPath)
+                        _videoSaveState.value = VideoSaveState.Idle
+                    }
+
+                    is VideoSaveResult.Failure -> {
+                        _videoSaveState.value = VideoSaveState.Failed(result.reason, result.httpCode)
+                    }
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                if (!released.get()) {
+                    _videoSaveState.value = VideoSaveState.Failed(VideoSaveFailure.UNKNOWN)
+                }
+            } finally {
+                saveInProgress.set(false)
+                saveJob = null
+            }
         }
     }
 
@@ -377,6 +530,13 @@ internal class DefaultVideoPlayerController(
     override fun release() {
         Log.i("VideoPlayerController", "$this is release. is released $released")
         if (released.compareAndSet(false, true)) {
+            if (saveInProgress.get()) {
+                saveManager.cancel()
+            }
+            saveJob?.cancel()
+            saveJob = null
+            saveInProgress.set(false)
+            _videoSaveState.value = VideoSaveState.Idle
             exoPlayer.release()
             previewExoPlayer.release()
             _exoPlayer = null

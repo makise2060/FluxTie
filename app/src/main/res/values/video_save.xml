@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="video_save_action">保存视频</string>
+    <string name="video_save_saving_title">正在保存视频</string>
+    <string name="video_save_failed_title">保存失败</string>
+    <string name="video_save_progress_percent">%1$d%%</string>
+    <string name="video_save_progress_bytes">%1$s / %2$s</string>
+    <string name="video_save_progress_unknown">已下载 %1$s</string>
+    <string name="video_save_success">视频已保存至 %1$s</string>
+    <string name="video_save_cancelled">已取消保存</string>
+    <string name="video_save_permission_description">用于将视频保存到相册</string>
+    <string name="video_save_error_unsupported_url">无法保存该视频：下载地址无效</string>
+    <string name="video_save_error_unsupported_stream">暂不支持保存流媒体视频（HLS/DASH）</string>
+    <string name="video_save_error_unsupported_content">保存失败：服务器返回的内容不是可保存的视频</string>
+    <string name="video_save_error_permission_denied">未授予「存储空间」权限，无法保存视频</string>
+    <string name="video_save_error_network">保存失败：网络连接异常，请重试</string>
+    <string name="video_save_error_http">保存失败：服务器返回错误（HTTP %1$d）</string>
+    <string name="video_save_error_empty">保存失败：视频内容为空</string>
+    <string name="video_save_error_incomplete">保存失败：视频未下载完整，请重试</string>
+    <string name="video_save_error_storage">保存失败：写入相册失败，请检查存储空间</string>
+    <string name="video_save_error_unknown">保存失败，请重试</string>
+</resources>

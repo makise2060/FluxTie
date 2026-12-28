@@ -14,15 +14,21 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.material.AlertDialog
 import androidx.compose.material.Icon
 import androidx.compose.material.IconButton
+import androidx.compose.material.LinearProgressIndicator
 import androidx.compose.material.LocalContentColor
+import androidx.compose.material.MaterialTheme
 import androidx.compose.material.Text
+import androidx.compose.material.TextButton
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.Fullscreen
 import androidx.compose.material.icons.rounded.FullscreenExit
 import androidx.compose.material.icons.rounded.PlayArrow
@@ -31,6 +37,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -47,10 +54,15 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.DialogProperties
 import com.github.panpf.sketch.compose.AsyncImage
 import com.huanchengfly.tieba.post.R
 import com.huanchengfly.tieba.post.ui.widgets.compose.video.util.getDurationString
+import com.huanchengfly.tieba.post.utils.VideoSaveFailure
+import com.huanchengfly.tieba.post.utils.VideoSavePolicy
 
 internal val LocalVideoPlayerController =
     compositionLocalOf<DefaultVideoPlayerController> { error("VideoPlayerController is not initialized") }
@@ -185,6 +197,7 @@ fun VideoPlayer(
                     }
                 }
             }
+            VideoSaveDialogHost(videoPlayerController)
         }
     }
 }
@@ -223,6 +236,9 @@ fun BoxScope.MediaController() {
                 Spacer(modifier = Modifier.width(16.dp))
                 PositionAndDuration()
                 Spacer(modifier = Modifier.weight(1f))
+                if (videoPlayerController.canSaveVideo()) {
+                    SaveVideoButton()
+                }
                 if (videoPlayerController.supportFullScreen()) {
                     FullScreenButton()
                 }
@@ -292,5 +308,156 @@ private fun FullScreenButton() {
             imageVector = icon,
             contentDescription = stringResource(id = R.string.btn_full_screen)
         )
+    }
+}
+
+@Composable
+private fun SaveVideoButton() {
+    val controller = LocalVideoPlayerController.current
+    val saveState by controller.videoSaveState.collectAsState()
+    IconButton(
+        onClick = { controller.startVideoSave() },
+        enabled = saveState !is VideoSaveState.Downloading,
+    ) {
+        Icon(
+            imageVector = Icons.Rounded.Download,
+            contentDescription = stringResource(id = R.string.video_save_action)
+        )
+    }
+}
+
+@Composable
+private fun VideoSaveDialogHost(controller: DefaultVideoPlayerController) {
+    val saveState by controller.videoSaveState.collectAsState()
+    when (val state = saveState) {
+        VideoSaveState.Idle -> Unit
+        is VideoSaveState.Downloading -> VideoSaveProgressDialog(
+            state = state,
+            onCancel = { controller.cancelVideoSave() },
+        )
+
+        is VideoSaveState.Failed -> VideoSaveFailedDialog(
+            state = state,
+            onRetry = { controller.startVideoSave() },
+            onDismiss = { controller.dismissVideoSaveResult() },
+        )
+    }
+}
+
+@Composable
+private fun VideoSaveProgressDialog(
+    state: VideoSaveState.Downloading,
+    onCancel: () -> Unit,
+) {
+    val percent = VideoSavePolicy.progressPercent(state.bytesRead, state.totalBytes)
+    AlertDialog(
+        onDismissRequest = onCancel,
+        title = { Text(text = stringResource(id = R.string.video_save_saving_title)) },
+        text = {
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                if (percent != null) {
+                    Text(
+                        text = stringResource(id = R.string.video_save_progress_percent, percent),
+                        fontSize = 30.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colors.primary,
+                    )
+                    Spacer(modifier = Modifier.height(12.dp))
+                    LinearProgressIndicator(
+                        progress = percent / 100f,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Text(
+                        text = stringResource(
+                            id = R.string.video_save_progress_bytes,
+                            VideoSavePolicy.formatByteCount(state.bytesRead),
+                            VideoSavePolicy.formatByteCount(state.totalBytes),
+                        ),
+                        fontSize = 12.sp,
+                        color = MaterialTheme.colors.onSurface.copy(alpha = 0.6f),
+                    )
+                } else {
+                    LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Text(
+                        text = stringResource(
+                            id = R.string.video_save_progress_unknown,
+                            VideoSavePolicy.formatByteCount(state.bytesRead),
+                        ),
+                        fontSize = 12.sp,
+                        color = MaterialTheme.colors.onSurface.copy(alpha = 0.6f),
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onCancel) {
+                Text(text = stringResource(id = R.string.button_cancel))
+            }
+        },
+        properties = DialogProperties(dismissOnClickOutside = false),
+    )
+}
+
+@Composable
+private fun VideoSaveFailedDialog(
+    state: VideoSaveState.Failed,
+    onRetry: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val retryable = VideoSavePolicy.isRetryable(state.reason)
+    val dismissButton: (@Composable () -> Unit)? = if (retryable) {
+        {
+            TextButton(onClick = onDismiss) {
+                Text(text = stringResource(id = R.string.button_ok))
+            }
+        }
+    } else {
+        null
+    }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(text = stringResource(id = R.string.video_save_failed_title)) },
+        text = { Text(text = videoSaveFailureMessage(state)) },
+        confirmButton = {
+            if (retryable) {
+                TextButton(onClick = onRetry) {
+                    Text(text = stringResource(id = R.string.button_retry))
+                }
+            } else {
+                TextButton(onClick = onDismiss) {
+                    Text(text = stringResource(id = R.string.button_ok))
+                }
+            }
+        },
+        dismissButton = dismissButton,
+    )
+}
+
+@Composable
+private fun videoSaveFailureMessage(state: VideoSaveState.Failed): String {
+    return when (state.reason) {
+        VideoSaveFailure.UNSUPPORTED_URL -> stringResource(id = R.string.video_save_error_unsupported_url)
+        VideoSaveFailure.UNSUPPORTED_STREAM -> stringResource(id = R.string.video_save_error_unsupported_stream)
+        VideoSaveFailure.UNSUPPORTED_CONTENT -> stringResource(id = R.string.video_save_error_unsupported_content)
+        VideoSaveFailure.PERMISSION_DENIED -> stringResource(id = R.string.video_save_error_permission_denied)
+        VideoSaveFailure.NETWORK -> stringResource(id = R.string.video_save_error_network)
+        VideoSaveFailure.HTTP -> {
+            val code = state.httpCode
+            if (code != null) {
+                stringResource(id = R.string.video_save_error_http, code)
+            } else {
+                stringResource(id = R.string.video_save_error_network)
+            }
+        }
+
+        VideoSaveFailure.EMPTY -> stringResource(id = R.string.video_save_error_empty)
+        VideoSaveFailure.INCOMPLETE -> stringResource(id = R.string.video_save_error_incomplete)
+        VideoSaveFailure.STORAGE -> stringResource(id = R.string.video_save_error_storage)
+        VideoSaveFailure.UNKNOWN -> stringResource(id = R.string.video_save_error_unknown)
     }
 }

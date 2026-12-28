@@ -18,6 +18,9 @@ interface BlockDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insert(block: Block): Long
 
+    @Insert
+    suspend fun insertAll(blocks: List<Block>): List<Long>
+
     @Query("DELETE FROM block WHERE id = :id")
     suspend fun deleteById(id: Long)
 }

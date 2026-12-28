@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="block_rule_management_summary">管理内容、用户和吧名规则</string>
+    <string name="block_forum_here">本地屏蔽此吧</string>
+    <string name="block_forum_done">已屏蔽「%1$s」吧</string>
+    <string name="block_forum_allowlisted">规则已保存，但「%1$s」吧仍受白名单保护</string>
+    <string name="block_thread_menu">帖子操作</string>
+    <string name="block_type_forum">吧名关键词</string>
+    <string name="block_type_forum_exact">完整吧名</string>
+    <string name="block_type_content_description">匹配文字内容，多个关键词用空格分隔；任意一个命中即匹配。</string>
+    <string name="block_type_forum_description">匹配吧名，例如「油田」可匹配「辽宁油田」和「内蒙油田」。</string>
+    <string name="block_type_forum_exact_description">只匹配完整吧名，不用加「吧」后缀。</string>
+    <string name="block_use_regex">作为正则表达式</string>
+    <string name="block_rule_regex">正则</string>
+    <string name="block_rule_invalid">规则无效，请检查文字或正则表达式</string>
+    <string name="block_rule_exists">这条规则已存在</string>
+    <string name="block_rule_save_failed">规则保存失败</string>
+    <string name="block_rule_edit">编辑规则</string>
+    <string name="block_rule_edited">规则已修改</string>
+    <string name="block_rule_search">搜索规则</string>
+    <string name="block_rule_hit">命中%1$s：%2$s</string>
+    <string name="block_rule_show_once">临时展开</string>
+    <string name="block_rule_feed_empty">这页的帖子已被本地规则屏蔽</string>
+    <string name="block_rule_next_page">加载下一页</string>
+    <string name="block_backup_export">导出屏蔽规则</string>
+    <string name="block_backup_import">恢复屏蔽规则</string>
+    <string name="block_backup_confirm">文件含 %1$d 条规则。导入将合并到当前黑白名单，不会删除现有规则。</string>
+    <string name="block_backup_exported">已导出屏蔽规则</string>
+    <string name="block_backup_imported">已恢复 %1$d 条规则，重复规则已跳过</string>
+    <string name="block_backup_export_failed">导出失败，请检查存储位置及现有规则</string>
+    <string name="block_backup_import_failed">无法恢复：文件不可用或包含无效规则，现有规则未更改</string>
+</resources>

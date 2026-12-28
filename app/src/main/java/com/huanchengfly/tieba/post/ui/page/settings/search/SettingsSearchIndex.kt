@@ -60,7 +60,7 @@ internal object SettingsSearchIndex {
         SettingsSearchEntry(R.string.title_settings_custom, SettingsDestination.CUSTOM, summaryRes = R.string.summary_settings_custom, keywords = listOf("主题", "外观", "颜色", "深色", "浅色")),
         SettingsSearchEntry(R.string.title_settings_read_habit, SettingsDestination.HABIT, summaryRes = R.string.summary_settings_habit, keywords = listOf("浏览", "习惯")),
         SettingsSearchEntry(R.string.title_meme_emoticon, SettingsDestination.MEME, summaryRes = R.string.summary_meme_emoticon, keywords = listOf("表情", "斗图")),
-        SettingsSearchEntry(R.string.title_block_settings, SettingsDestination.BLOCK, summaryRes = R.string.summary_block_settings, keywords = listOf("屏蔽", "黑名单", "关键词")),
+        SettingsSearchEntry(R.string.title_block_settings, SettingsDestination.BLOCK, summaryRes = R.string.summary_block_settings, keywords = listOf("屏蔽", "黑名单", "关键词", "贴吧", "吧名", "正则", "备份", "恢复")),
         SettingsSearchEntry(R.string.title_oksign, SettingsDestination.OKSIGN, summaryRes = R.string.summary_settings_oksign, keywords = listOf("签到", "自动签到")),
         SettingsSearchEntry(R.string.title_use_webview, SettingsDestination.SETTINGS, keywords = listOf("浏览器", "链接"), anchor = "general"),
         SettingsSearchEntry(R.string.title_use_custom_tabs, SettingsDestination.SETTINGS, keywords = listOf("chrome", "浏览器"), anchor = "general"),

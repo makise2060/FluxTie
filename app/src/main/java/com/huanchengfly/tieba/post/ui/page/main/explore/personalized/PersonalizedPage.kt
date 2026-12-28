@@ -50,6 +50,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.huanchengfly.tieba.post.R
 import com.huanchengfly.tieba.post.api.models.protos.ThreadInfo
 import com.huanchengfly.tieba.post.api.models.protos.User
@@ -74,14 +75,20 @@ import com.huanchengfly.tieba.post.ui.widgets.compose.PullRefreshLogoIndicator
 import com.huanchengfly.tieba.post.ui.widgets.compose.BlockableContent
 import com.huanchengfly.tieba.post.ui.widgets.compose.Container
 import com.huanchengfly.tieba.post.ui.widgets.compose.ErrorScreen
+import com.huanchengfly.tieba.post.ui.widgets.compose.ForumFilteredEmpty
 import com.huanchengfly.tieba.post.ui.widgets.compose.FeedCard
 import com.huanchengfly.tieba.post.ui.widgets.compose.feedCardListSpacing
 import com.huanchengfly.tieba.post.ui.widgets.compose.LazyLoad
 import com.huanchengfly.tieba.post.ui.widgets.compose.LoadMoreLayout
 import com.huanchengfly.tieba.post.ui.widgets.compose.MyLazyColumn
+import com.huanchengfly.tieba.post.ui.widgets.compose.rememberBlockForumAction
 import com.huanchengfly.tieba.post.ui.widgets.compose.states.StateScreen
+import com.huanchengfly.tieba.post.utils.BlockManager
+import com.huanchengfly.tieba.post.utils.BlockRules
+import com.huanchengfly.tieba.post.utils.forumNameForBlock
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
+import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -131,6 +138,16 @@ fun PersonalizedPage(
         prop1 = PersonalizedUiState::hiddenThreadIds,
         initial = persistentListOf()
     )
+    val rules by BlockManager.rules.collectAsStateWithLifecycle()
+    val visibleData = remember(data, rules) {
+        val snapshot = rules
+        if (snapshot == null) persistentListOf() else data.filterNot { snapshot.forumMatch(it.thread.get { forumNameForBlock() }) != null }.toImmutableList()
+    }
+    val visibleRefreshPosition = remember(visibleData, data, refreshPosition) {
+        val precedingIds = data.take(refreshPosition.coerceAtLeast(0)).map { it.thread.get { id } }.toSet()
+        visibleData.count { it.thread.get { id } in precedingIds }
+    }
+    val blockForum = rememberBlockForumAction()
     val pullRefreshState = rememberPullRefreshState(
         refreshing = isRefreshing,
         onRefresh = { viewModel.send(PersonalizedUiIntent.Refresh) }
@@ -204,15 +221,23 @@ fun PersonalizedPage(
                 onLoadMore = { viewModel.send(PersonalizedUiIntent.LoadMore(currentPage + 1)) },
                 loadEnd = false,
                 lazyListState = lazyListState,
-                isEmpty = data.isEmpty(),
+                isEmpty = visibleData.isEmpty(),
                 // 真悬浮底栏胶囊浮于内容之上,加载提示胶囊需停在呼吸位上(经典贴底模式为 0)
                 indicatorBottomInset = LocalMainBottomInsets.current,
             ) {
-                FeedList(
+                if (visibleData.isEmpty() && data.isNotEmpty() && rules != null) {
+                    ForumFilteredEmpty(
+                        modifier = Modifier.align(Alignment.Center),
+                        onNext = { viewModel.send(PersonalizedUiIntent.LoadMore(currentPage + 1)) },
+                        loading = isLoadingMore,
+                    )
+                } else FeedList(
                     state = lazyListState,
-                    dataProvider = { data },
-                    refreshPositionProvider = { refreshPosition },
+                    dataProvider = { visibleData },
+                    refreshPositionProvider = { visibleRefreshPosition },
                     hiddenThreadIdsProvider = { hiddenThreadIds },
+                    rules = rules,
+                    onBlockForum = blockForum,
                     onItemClick = {
                         navigator.navigate(
                             ThreadPageDestination(
@@ -305,6 +330,8 @@ private fun FeedList(
     dataProvider: () -> ImmutableList<ThreadItemData>,
     refreshPositionProvider: () -> Int,
     hiddenThreadIdsProvider: () -> ImmutableList<Long>,
+    rules: BlockRules?,
+    onBlockForum: (String) -> Unit,
     onItemClick: (ThreadInfo) -> Unit,
     onItemReplyClick: (ThreadInfo) -> Unit,
     onAgree: (ThreadInfo) -> Unit,
@@ -335,13 +362,13 @@ private fun FeedList(
                     else -> "PlainText"
                 }
             }
-        ) { index, (item, blocked, personalized, hidden) ->
+        ) { index, (item, _, personalized) ->
             val isHidden =
                 remember(
                     hiddenThreadIds,
                     item,
-                    hidden
-                ) { hiddenThreadIds.contains(item.get { threadId }) || hidden }
+                ) { hiddenThreadIds.contains(item.get { threadId }) }
+            val reason = remember(rules, item) { rules?.threadMatch(item.get()) }
             val isRefreshPosition =
                 remember(index, refreshPosition) { index + 1 == refreshPosition }
             Container {
@@ -352,7 +379,8 @@ private fun FeedList(
                 ) {
                     Column {
                         BlockableContent(
-                            blocked = blocked,
+                            blocked = reason != null,
+                            reason = reason,
                             blockedTip = { BlockTip(text = { Text(text = stringResource(id = R.string.tip_blocked_thread)) }) },
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -371,14 +399,12 @@ private fun FeedList(
                                     },
                                     onClickUser = onClickUser,
                                 ) {
-                                    if (personalized != null) {
-                                        Dislike(
-                                            personalized = personalized,
-                                            onDislike = { clickTime, reasons ->
-                                                onDislike(item.get(), clickTime, reasons)
-                                            }
-                                        )
-                                    }
+                                    ThreadFeedbackMenu(
+                                        forumName = item.get { forumNameForBlock() },
+                                        onBlockForum = onBlockForum,
+                                        personalized = personalized,
+                                        onDislike = { clickTime, reasons -> onDislike(item.get(), clickTime, reasons) },
+                                    )
                                 }
                             }
                         }

@@ -73,6 +73,8 @@ object DatabaseUtil {
 
     suspend fun insertBlock(block: Block): Long = appDatabase.blockDao().insert(block)
 
+    suspend fun insertBlocks(blocks: List<Block>): List<Long> = appDatabase.blockDao().insertAll(blocks)
+
     suspend fun deleteBlockById(id: Long) = appDatabase.blockDao().deleteById(id)
 
     // ── Draft ───────────────────────────────────────────────────

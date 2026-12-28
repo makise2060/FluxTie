@@ -69,8 +69,11 @@ fun BlockSettingsPage(
                     SettingRow(
                         icon = Icons.Outlined.Block,
                         title = stringResource(id = R.string.title_block_list),
+                        summary = stringResource(R.string.block_rule_management_summary),
                         onClick = { navigator.navigate(BlockListPageDestination) }
                     )
+                    CardDivider()
+                    BlockBackupRows()
                     CardDivider()
                     SwitchSettingRow(
                         icon = Icons.Outlined.HideSource,

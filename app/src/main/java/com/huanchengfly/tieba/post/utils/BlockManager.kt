@@ -1,117 +1,117 @@
 package com.huanchengfly.tieba.post.utils
 
+import android.database.SQLException
 import com.huanchengfly.tieba.post.api.models.MessageListBean
 import com.huanchengfly.tieba.post.api.models.protos.Post
 import com.huanchengfly.tieba.post.api.models.protos.SubPostList
 import com.huanchengfly.tieba.post.api.models.protos.ThreadInfo
-import com.huanchengfly.tieba.post.api.models.protos.abstractText
 import com.huanchengfly.tieba.post.api.models.protos.plainText
 import com.huanchengfly.tieba.post.models.database.Block
-import com.huanchengfly.tieba.post.models.database.Block.Companion.getKeywords
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.GlobalScope
-import kotlinx.coroutines.launch
-import java.util.regex.Pattern
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
+import kotlinx.serialization.json.Json
+
+enum class BlockAddResult { Added, AlreadyExists, Failed }
 
 object BlockManager {
-    private val blockList: MutableList<Block> = mutableListOf()
+    private val mutex = Mutex()
+    private val currentRules = MutableStateFlow<BlockRules?>(null)
+    val rules = currentRules.asStateFlow()
 
     val blackList: List<Block>
-        get() = blockList.filter { it.category == Block.CATEGORY_BLACK_LIST }
+        get() = currentRules.value?.entries.orEmpty().filter { it.category == Block.CATEGORY_BLACK_LIST }
 
     val whiteList: List<Block>
-        get() = blockList.filter { it.category == Block.CATEGORY_WHITE_LIST }
+        get() = currentRules.value?.entries.orEmpty().filter { it.category == Block.CATEGORY_WHITE_LIST }
 
-    suspend fun addBlock(block: Block): Block {
-        val id = DatabaseUtil.insertBlock(block)
-        val savedBlock = block.copy(id = id)
-        blockList.add(savedBlock)
-        return savedBlock
-    }
-
-    fun addBlockAsync(
-        block: Block,
-        callback: ((Boolean) -> Unit)? = null,
-    ) {
-        GlobalScope.launch(Dispatchers.IO) {
-            val id = DatabaseUtil.insertBlock(block)
-            val savedBlock = block.copy(id = id)
-            blockList.add(savedBlock)
-            callback?.invoke(true)
-        }
-    }
-
-    suspend fun removeBlock(id: Long) {
-        DatabaseUtil.deleteBlockById(id)
-        blockList.removeAll { it.id == id }
-    }
+    private suspend fun initializedRules(): BlockRules =
+        currentRules.value ?: BlockRules(DatabaseUtil.getAllBlocks()).also { currentRules.value = it }
 
     suspend fun init() {
-        blockList.addAll(DatabaseUtil.getAllBlocks())
+        mutex.withLock { initializedRules() }
     }
 
-    fun shouldBlock(content: String): Boolean {
-        val isWhite = whiteList.any { block ->
-            block.type == Block.TYPE_KEYWORD && block.getKeywords().any { keyword ->
-                if (block.isRegex) {
-                    try {
-                        Pattern.compile(keyword).matcher(content).find()
-                    } catch (_: Exception) {
-                        false
-                    }
-                } else {
-                    content.contains(keyword)
-                }
+    private suspend fun saveBlock(block: Block): Pair<Block, Boolean> {
+        require(block.isValidRule())
+        return mutex.withLock {
+            withContext(NonCancellable) {
+                val rules = initializedRules()
+                val existing = rules.entries.firstOrNull { it.id != block.id && it.sameRule(block) }
+                if (existing != null) return@withContext existing to false
+                val id = DatabaseUtil.insertBlock(block)
+                val saved = block.copy(id = id)
+                currentRules.value = BlockRules(rules.entries.filterNot { it.id == id } + saved)
+                saved to true
             }
         }
-        if (isWhite)
-            return false
-        val isBlack = blackList.any { block ->
-            block.type == Block.TYPE_KEYWORD && block.getKeywords().any { keyword ->
-                if (block.isRegex) {
-                    try {
-                        Pattern.compile(keyword).matcher(content).find()
-                    } catch (_: Exception) {
-                        false
-                    }
-                } else {
-                    content.contains(keyword)
-                }
+    }
+
+    suspend fun addRule(block: Block): BlockAddResult = try {
+        if (saveBlock(block).second) BlockAddResult.Added else BlockAddResult.AlreadyExists
+    } catch (_: SQLException) {
+        BlockAddResult.Failed
+    } catch (_: IllegalArgumentException) {
+        BlockAddResult.Failed
+    }
+
+    suspend fun blockForum(name: String): BlockAddResult = addRule(
+        Block(
+            category = Block.CATEGORY_BLACK_LIST,
+            type = Block.TYPE_FORUM_EXACT,
+            keywords = Json.encodeToString(listOf(name.trim())),
+        )
+    )
+
+    suspend fun removeBlock(id: Long) {
+        mutex.withLock {
+            withContext(NonCancellable) {
+                val rules = initializedRules()
+                DatabaseUtil.deleteBlockById(id)
+                currentRules.value = BlockRules(rules.entries.filterNot { it.id == id })
             }
         }
-        return isBlack
     }
 
-    fun shouldBlock(userId: Long = 0L, userName: String? = null): Boolean {
-        val isWhite = whiteList.any { block ->
-            !block.isRegex &&
-                    block.type == Block.TYPE_USER &&
-                    (block.uid == userId.toString() || block.username == userName)
+    suspend fun mergeRules(incoming: List<Block>): Int = mutex.withLock {
+        withContext(NonCancellable) {
+            require(incoming.all(Block::isValidRule))
+            val rules = initializedRules()
+            val distinct = mutableListOf<Block>()
+            for (block in incoming) {
+                if (rules.entries.none { it.sameRule(block) } && distinct.none { it.sameRule(block) }) {
+                    distinct += block.copy(id = 0L)
+                }
+            }
+            if (distinct.isNotEmpty()) {
+                val ids = DatabaseUtil.insertBlocks(distinct)
+                currentRules.value = BlockRules(rules.entries + distinct.zip(ids) { rule, id -> rule.copy(id = id) })
+            }
+            distinct.size
         }
-        if (isWhite) return false
-
-        val isBlack = blackList.any { block ->
-            !block.isRegex &&
-                    block.type == Block.TYPE_USER &&
-                    (block.uid == userId.toString() || block.username == userName)
-        }
-        return isBlack
     }
 
-    fun ThreadInfo.shouldBlock(): Boolean =
-        shouldBlock(title) || shouldBlock(abstractText) || shouldBlock(
-            authorId.takeIf { it != 0L } ?: (author?.id ?: -1),
-            author?.name?.ifEmpty { author.nameShow })
+    fun shouldBlock(content: String): Boolean = currentRules.value?.keywordMatch(content) != null
+
+    fun shouldBlock(userId: Long = 0L, userName: String? = null): Boolean =
+        currentRules.value?.userMatch(userId, userName) != null
+
+    fun ThreadInfo.shouldBlock(): Boolean = currentRules.value?.threadMatch(this) != null
 
     fun Post.shouldBlock(): Boolean =
         shouldBlock(content.plainText) || shouldBlock(
             author_id.takeIf { it != 0L } ?: (author?.id ?: -1),
-            author?.name?.ifEmpty { author.nameShow })
+            author?.name?.ifEmpty { author.nameShow }
+        )
 
     fun SubPostList.shouldBlock(): Boolean =
         shouldBlock(content.plainText) || shouldBlock(
             author_id.takeIf { it != 0L } ?: (author?.id ?: -1),
-            author?.name?.ifEmpty { author.nameShow })
+            author?.name?.ifEmpty { author.nameShow }
+        )
 
     fun MessageListBean.MessageInfoBean.shouldBlock(): Boolean =
         shouldBlock(content.orEmpty()) || shouldBlock(

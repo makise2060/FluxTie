@@ -120,6 +120,7 @@ import com.huanchengfly.tieba.post.ui.widgets.compose.rememberDialogState
 import com.huanchengfly.tieba.post.ui.widgets.compose.states.StateScreen
 import com.huanchengfly.tieba.post.utils.AccountUtil.LocalAccount
 import com.huanchengfly.tieba.post.utils.BlockManager
+import com.huanchengfly.tieba.post.utils.BlockAddResult
 import com.huanchengfly.tieba.post.utils.StringUtil
 import com.huanchengfly.tieba.post.utils.StringUtil.getShortNumString
 import com.huanchengfly.tieba.post.utils.TiebaUtil
@@ -384,6 +385,22 @@ private fun UserProfileToolbar(
     val context = LocalContext.current
     val account = LocalAccount.current
     val navigator = LocalNavigator.current
+    val scope = rememberCoroutineScope()
+    fun addToLocalList(category: Int) {
+        scope.launch {
+            val result = BlockManager.addRule(Block(
+                category = category,
+                type = Block.TYPE_USER,
+                username = user.get { name }.ifEmpty { user.get { nameShow } },
+                uid = user.get { id }.toString(),
+            ))
+            context.toastShort(when (result) {
+                BlockAddResult.Added -> R.string.toast_add_success
+                BlockAddResult.AlreadyExists -> R.string.block_rule_exists
+                BlockAddResult.Failed -> R.string.block_rule_save_failed
+            })
+        }
+    }
 
     Toolbar(
         title = {
@@ -404,32 +421,16 @@ private fun UserProfileToolbar(
                     menuContent = {
                         DropdownMenuItem(
                             onClick = {
-                                BlockManager.addBlockAsync(
-                                    Block(
-                                        category = Block.CATEGORY_BLACK_LIST,
-                                        type = Block.TYPE_USER,
-                                        username = it.get { name }.ifEmpty { it.get { nameShow } },
-                                        uid = it.get { id }.toString()
-                                    )
-                                ) {
-                                    if (it) context.toastShort(R.string.toast_add_success)
-                                }
+                                dismiss()
+                                addToLocalList(Block.CATEGORY_BLACK_LIST)
                             }
                         ) {
                             Text(text = stringResource(id = R.string.menu_add_user_to_black_list))
                         }
                         DropdownMenuItem(
                             onClick = {
-                                BlockManager.addBlockAsync(
-                                    Block(
-                                        category = Block.CATEGORY_WHITE_LIST,
-                                        type = Block.TYPE_USER,
-                                        username = it.get { name }.ifEmpty { it.get { nameShow } },
-                                        uid = it.get { id }.toString()
-                                    )
-                                ) {
-                                    if (it) context.toastShort(R.string.toast_add_success)
-                                }
+                                dismiss()
+                                addToLocalList(Block.CATEGORY_WHITE_LIST)
                             }
                         ) {
                             Text(text = stringResource(id = R.string.menu_add_user_to_white_list))

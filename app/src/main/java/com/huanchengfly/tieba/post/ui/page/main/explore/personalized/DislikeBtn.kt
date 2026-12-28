@@ -13,6 +13,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.Icon
 import androidx.compose.material.IconButton
+import androidx.compose.material.DropdownMenuItem
+import androidx.compose.material.Divider
 import androidx.compose.material.MaterialTheme
 import androidx.compose.material.Text
 import androidx.compose.material.icons.Icons
@@ -46,16 +48,27 @@ import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.toImmutableList
 
 @Composable
-fun Dislike(
-    personalized: ImmutableHolder<ThreadPersonalized>,
-    onDislike: (clickTime: Long, reasons: ImmutableList<ImmutableHolder<DislikeReason>>) -> Unit,
+internal fun ThreadFeedbackMenu(
+    forumName: String,
+    onBlockForum: (String) -> Unit,
+    personalized: ImmutableHolder<ThreadPersonalized>? = null,
+    onDislike: (clickTime: Long, reasons: ImmutableList<ImmutableHolder<DislikeReason>>) -> Unit = { _, _ -> },
 ) {
+    if (forumName.isBlank() && personalized == null) return
     var clickTime by remember { mutableStateOf(0L) }
     val selectedReasons = remember { mutableStateListOf<ImmutableHolder<DislikeReason>>() }
     val menuState = rememberMenuState()
-    val dislikeResource = personalized.getImmutableList { dislikeResource }
+    val dislikeResource = personalized?.getImmutableList { dislikeResource }
     ClickMenu(
         menuContent = {
+            if (forumName.isNotBlank()) {
+                DropdownMenuItem(onClick = {
+                    dismiss()
+                    onBlockForum(forumName)
+                }) { Text(stringResource(R.string.block_forum_here)) }
+                if (!dislikeResource.isNullOrEmpty()) Divider()
+            }
+            if (dislikeResource.isNullOrEmpty()) return@ClickMenu
             DisposableEffect(personalized) {
                 clickTime = System.currentTimeMillis()
                 onDispose {
@@ -154,7 +167,7 @@ fun Dislike(
         ) {
             Icon(
                 imageVector = Icons.Rounded.KeyboardArrowDown,
-                contentDescription = null,
+                contentDescription = stringResource(R.string.block_thread_menu),
                 tint = ExtendedTheme.colors.textSecondary
             )
         }

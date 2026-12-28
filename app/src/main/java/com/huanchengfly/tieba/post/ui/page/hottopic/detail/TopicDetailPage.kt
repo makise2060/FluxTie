@@ -53,6 +53,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.huanchengfly.tieba.post.R
 import com.huanchengfly.tieba.post.api.models.TopicInfoBean
 import com.huanchengfly.tieba.post.api.models.protos.hasAgree
@@ -72,6 +73,7 @@ import androidx.compose.material.icons.rounded.Whatshot
 import com.huanchengfly.tieba.post.ui.widgets.compose.BackNavigationIcon
 import com.huanchengfly.tieba.post.ui.widgets.compose.Container
 import com.huanchengfly.tieba.post.ui.widgets.compose.FeedCard
+import com.huanchengfly.tieba.post.ui.widgets.compose.ForumFilteredEmpty
 import com.huanchengfly.tieba.post.ui.widgets.compose.LazyLoad
 import com.huanchengfly.tieba.post.ui.widgets.compose.NetworkImage
 import com.huanchengfly.tieba.post.ui.widgets.compose.RankBadge
@@ -84,6 +86,7 @@ import com.huanchengfly.tieba.post.ui.widgets.compose.Sizes
 import com.huanchengfly.tieba.post.ui.widgets.compose.Toolbar
 import com.huanchengfly.tieba.post.ui.widgets.compose.states.StateScreen
 import com.huanchengfly.tieba.post.utils.StringUtil.getShortNumString
+import com.huanchengfly.tieba.post.utils.BlockManager
 import com.ramcosta.composedestinations.annotation.Destination
 import com.ramcosta.composedestinations.navigation.DestinationsNavigator
 import kotlinx.collections.immutable.persistentListOf
@@ -150,6 +153,17 @@ fun TopicDetailPage(
         prop1 = TopicDetailUiState::relateThread,
         initial = persistentListOf()
     )
+    val blockRules by BlockManager.rules.collectAsStateWithLifecycle()
+    val visibleThreads = remember(relateThread, blockRules) {
+        val snapshot = blockRules
+        if (snapshot == null) emptyList() else relateThread.filterNot { snapshot.forumMatch(it.threadInfo.forumName) != null }
+    }
+    val loadNextPage = {
+        val lastFeed = relateThread.lastOrNull()
+        if (hasMore && lastFeed != null) viewModel.send(
+            TopicDetailUiIntent.LoadMore(topicId, topicName, currentPage + 1, pageSize, lastFeed.feedId)
+        )
+    }
     val scaffoldState = rememberScaffoldState()
     val lazyListState = rememberLazyListState()
     viewModel.bindScrollToTopEvent(lazyListState = lazyListState)
@@ -308,17 +322,7 @@ fun TopicDetailPage(
                             }
                             LoadMoreLayout(
                                 isLoading = isLoadingMore,
-                                onLoadMore = {
-                                    if (hasMore) viewModel.send(
-                                        TopicDetailUiIntent.LoadMore(
-                                            topicId,
-                                            topicName,
-                                            currentPage + 1,
-                                            pageSize,
-                                            relateThread.last().feedId
-                                        )
-                                    )
-                                },
+                                onLoadMore = loadNextPage,
                                 indicator = { isLoading, loadMoreEnd, willLoad ->
                                     TopicLoadMoreIndicator(
                                         isLoading,
@@ -328,6 +332,7 @@ fun TopicDetailPage(
                                     )
                                 },
                                 lazyListState = lazyListState,
+                                isEmpty = visibleThreads.isEmpty(),
                                 loadEnd = loadMoreEnd,
                             ) {
                                 MyLazyColumn(
@@ -337,8 +342,11 @@ fun TopicDetailPage(
                                     horizontalAlignment = Alignment.CenterHorizontally,
                                     modifier = Modifier.fillMaxWidth(),
                                 ) {
+                                    if (blockRules != null && visibleThreads.isEmpty() && relateThread.isNotEmpty()) {
+                                        item { ForumFilteredEmpty(onNext = loadNextPage.takeIf { hasMore }, loading = isLoadingMore) }
+                                    }
                                     itemsIndexed(
-                                        items = relateThread,
+                                        items = visibleThreads,
                                         key = { _, item -> "${item.feedId}" },
                                     ) { _, item ->
                                         val thread = item.threadInfo

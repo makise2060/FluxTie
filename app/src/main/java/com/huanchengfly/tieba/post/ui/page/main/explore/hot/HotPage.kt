@@ -29,6 +29,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -64,8 +65,11 @@ import com.huanchengfly.tieba.post.utils.LocalReadThreadIds
 import com.huanchengfly.tieba.post.ui.widgets.compose.TopicHorizontalCard
 import com.huanchengfly.tieba.post.ui.widgets.compose.debounceClickable
 import com.huanchengfly.tieba.post.utils.AccountUtil.LocalAccount
+import com.huanchengfly.tieba.post.utils.BlockManager
 import com.huanchengfly.tieba.post.utils.StringUtil.getShortNumString
 import com.ramcosta.composedestinations.annotation.Destination
+import kotlinx.collections.immutable.persistentListOf
+import kotlinx.collections.immutable.toPersistentList
 
 internal enum class ThreadMetric(val code: String, @StringRes val label: Int) {
     Views("thread_uv_num", R.string.hot_rank_most_views),
@@ -87,6 +91,7 @@ fun HotPage(viewModel: HotViewModel = hiltViewModel()) {
     val context = LocalContext.current
     val account = LocalAccount.current
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val rules by BlockManager.rules.collectAsStateWithLifecycle()
     var threadMetric by rememberSaveable { mutableStateOf(ThreadMetric.Views) }
     var forumMetric by rememberSaveable { mutableStateOf(ForumMetric.Followers) }
     var expandThreads by rememberSaveable(threadMetric) { mutableStateOf(false) }
@@ -111,8 +116,16 @@ fun HotPage(viewModel: HotViewModel = hiltViewModel()) {
     onGlobalEvent<GlobalEvent.Refresh>(filter = { it.key == "hot" }) { refresh() }
     val authenticatedState = if (state.accountUid == account?.uid) state else HotUiState()
     val topics = authenticatedState.topics
-    val threads = authenticatedState.threads[threadMetric] ?: RankSection()
-    val forums = authenticatedState.forums[forumMetric] ?: RankSection()
+    val threadRank = authenticatedState.threads[threadMetric] ?: RankSection()
+    val forumRank = authenticatedState.forums[forumMetric] ?: RankSection()
+    val threads = remember(threadRank, rules) {
+        val snapshot = rules
+        threadRank.copy(items = if (snapshot == null) persistentListOf() else threadRank.items.filterNot { snapshot.forumMatch(it.forumName) != null }.toPersistentList())
+    }
+    val forums = remember(forumRank, rules) {
+        val snapshot = rules
+        forumRank.copy(items = if (snapshot == null) persistentListOf() else forumRank.items.filterNot { snapshot.forumMatch(it.name) != null }.toPersistentList())
+    }
     val refreshing = topics.loading || threads.loading || forums.loading
     val pullRefreshState = rememberPullRefreshState(refreshing, refresh)
     val promptLogin = { Toast.makeText(context, R.string.title_empty_login, Toast.LENGTH_SHORT).show() }

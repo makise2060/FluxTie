@@ -28,11 +28,13 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.ButtonDefaults
 import androidx.compose.material.ContentAlpha
+import androidx.compose.material.ExperimentalMaterialApi
 import androidx.compose.material.Icon
 import androidx.compose.material.MaterialTheme
 import androidx.compose.material.ProvideTextStyle
 import androidx.compose.material.Tab
 import androidx.compose.material.Text
+import androidx.compose.material.TextButton
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.ExpandLess
@@ -74,12 +76,14 @@ import com.huanchengfly.tieba.post.ui.common.theme.compose.ExtendedTheme
 import com.huanchengfly.tieba.post.ui.common.theme.compose.TiebaLiteTheme
 import com.huanchengfly.tieba.post.ui.page.ProvideNavigator
 import com.huanchengfly.tieba.post.ui.page.destinations.SearchPageDestination
+import com.huanchengfly.tieba.post.ui.page.destinations.UserProfilePageDestination
 import com.huanchengfly.tieba.post.ui.page.search.forum.SearchForumPage
 import com.huanchengfly.tieba.post.ui.page.destinations.ForumSearchPostPageDestination
 import com.huanchengfly.tieba.post.ui.page.search.thread.SearchThreadPage
 import com.huanchengfly.tieba.post.ui.page.search.thread.SearchThreadSortType
 import com.huanchengfly.tieba.post.ui.page.search.thread.SearchThreadUiEvent
 import com.huanchengfly.tieba.post.ui.page.search.user.SearchUserPage
+import com.huanchengfly.tieba.post.ui.page.search.user.UserIdLookupDialog
 import com.huanchengfly.tieba.post.ui.widgets.compose.Button
 import com.huanchengfly.tieba.post.ui.widgets.compose.Container
 import com.huanchengfly.tieba.post.ui.widgets.compose.LazyLoadHorizontalPager
@@ -115,7 +119,7 @@ data class SearchPageItem(
     val onSelectedSortTypeChange: (Int) -> Unit = {},
 )
 
-@OptIn(ExperimentalFoundationApi::class, FlowPreview::class)
+@OptIn(ExperimentalFoundationApi::class, ExperimentalMaterialApi::class, FlowPreview::class)
 @Destination(
     deepLinks = [
         DeepLink(uriPattern = "tblite://search")
@@ -152,6 +156,13 @@ fun SearchPage(
     }
 
     var inputKeyword by remember { mutableStateOf("") }
+    var showUserLookup by remember { mutableStateOf(false) }
+    if (showUserLookup) {
+        UserIdLookupDialog(onDismiss = { showUserLookup = false }, onOpenProfile = { uid ->
+            showUserLookup = false
+            navigator.navigate(UserProfilePageDestination(uid = uid))
+        })
+    }
 
     LaunchedEffect(Unit) {
         snapshotFlow { inputKeyword }
@@ -321,6 +332,9 @@ fun SearchPage(
                             .fillMaxSize()
                             .verticalScroll(rememberScrollState())
                     ) {
+                        TextButton(onClick = { showUserLookup = true }, modifier = Modifier.padding(horizontal = 12.dp)) {
+                            Text(stringResource(R.string.lookup_tieba_user))
+                        }
                         Container {
                             SearchHistoryList(
                                 searchHistories = searchHistories,

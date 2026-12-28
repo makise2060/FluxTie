@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="lookup_tieba_user">按 UID 查人</string>
+    <string name="lookup_tieba_user_description">输入贴吧 UID，或粘贴含 UID 的分享文案和资料链接。</string>
+    <string name="lookup_tieba_user_hint">UID 或分享文案</string>
+    <string name="lookup_tieba_user_invalid">未识别到唯一有效的 UID</string>
+    <string name="login_cookie_import">粘贴 Cookie 登录</string>
+    <string name="login_cookie_description">请只粘贴自己的登录 Cookie。此处仅识别登录所需的 BDUSS 和 STOKEN，不显示其内容。</string>
+    <string name="login_cookie_input">登录 Cookie</string>
+    <string name="login_cookie_invalid">未识别到有效且不冲突的 BDUSS 和 STOKEN</string>
+    <string name="login_cookie_ready">已识别 BDUSS 和 STOKEN，确认后尝试登录</string>
+    <string name="login_cookie_failed">登录未完成，请检查 Cookie 是否有效或使用网页登录</string>
+</resources>

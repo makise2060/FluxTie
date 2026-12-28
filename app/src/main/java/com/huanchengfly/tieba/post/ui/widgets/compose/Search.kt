@@ -52,6 +52,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.fastForEach
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.huanchengfly.tieba.post.R
 import com.huanchengfly.tieba.post.api.models.SearchThreadBean
 import com.huanchengfly.tieba.post.arch.BaseComposeActivity
@@ -59,6 +60,7 @@ import com.huanchengfly.tieba.post.ui.common.PbContentText
 import com.huanchengfly.tieba.post.ui.common.theme.compose.ExtendedTheme
 import com.huanchengfly.tieba.post.ui.common.windowsizeclass.WindowWidthSizeClass
 import com.huanchengfly.tieba.post.utils.DateTimeUtils
+import com.huanchengfly.tieba.post.utils.BlockManager
 import com.huanchengfly.tieba.post.utils.StringUtil
 import com.huanchengfly.tieba.post.utils.StringUtil.buildAnnotatedStringWithUser
 import com.huanchengfly.tieba.post.utils.appPreferences
@@ -163,16 +165,28 @@ fun SearchThreadList(
     searchKeyword: String? = null,
     header: LazyListScope.() -> Unit = {},
 ) {
+    val rules by BlockManager.rules.collectAsStateWithLifecycle()
+    val items = remember(data, rules) {
+        val snapshot = rules
+        if (snapshot == null) emptyList() else data.filterNot { snapshot.forumMatch(it.forumName) != null }
+    }
     MyLazyColumn(
         state = lazyListState,
         modifier = modifier
     ) {
         header()
-        itemsIndexed(data) { index, item ->
+        if (rules != null && items.isEmpty() && data.isNotEmpty()) {
+            item { ForumFilteredEmpty() }
+        }
+        itemsIndexed(items) { index, item ->
             if (index > 0) {
                 VerticalDivider(modifier = Modifier.padding(horizontal = 16.dp))
             }
-            SearchThreadItem(
+            val reason = remember(rules, item) {
+                rules?.keywordMatch(item.title, item.content)
+                    ?: rules?.userMatch(item.user.userId.toLongOrNull() ?: 0L, item.user.userName)
+            }
+            BlockableContent(blocked = reason != null, reason = reason) { SearchThreadItem(
                 item = item,
                 onClick = onItemClick,
                 onUserClick = onItemUserClick,
@@ -181,7 +195,7 @@ fun SearchThreadList(
                 onMainPostClick = onMainPostClick,
                 onReplyClick = onItemReplyClick,
                 searchKeyword = searchKeyword
-            )
+            ) }
         }
     }
 }

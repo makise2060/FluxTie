@@ -82,6 +82,13 @@ fun LoginPage(
     val coroutineScope = rememberCoroutineScope()
     val webViewState = rememberSaveableWebViewState()
     val webViewNavigator = rememberWebViewNavigator()
+    var showCookieImport by remember { mutableStateOf(false) }
+    if (showCookieImport) {
+        LoginCookieImportDialog(onDismiss = { showCookieImport = false }, onLoggedIn = {
+            showCookieImport = false
+            navigator.navigateUp()
+        })
+    }
     var loaded by rememberSaveable {
         mutableStateOf(false)
     }
@@ -180,6 +187,10 @@ fun LoginPage(
                             ) {
                                 Text(text = stringResource(id = R.string.title_refresh))
                             }
+                            DropdownMenuItem(onClick = {
+                                dismiss()
+                                showCookieImport = true
+                            }) { Text(stringResource(R.string.login_cookie_import)) }
                         },
                         menuState = menuState,
                         triggerShape = CircleShape

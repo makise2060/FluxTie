@@ -2,7 +2,6 @@ package com.huanchengfly.tieba.post.ui.page.settings.components
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -12,19 +11,24 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material.Divider
 import androidx.compose.material.Icon
 import androidx.compose.material.MaterialTheme
 import androidx.compose.material.Text
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -45,7 +49,8 @@ internal fun SectionLabel(text: String, icon: ImageVector? = null) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp),
-        modifier = Modifier.padding(start = 20.dp, end = 16.dp, top = 24.dp, bottom = 10.dp)
+        modifier = Modifier.padding(start = 20.dp, end = 16.dp, top = 20.dp, bottom = 8.dp)
+            .semantics { heading() }
     ) {
         if (icon != null) {
             Icon(
@@ -84,7 +89,7 @@ internal fun CardDivider() {
     Divider(
         thickness = 1.dp,
         color = ExtendedTheme.colors.divider.copy(alpha = if (ExtendedTheme.colors.isNightMode) 0.45f else 0.6f),
-        modifier = Modifier.padding(start = 16.dp, end = 16.dp)
+        modifier = Modifier.padding(start = 56.dp, end = 16.dp)
     )
 }
 
@@ -96,19 +101,25 @@ internal fun SettingRow(
     enabled: Boolean = true,
     onClick: (() -> Unit)? = null,
     trailing: (@Composable () -> Unit)? = null,
+    checked: Boolean? = null,
 ) {
+    val interaction = when {
+        onClick == null -> Modifier
+        checked != null -> Modifier.toggleable(
+            value = checked,
+            enabled = enabled,
+            role = Role.Switch,
+            onValueChange = { onClick() },
+        )
+        else -> Modifier.clickable(enabled = enabled, onClick = onClick)
+    }
     Row(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(16.dp),
         modifier = Modifier
             .fillMaxWidth()
             .alpha(if (enabled) 1f else 0.5f)
-            .clickable(
-                interactionSource = remember { MutableInteractionSource() },
-                indication = null,
-                enabled = enabled && onClick != null,
-                onClick = { onClick?.invoke() }
-            )
+            .then(interaction)
             .padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 12.dp)
     ) {
         Icon(
@@ -129,6 +140,35 @@ internal fun SettingRow(
         }
         trailing?.invoke()
     }
+}
+
+@Composable
+internal fun NavigationSettingRow(
+    icon: ImageVector,
+    title: String,
+    summary: String? = null,
+    enabled: Boolean = true,
+    preview: (@Composable () -> Unit)? = null,
+    onClick: () -> Unit,
+) {
+    SettingRow(
+        icon = icon,
+        title = title,
+        summary = summary,
+        enabled = enabled,
+        onClick = onClick,
+        trailing = {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                preview?.invoke()
+                Icon(
+                    imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                    contentDescription = null,
+                    tint = ExtendedTheme.colors.textSecondary,
+                    modifier = Modifier.size(20.dp),
+                )
+            }
+        },
+    )
 }
 
 @Composable
@@ -160,6 +200,7 @@ internal fun SwitchSettingRow(
         },
         trailing = {
             Switch(checked = checked, onCheckedChange = null, enabled = enabled)
-        }
+        },
+        checked = checked,
     )
 }

@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="appearance_theme_section">主题与配色</string>
+    <string name="appearance_display_section">界面显示</string>
+    <string name="appearance_bars_section">状态栏与导航</string>
+    <string name="appearance_motion_section">动效与手势</string>
+    <string name="title_theme_palette">主题配色</string>
+    <string name="summary_palette_uses_system">跟随系统壁纸，选用主题色后可调整配色风格</string>
+    <string name="settings_save_error">未能保存设置，请重试。</string>
+    <string name="habit_home_section">首页与信息流</string>
+    <string name="habit_reading_section">吧页与帖子</string>
+    <string name="habit_compose_section">发帖与回复</string>
+    <string name="habit_start_explore_hidden">已隐藏动态，启动后进入首页</string>
+    <string name="privacy_history_section">浏览记录</string>
+    <string name="privacy_incognito_summary">不再添加新的浏览记录，不会清除已有历史。</string>
+    <string name="link_browser_mode">网页打开方式</string>
+    <string name="link_mode_built_in">全部链接使用内置浏览器</string>
+    <string name="link_mode_custom_tabs">非贴吧链接使用 Custom Tabs</string>
+    <string name="link_mode_external">非贴吧链接使用系统浏览器</string>
+    <string name="link_system_section">从其他应用打开贴吧链接</string>
+</resources>

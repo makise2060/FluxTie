@@ -1,6 +1,8 @@
 package com.huanchengfly.tieba.post.ui.page.settings.components
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
@@ -35,6 +37,8 @@ import com.huanchengfly.tieba.post.ui.widgets.compose.TimePickerDialog
 import com.huanchengfly.tieba.post.ui.widgets.compose.rememberDialogState
 import com.huanchengfly.tieba.post.ui.widgets.compose.picker.ListSinglePicker
 import kotlinx.collections.immutable.toImmutableList
+import kotlinx.collections.immutable.ImmutableMap
+import kotlinx.collections.immutable.persistentMapOf
 import kotlinx.coroutines.flow.map
 
 /**
@@ -71,7 +75,6 @@ internal fun ListSettingRow(
     onValueChange: ((String) -> Unit)? = null,
 ) {
     val context = LocalContext.current
-    val dialogState = rememberDialogState()
     // 只读收集当前值（key 为 null 时不收集，如切换账号场景）
     val current: String? = if (key != null) {
         val prefs by remember {
@@ -82,10 +85,29 @@ internal fun ListSettingRow(
         null
     }
 
-    SettingRow(
+    ChoiceSettingRow(icon, title, entries, current, summary, enabled, dialogTitle) { value ->
+        key?.let { context.dataStore.putString(it, value) }
+        onValueChange?.invoke(value)
+    }
+}
+
+@Composable
+internal fun ChoiceSettingRow(
+    icon: ImageVector,
+    title: String,
+    entries: Map<String, String>,
+    selected: String?,
+    summary: String? = null,
+    enabled: Boolean = true,
+    dialogTitle: String = title,
+    itemIcons: ImmutableMap<String, @Composable () -> Unit> = persistentMapOf(),
+    onSelect: (String) -> Unit,
+) {
+    val dialogState = rememberDialogState()
+    NavigationSettingRow(
         icon = icon,
         title = title,
-        summary = summary ?: entries[current] ?: stringResource(id = R.string.summary_not_set),
+        summary = summary ?: entries[selected] ?: stringResource(R.string.summary_not_set),
         enabled = enabled,
         onClick = { dialogState.show() },
     )
@@ -100,15 +122,13 @@ internal fun ListSettingRow(
         ListSinglePicker(
             itemTitles = entries.values.toImmutableList(),
             itemValues = entries.keys.toImmutableList(),
-            selectedPosition = entries.keys.indexOf(current),
+            selectedPosition = entries.keys.indexOf(selected),
+            itemIcons = itemIcons,
             onItemSelected = { _, _, value, _ ->
-                key?.let { k ->
-                    context.dataStore.putString(k, value)
-                }
-                onValueChange?.invoke(value)
-                dialogState.show = false
+                onSelect(value)
+                dismiss()
             },
-            modifier = Modifier.padding(bottom = 16.dp),
+            modifier = Modifier.verticalScroll(rememberScrollState()).padding(bottom = 8.dp),
         )
     }
 }

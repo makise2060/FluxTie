@@ -1,12 +1,13 @@
 package com.huanchengfly.tieba.post.ui.widgets.compose.picker
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material.Icon
 import androidx.compose.material.LocalContentAlpha
 import androidx.compose.material.icons.Icons
@@ -16,6 +17,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -44,8 +46,8 @@ fun <ItemValue> ListSinglePicker(
     enabled: Boolean = true,
 ) {
     if (itemTitles.size != itemValues.size) error("titles and values do not match!")
-    val itemTitleMaxWidth = itemTitles.maxOf { it.length }
-    Column(modifier = modifier) {
+    val itemTitleMaxWidth = itemTitles.maxOfOrNull { it.length } ?: return
+    Column(modifier = modifier.selectableGroup()) {
         repeat(itemTitles.size) {
             val selected = it == selectedPosition
             Row(
@@ -55,7 +57,7 @@ fun <ItemValue> ListSinglePicker(
                             alpha = if (selectedPosition == it) 0.1f else 0f
                         )
                     )
-                    .clickable(enabled = enabled) {
+                    .selectable(selected = selected, enabled = enabled, role = Role.RadioButton) {
                         onItemSelected(
                             it,
                             itemTitles[it],

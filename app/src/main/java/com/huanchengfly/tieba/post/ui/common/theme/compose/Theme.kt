@@ -568,16 +568,19 @@ fun TiebaLiteTheme(
         userEnabled = reducedMotionPreference,
         systemAnimationsEnabled = systemAnimationsEnabled
     )
+    val toolbarPrimaryColor = context.appPreferences.toolbarPrimaryColor
 
     val baseColors = when {
         ThemeUtil.isTranslucentTheme(theme) -> getThemeColorForTheme(theme)
-        useSeedTheme -> getSeedColor(
-            seedHex = seedColorPref,
-            variantName = seedVariant,
-            isDark = ThemeUtil.isNightMode(theme),
-            isAmoled = theme == ThemeUtil.THEME_AMOLED_DARK,
-            toolbarPrimaryColor = context.appPreferences.toolbarPrimaryColor,
-        )
+        useSeedTheme -> remember(seedColorPref, seedVariant, theme, toolbarPrimaryColor) {
+            getSeedColor(
+                seedHex = seedColorPref,
+                variantName = seedVariant,
+                isDark = ThemeUtil.isNightMode(theme),
+                isAmoled = theme == ThemeUtil.THEME_AMOLED_DARK,
+                toolbarPrimaryColor = toolbarPrimaryColor,
+            )
+        }
         useDynamicTheme -> getDynamicColor(theme, dynamicTonalPalette(context))
         else -> getThemeColorForTheme(theme)
     }

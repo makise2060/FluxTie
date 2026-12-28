@@ -21,12 +21,19 @@ import com.huanchengfly.tieba.post.api.models.MsgBean
 import com.huanchengfly.tieba.post.pendingIntentFlagImmutable
 import com.huanchengfly.tieba.post.ui.common.theme.utils.ThemeUtils
 import com.huanchengfly.tieba.post.utils.LauncherIcons
+import com.huanchengfly.tieba.post.utils.PrivacyNotice
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import retrofit2.Call
 import retrofit2.Callback
 import retrofit2.Response
 
 class NotifyJobService : JobService() {
     var notificationManager: NotificationManager? = null
+    private var privacyCheck: Job? = null
     private fun createChannel(id: String, name: String) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val channel = NotificationChannel(
@@ -40,6 +47,15 @@ class NotifyJobService : JobService() {
     }
 
     override fun onStartJob(params: JobParameters): Boolean {
+        privacyCheck?.cancel()
+        privacyCheck = CoroutineScope(Dispatchers.Main).launch {
+            if (PrivacyNotice.decisions(this@NotifyJobService).first()) requestNotifications(params)
+            else jobFinished(params, false)
+        }
+        return true
+    }
+
+    private fun requestNotifications(params: JobParameters) {
         Log.i(TAG, "onStartJob")
         notificationManager = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         if (notificationManager != null) {
@@ -116,11 +132,16 @@ class NotifyJobService : JobService() {
                 jobFinished(params, false)
             }
         })
-        return true
     }
 
     override fun onStopJob(params: JobParameters): Boolean {
+        privacyCheck?.cancel()
         return true
+    }
+
+    override fun onDestroy() {
+        privacyCheck?.cancel()
+        super.onDestroy()
     }
 
     /**

@@ -55,7 +55,6 @@ open class AppPreferencesUtils private constructor(ctx: Context) {
 
     private val coroutineScope: CoroutineScope = CoroutineScope(Dispatchers.IO + SupervisorJob())
 
-    var userLikeLastRequestUnix by DataStoreDelegates.long(defaultValue = 0L)
 
     var ignoreBatteryOptimizationsDialog by DataStoreDelegates.boolean(defaultValue = false)
 

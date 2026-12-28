@@ -10,11 +10,8 @@ import com.huanchengfly.tieba.post.dataStore
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.catch
-import kotlinx.coroutines.flow.firstOrNull
-import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
-import java.lang.ref.WeakReference
 
 object ClientUtils {
     private const val CLIENT_ID = "client_id"
@@ -27,31 +24,18 @@ object ClientUtils {
     private val baiduIdKey by lazy { stringPreferencesKey(BAIDU_ID) }
     private val activeTimestampKey by lazy { longPreferencesKey(ACTIVE_TIMESTAMP) }
 
-    private lateinit var contextWeakReference: WeakReference<Context>
-    private val context: Context
-        get() = contextWeakReference.get() ?: App.INSTANCE
-
     var clientId: String? = null
     var sampleId: String? = null
     var baiduId: String? = null
     var activeTimestamp: Long = System.currentTimeMillis()
 
     fun init(context: Context) {
-        contextWeakReference = WeakReference(context)
         CoroutineScope(Dispatchers.IO).launch {
-            clientId = withContext(Dispatchers.IO) {
-                context.dataStore.data.map { it[clientIdKey] }.firstOrNull()
-            }
-            sampleId = withContext(Dispatchers.IO) {
-                context.dataStore.data.map { it[sampleIdKey] }.firstOrNull()
-            }
-            baiduId = withContext(Dispatchers.IO) {
-                context.dataStore.data.map { it[baiduIdKey] }.firstOrNull()
-            }
-            activeTimestamp = withContext(Dispatchers.IO) {
-                context.dataStore.data.map { it[activeTimestampKey] }.firstOrNull()
-                    ?: System.currentTimeMillis()
-            }
+            val preferences = context.dataStore.data.first()
+            clientId = preferences[clientIdKey]
+            sampleId = preferences[sampleIdKey]
+            baiduId = preferences[baiduIdKey]
+            activeTimestamp = preferences[activeTimestampKey] ?: System.currentTimeMillis()
             sync(context)
         }
     }
@@ -65,7 +49,7 @@ object ClientUtils {
 
     suspend fun setActiveTimestamp() {
         activeTimestamp = System.currentTimeMillis()
-        context.dataStore.edit {
+        App.INSTANCE.dataStore.edit {
             it[activeTimestampKey] = activeTimestamp
         }
     }

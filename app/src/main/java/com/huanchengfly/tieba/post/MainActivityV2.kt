@@ -7,22 +7,16 @@ import android.content.BroadcastReceiver
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
-import android.graphics.drawable.ColorDrawable
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
-import androidx.compose.animation.AnimatedContentTransitionScope
+import android.os.SystemClock
 import androidx.compose.animation.ExperimentalAnimationApi
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.AnimationSpec
-import androidx.compose.animation.core.FastOutLinearInEasing
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.LinearOutSlowInEasing
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.VisibilityThreshold
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
@@ -32,11 +26,13 @@ import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.ExperimentalMaterialApi
 import androidx.compose.material.MaterialTheme
@@ -72,10 +68,13 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
+import androidx.core.view.doOnPreDraw
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.lifecycle.flowWithLifecycle
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.plusAssign
@@ -94,7 +93,6 @@ import com.stoyanvuchev.systemuibarstweaker.SystemUIBarsTweaker
 import com.huanchengfly.tieba.post.api.retrofit.exception.getErrorMessage
 import com.huanchengfly.tieba.post.arch.BaseComposeActivity
 import com.huanchengfly.tieba.post.arch.GlobalEvent
-import com.huanchengfly.tieba.post.arch.GlobalEventFlow
 import com.huanchengfly.tieba.post.arch.emitGlobalEvent
 import com.huanchengfly.tieba.post.arch.onGlobalEvent
 import com.huanchengfly.tieba.post.components.ClipBoardForumLink
@@ -102,15 +100,22 @@ import com.huanchengfly.tieba.post.components.ClipBoardLink
 import com.huanchengfly.tieba.post.components.ClipBoardLinkDetector
 import com.huanchengfly.tieba.post.components.ClipBoardThreadLink
 import com.huanchengfly.tieba.post.diagnostics.DiagnosticsRuntime
+import com.huanchengfly.tieba.post.ui.common.LocalContentFilters
+import com.huanchengfly.tieba.post.ui.common.currentContentFilters
+import com.huanchengfly.tieba.post.ui.page.settings.sync.WebDavAutomaticSync
+import com.huanchengfly.tieba.post.ui.page.settings.PrivacyWelcome
 import com.huanchengfly.tieba.post.services.NotifyJobService
 import com.huanchengfly.tieba.post.rememberPreferenceAsState
 import com.huanchengfly.tieba.post.ui.common.anim.LocalReducedMotion
+import com.huanchengfly.tieba.post.ui.common.anim.MotionTokens
 import com.huanchengfly.tieba.post.ui.common.theme.compose.ExtendedTheme
 import com.huanchengfly.tieba.post.ui.page.NavGraphs
 import com.huanchengfly.tieba.post.ui.page.destinations.ForumPageDestination
 import com.huanchengfly.tieba.post.ui.page.destinations.MainPageDestination
 import com.huanchengfly.tieba.post.ui.page.destinations.ThreadPageDestination
+import com.huanchengfly.tieba.post.ui.page.destinations.TopicDetailPageDestination
 import com.huanchengfly.tieba.post.ui.page.main.MAIN_TAB_ID_NOTIFICATION
+import com.huanchengfly.tieba.post.ui.page.main.home.HomeForumSkeleton
 import com.huanchengfly.tieba.post.ui.utils.DevicePosture
 import com.huanchengfly.tieba.post.ui.utils.isBookPosture
 import com.huanchengfly.tieba.post.ui.utils.isSeparating
@@ -131,6 +136,7 @@ import com.huanchengfly.tieba.post.utils.JobServiceUtil
 import com.huanchengfly.tieba.post.utils.HistoryUtil
 import com.huanchengfly.tieba.post.utils.LocalReadThreadIds
 import com.huanchengfly.tieba.post.utils.PermissionUtils
+import com.huanchengfly.tieba.post.utils.PrivacyNotice
 import com.huanchengfly.tieba.post.utils.PickMediasRequest
 import com.huanchengfly.tieba.post.utils.QuickPreviewUtil
 import com.huanchengfly.tieba.post.utils.StartupMetrics
@@ -168,7 +174,7 @@ import com.huanchengfly.tieba.post.dataStore
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.take
@@ -224,6 +230,7 @@ fun rememberBottomSheetNavigator(
 class MainActivityV2 : BaseComposeActivity() {
     private val handler = Handler(Looper.getMainLooper())
     private val newMessageReceiver: BroadcastReceiver = NewMessageReceiver()
+    private var newMessageReceiverRegistered = false
 
     @Inject
     lateinit var updateManager: UpdateManager
@@ -302,6 +309,12 @@ class MainActivityV2 : BaseComposeActivity() {
 
     private fun checkIntent(intent: Intent): Boolean {
         val data = intent.data
+        if (data?.scheme == "tblite" && data.host == "widget-topic") {
+            val topicId = data.pathSegments.singleOrNull()?.toLongOrNull()?.takeIf { it > 0 } ?: return true
+            val title = data.getQueryParameter("title").orEmpty().take(120)
+            navigate(TopicDetailPageDestination(topicId, title))
+            return true
+        }
         // 通知点击：tblite://notifications/{initialTab} → 切底栏「消息」tab（issue #32）
         if (data?.scheme == "tblite" && data.host == "notifications") {
             openNotificationsTab()
@@ -362,10 +375,11 @@ class MainActivityV2 : BaseComposeActivity() {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
+        if (myNavController == null) setIntent(intent)
         if (!checkIntent(intent)) {
             myNavController?.handleDeepLink(intent)
         }
-        handleUpdateIntent(intent)
+        if (myNavController != null) handleUpdateIntent(intent)
     }
 
     /** 通知点击「安装更新」入口（单例状态在手时直接进安装流程）。 */
@@ -373,20 +387,6 @@ class MainActivityV2 : BaseComposeActivity() {
         if (intent.getBooleanExtra(UpdateManager.EXTRA_INSTALL_UPDATE, false)) {
             intent.removeExtra(UpdateManager.EXTRA_INSTALL_UPDATE)
             updateManager.installOrPrompt(this)
-        }
-    }
-
-    private fun fetchAccount() {
-        lifecycleScope.launch(Dispatchers.Main) {
-            if (AccountUtil.isLoggedIn()) {
-                AccountUtil.fetchAccountFlow()
-                    .flowOn(Dispatchers.IO)
-                    .catch { e ->
-                        toastShort(e.getErrorMessage())
-                        e.printStackTrace()
-                    }
-                    .collect()
-            }
         }
     }
 
@@ -422,15 +422,17 @@ class MainActivityV2 : BaseComposeActivity() {
         }
     }
 
-    override fun onStart() {
-        super.onStart()
+    private fun startNotificationMonitoring() {
         runCatching {
-            ContextCompat.registerReceiver(
-                this,
-                newMessageReceiver,
-                newIntentFilter(NotifyJobService.ACTION_NEW_MESSAGE),
-                ContextCompat.RECEIVER_NOT_EXPORTED
-            )
+            if (!newMessageReceiverRegistered) {
+                ContextCompat.registerReceiver(
+                    this,
+                    newMessageReceiver,
+                    newIntentFilter(NotifyJobService.ACTION_NEW_MESSAGE),
+                    ContextCompat.RECEIVER_NOT_EXPORTED
+                )
+                newMessageReceiverRegistered = true
+            }
             startService(Intent(this, NotifyJobService::class.java))
             val builder = JobInfo.Builder(
                 JobServiceUtil.getJobId(this),
@@ -444,43 +446,61 @@ class MainActivityV2 : BaseComposeActivity() {
         }
     }
 
+    private var localScreenReady = false
+    private val firstPreDraw = kotlinx.coroutines.CompletableDeferred<Unit>()
+
     override fun onCreate(savedInstanceState: Bundle?) {
-        installSplashScreen()
+        val splash = installSplashScreen()
+        val splashDeadline = SystemClock.uptimeMillis() + MotionTokens.DurationSlow
         super.onCreate(savedInstanceState)
-        DiagnosticsRuntime.attachFrameMonitor(this)
+        splash.setKeepOnScreenCondition { !localScreenReady && SystemClock.uptimeMillis() < splashDeadline }
         StartupMetrics.mark("activity_created")
-        window.decorView.setBackgroundColor(0)
-        window.setBackgroundDrawable(ColorDrawable(0))
+        window.setBackgroundDrawableResource(R.color.colorSplashBg)
+        window.decorView.doOnPreDraw { view ->
+            view.post {
+                firstPreDraw.complete(Unit)
+                DiagnosticsRuntime.attachFrameMonitor(this)
+            }
+        }
+        intent?.let(::checkIntent)
         launch {
+            PrivacyNotice.awaitAcceptance()
             ClientUtils.setActiveTimestamp()
-        }
-        intent?.let {
-            checkIntent(it)
-            handleUpdateIntent(it)
-        }
-        launch {
+            intent?.let(::handleUpdateIntent)
             delay(2600)
             requestNotificationPermission()
         }
         launch {
+            PrivacyNotice.awaitAcceptance()
+            firstPreDraw.await()
             updateManager.autoCheckIfNeeded()
+        }
+        lifecycleScope.launch {
+            lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+                PrivacyNotice.awaitAcceptance()
+                firstPreDraw.await()
+                startNotificationMonitoring()
+            }
         }
     }
 
     override fun onCreateContent(systemUiController: SystemUIBarsTweaker) {
         super.onCreateContent(systemUiController)
-        fetchAccount()
-        initAutoSign()
         lifecycleScope.launch {
-            GlobalEventFlow.collect { event ->
-                if (event is GlobalEvent.AccountSwitched) {
-                    fetchAccount()
-                }
+            PrivacyNotice.awaitAcceptance()
+            firstPreDraw.await()
+            initAutoSign()
+            AccountUtil.activeUidChanges.collectLatest { uid ->
+                val account = AccountUtil.currentAccount?.takeIf { it.uid == uid } ?: return@collectLatest
+                AccountUtil.fetchAccountFlow(account)
+                    .catch { error -> toastShort(error.getErrorMessage()) }
+                    .collect()
             }
         }
     }
 
     override fun onDestroy() {
+        if (newMessageReceiverRegistered) unregisterReceiver(newMessageReceiver)
         super.onDestroy()
         if (isFinishing && appPreferences.clearCacheOnExit) {
             // 退出时后台清理图片缓存（尽力而为，进程存活期间完成；issue #26）
@@ -580,8 +600,30 @@ class MainActivityV2 : BaseComposeActivity() {
     @OptIn(ExperimentalMaterialApi::class)
     @Composable
     override fun Content() {
+        val privacyDecision by PrivacyNotice.decision.collectAsState()
+        if (privacyDecision != null) SideEffect { localScreenReady = true }
+        if (privacyDecision != true) {
+            if (privacyDecision == false) {
+                PrivacyWelcome(onExit = { finish() })
+            } else {
+                Column(
+                    Modifier.fillMaxSize()
+                        .background(ExtendedTheme.colors.windowBackground)
+                        .safeDrawingPadding()
+                ) {
+                    Text(
+                        text = stringResource(R.string.app_name),
+                        style = MaterialTheme.typography.h6,
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
+                    )
+                    HomeForumSkeleton(listSingle = false)
+                }
+            }
+            return
+        }
         val okSignAlertDialogState = rememberDialogState()
         ClipBoardDetectDialog()
+        WebDavAutomaticSync(lifecycle)
         UpdateDialogHost(updateManager)
         AlertDialog(
             dialogState = okSignAlertDialogState,
@@ -666,6 +708,7 @@ class MainActivityV2 : BaseComposeActivity() {
                 CompositionLocalProvider(
                     LocalNavController provides navController,
                     LocalDestination provides currentDestination,
+                    LocalContentFilters provides currentContentFilters(),
                 ) {
                     ModalBottomSheetLayout(
                         bottomSheetNavigator = navigator,
@@ -707,8 +750,8 @@ class MainActivityV2 : BaseComposeActivity() {
             defaultValue = 0
         )
         Surface(
-            color = ExtendedTheme.colors.background,
-            modifier = modifier
+            color = ExtendedTheme.colors.windowBackground,
+            modifier = modifier.fillMaxSize()
         ) {
             if (backgroundPath.isNotBlank()) {
                 val request = remember(backgroundPath, backgroundBlur) {
@@ -765,10 +808,8 @@ class MainActivityV2 : BaseComposeActivity() {
 }
 
 private object TiebaNavHostDefaults {
-    // M3 Shared Axis X:短位移 + 淡化,固定时长,弃用全宽低刚度弹簧
-    private val SlideSpec = tween<IntOffset>(300, easing = FastOutSlowInEasing)
-    private val FadeInSpec = tween<Float>(240, delayMillis = 60, easing = LinearOutSlowInEasing)
-    private val FadeOutSpec = tween<Float>(120, easing = FastOutLinearInEasing)
+    private val SlideSpec = tween<IntOffset>(MotionTokens.DurationHandover, easing = MotionTokens.EasingStandard)
+    private val FadeSpec = tween<Float>(MotionTokens.DurationHandover, easing = MotionTokens.EasingStandard)
 
     @Composable
     @OptIn(ExperimentalMaterialApi::class, ExperimentalAnimationApi::class)
@@ -779,19 +820,19 @@ private object TiebaNavHostDefaults {
             rootDefaultAnimations = RootNavGraphDefaultAnimations(
                 enterTransition = {
                     if (reducedMotionState.value) EnterTransition.None
-                    else slideInHorizontally(SlideSpec) { it / 4 } + fadeIn(FadeInSpec)
+                    else slideInHorizontally(SlideSpec) { it / 6 } + fadeIn(FadeSpec)
                 },
                 exitTransition = {
                     if (reducedMotionState.value) ExitTransition.None
-                    else slideOutHorizontally(SlideSpec) { -it / 6 } + fadeOut(FadeOutSpec)
+                    else slideOutHorizontally(SlideSpec) { -it / 10 }
                 },
                 popEnterTransition = {
                     if (reducedMotionState.value) EnterTransition.None
-                    else slideInHorizontally(SlideSpec) { -it / 6 } + fadeIn(FadeInSpec)
+                    else slideInHorizontally(SlideSpec) { -it / 10 }
                 },
                 popExitTransition = {
                     if (reducedMotionState.value) ExitTransition.None
-                    else slideOutHorizontally(SlideSpec) { it / 4 } + fadeOut(FadeOutSpec)
+                    else slideOutHorizontally(SlideSpec) { it / 6 } + fadeOut(FadeSpec)
                 },
             ),
         )

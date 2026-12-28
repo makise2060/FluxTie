@@ -1,6 +1,5 @@
 package com.huanchengfly.tieba.post
 
-import android.annotation.SuppressLint
 import android.content.Context
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -18,6 +17,7 @@ import androidx.datastore.preferences.preferencesDataStore
 import androidx.preference.PreferenceDataStore
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.MainScope
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
@@ -95,13 +95,13 @@ fun <T> rememberPreferenceAsState(
     return state
 }
 
-@SuppressLint("FlowOperatorInvokedInComposition")
 @Composable
 fun <T> DataStore<Preferences>.collectPreferenceAsState(
     key: Preferences.Key<T>,
     defaultValue: T
 ): State<T> {
-    return data.map { it[key] ?: defaultValue }.collectAsState(initial = defaultValue)
+    val values = remember(this, key, defaultValue) { data.map { it[key] ?: defaultValue }.distinctUntilChanged() }
+    return values.collectAsState(initial = defaultValue)
 }
 
 fun DataStore<Preferences>.putString(key: String, value: String? = null) {

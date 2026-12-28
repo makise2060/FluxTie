@@ -49,6 +49,8 @@ import com.huanchengfly.tieba.post.ui.common.theme.utils.ThemeUtils
 import com.huanchengfly.tieba.post.utils.AccountUtil
 import com.huanchengfly.tieba.post.utils.AppIconUtil
 import com.huanchengfly.tieba.post.utils.BlockManager
+import com.huanchengfly.tieba.post.utils.PrivacyNotice
+import com.huanchengfly.tieba.post.widget.HotWidgetContent
 import com.huanchengfly.tieba.post.utils.ClientUtils
 import com.huanchengfly.tieba.post.utils.DEFAULT_SEED_COLOR
 import com.huanchengfly.tieba.post.utils.EmoticonManager
@@ -57,12 +59,15 @@ import com.huanchengfly.tieba.post.utils.StartupMetrics
 import com.huanchengfly.tieba.post.utils.ThemeUtil
 import com.huanchengfly.tieba.post.utils.Util
 import com.huanchengfly.tieba.post.utils.appPreferences
-import com.huanchengfly.tieba.post.utils.applicationMetaData
 import com.huanchengfly.tieba.post.utils.packageInfo
 import com.huanchengfly.tieba.post.utils.parseColorHexOrNull
 import dagger.hilt.android.HiltAndroidApp
 import java.nio.ByteBuffer
 import kotlin.concurrent.thread
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 
 
@@ -94,27 +99,40 @@ class App : Application(), SketchFactory {
         INSTANCE = this
         super.onCreate()
         StartupMetrics.mark("application_created")
+        val startupScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+        PrivacyNotice.observe(this, startupScope)
         DiagnosticsRuntime.initialize(this)
-        ClientUtils.init(this)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
             setWebViewPath(this)
         }
         AccountUtil.init(this)
-        // 登录态下启动 IM 私信长连接（内部自幂等，未登录不启动）
-        ImManager.onAppStart()
-        migrateThemeDefaults()
-        val isSelfBuild = applicationMetaData.getBoolean("is_self_build")
+        startupScope.launch {
+            try {
+                migrateThemeDefaults()
+            } catch (error: java.io.IOException) {
+                android.util.Log.w(TAG, "Unable to migrate theme defaults", error)
+            }
+        }
         AppCompatDelegate.setDefaultNightMode(AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM)
         ThemeUtils.init(ThemeDelegate)
-        registerActivityLifecycleCallbacks(ClipBoardLinkDetector)
-        registerActivityLifecycleCallbacks(OAIDGetter)
+        CoroutineScope(Dispatchers.Main).launch {
+            PrivacyNotice.awaitAcceptance()
+            ClientUtils.init(this@App)
+            registerActivityLifecycleCallbacks(ClipBoardLinkDetector)
+            registerActivityLifecycleCallbacks(OAIDGetter)
+            launch(Dispatchers.IO) { Config.init(this@App) }
+            ImManager.onAppStart()
+        }
         thread {
-            // Config 只被网络层异步读取：UA 探测（WebView 初始化）与 OAID 是冷启动主线程的大头，移入后台
-            Config.init(this@App)
             // 图标组件切换涉及多次 PackageManager IPC，移出主线程避免拖慢冷启动
             AppIconUtil.setIcon()
             runBlocking { BlockManager.init() }
             EmoticonManager.init(this@App)
+        }
+        startupScope.launch {
+            BlockManager.rules.collect { rules ->
+                if (rules != null) HotWidgetContent.refresh(this@App, rules)
+            }
         }
     }
 
@@ -126,29 +144,29 @@ class App : Application(), SketchFactory {
      * - theme 已是深色系（夜间自动切换写入）时保持不变，仅启用种子色，避免深色中闪变浅色；
      * - old_theme 为空或旧默认时写 custom，避免深色切回浅色时回到黑白。
      */
-    private fun migrateThemeDefaults() {
-        // 幂等迁移只应生效一次：用 SP 标记短路，避免每次冷启动都在主线程 runBlocking 读写 DataStore
+    private suspend fun migrateThemeDefaults() {
         val sp = getSharedPreferences("theme_migration", Context.MODE_PRIVATE)
         if (sp.getBoolean("seed_defaults_v1", false)) return
-        runBlocking {
-            dataStore.edit { prefs ->
-                val useSeed = prefs[booleanPreferencesKey("use_seed_theme")] ?: false
-                val useDynamic = prefs[booleanPreferencesKey("useDynamicColorTheme")] ?: false
-                if (useSeed || useDynamic) return@edit
-                val theme = prefs[stringPreferencesKey(ThemeUtil.KEY_THEME)]
-                if (theme == null || theme == ThemeUtil.THEME_DEFAULT) {
-                    prefs[stringPreferencesKey(ThemeUtil.KEY_THEME)] = ThemeUtil.THEME_CUSTOM
-                }
-                val oldTheme = prefs[stringPreferencesKey(ThemeUtil.KEY_OLD_THEME)]
-                if (oldTheme == null || oldTheme == ThemeUtil.THEME_DEFAULT) {
-                    prefs[stringPreferencesKey(ThemeUtil.KEY_OLD_THEME)] = ThemeUtil.THEME_CUSTOM
-                }
-                prefs[booleanPreferencesKey("use_seed_theme")] = true
-                if (prefs[stringPreferencesKey("custom_primary_color")] == null) {
-                    prefs[stringPreferencesKey("custom_primary_color")] = "#FF2196F3"
-                }
+        val migrated = dataStore.edit { prefs ->
+            val useSeed = prefs[booleanPreferencesKey("use_seed_theme")] ?: false
+            val useDynamic = prefs[booleanPreferencesKey("useDynamicColorTheme")] ?: false
+            if (useSeed || useDynamic) return@edit
+            val theme = prefs[stringPreferencesKey(ThemeUtil.KEY_THEME)]
+            if (theme == null || theme == ThemeUtil.THEME_DEFAULT) {
+                prefs[stringPreferencesKey(ThemeUtil.KEY_THEME)] = ThemeUtil.THEME_CUSTOM
+            }
+            val oldTheme = prefs[stringPreferencesKey(ThemeUtil.KEY_OLD_THEME)]
+            if (oldTheme == null || oldTheme == ThemeUtil.THEME_DEFAULT) {
+                prefs[stringPreferencesKey(ThemeUtil.KEY_OLD_THEME)] = ThemeUtil.THEME_CUSTOM
+            }
+            prefs[booleanPreferencesKey("use_seed_theme")] = true
+            if (prefs[stringPreferencesKey("custom_primary_color")] == null) {
+                prefs[stringPreferencesKey("custom_primary_color")] = "#FF2196F3"
             }
         }
+        if (migrated[stringPreferencesKey(ThemeUtil.KEY_THEME)] == ThemeUtil.THEME_CUSTOM &&
+            ThemeUtil.themeState.value == ThemeUtil.THEME_DEFAULT
+        ) ThemeUtil.themeState.value = ThemeUtil.THEME_CUSTOM
         sp.edit().putBoolean("seed_defaults_v1", true).apply()
     }
 

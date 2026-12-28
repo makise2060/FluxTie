@@ -17,6 +17,10 @@ import com.huanchengfly.tieba.post.arch.UiState
 import com.huanchengfly.tieba.post.models.database.History
 import com.huanchengfly.tieba.post.ui.page.main.latestAccountRequests
 import com.huanchengfly.tieba.post.utils.AccountUtil
+import com.huanchengfly.tieba.post.utils.AutoSignDashboard
+import com.huanchengfly.tieba.post.utils.SignCounts
+import com.huanchengfly.tieba.post.utils.SignForumFilter
+import com.huanchengfly.tieba.post.utils.appPreferences
 import com.huanchengfly.tieba.post.utils.DatabaseUtil
 import com.huanchengfly.tieba.post.utils.HistoryUtil
 import com.huanchengfly.tieba.post.utils.FollowedForumsCache
@@ -103,6 +107,11 @@ class HomeViewModel : BaseViewModel<HomeUiIntent, HomePartialChange, HomeUiState
                         )
                     }
 
+                    if (AccountUtil.currentAccount?.uid == uid) {
+                        val skipped = SignForumFilter.parse(App.INSTANCE.appPreferences.oksignForumBlacklist)
+                        val included = forums.filterNot { SignForumFilter.normalize(it.forumName) in skipped }
+                        AutoSignDashboard.recordKnownCounts(App.INSTANCE, uid, SignCounts.normalized(included.size, included.count { it.isSign }, 0))
+                    }
                     FollowedForumsCache.updateAll(uid, allLikeForums)
                     emit(HomePartialChange.Refresh.Success(forums, findPinnedForums(forums)))
                     HomeForumCache.write(App.INSTANCE.cacheDir, uid, forums)

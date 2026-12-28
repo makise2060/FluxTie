@@ -3,6 +3,7 @@ package com.huanchengfly.tieba.post.utils
 import android.content.Context
 import android.util.Log
 import com.huanchengfly.tieba.post.api.TiebaApi
+import com.huanchengfly.tieba.post.api.interfaces.ITiebaApi
 import com.huanchengfly.tieba.post.api.models.MSignBean
 import com.huanchengfly.tieba.post.api.models.SignResultBean
 import com.huanchengfly.tieba.post.api.retrofit.exception.getErrorCode
@@ -10,6 +11,7 @@ import com.huanchengfly.tieba.post.api.retrofit.exception.getErrorMessage
 import com.huanchengfly.tieba.post.models.SignDataBean
 import com.huanchengfly.tieba.post.models.database.Account
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.*
@@ -17,8 +19,9 @@ import kotlinx.coroutines.withContext
 import java.lang.ref.WeakReference
 import java.util.concurrent.ThreadLocalRandom
 
-abstract class IOKSigner(
-    context: Context
+abstract class IOKSigner @JvmOverloads constructor(
+    context: Context,
+    protected val api: ITiebaApi = TiebaApi.getInstance(),
 ) {
     private val contextWeakReference: WeakReference<Context> = WeakReference(context)
 
@@ -28,7 +31,7 @@ abstract class IOKSigner(
     abstract suspend fun start(): Boolean
 
     fun signFlow(signDataBean: SignDataBean): Flow<SignResultBean> {
-        return TiebaApi.getInstance()
+        return api
             .signFlow(signDataBean.forumId, signDataBean.forumName, signDataBean.tbs)
     }
 
@@ -85,10 +88,12 @@ class MultiAccountSigner(
 }
 */
 
-class SingleAccountSigner(
+class SingleAccountSigner @JvmOverloads constructor(
     context: Context,
-    private val account: Account
-) : IOKSigner(context) {
+    private val account: Account,
+    api: ITiebaApi = TiebaApi.getInstance(),
+    private val refreshAccount: (Account) -> Flow<Account> = { AccountUtil.fetchAccountFlow(it) },
+) : IOKSigner(context, api) {
     companion object {
         const val TAG = "SingleAccountSigner"
         /** 贴吧单吧签到接口「你今天已经签过了」错误码，视为成功而非失败。 */
@@ -124,6 +129,16 @@ class SingleAccountSigner(
     private var failedCount = 0
     private var skippedCount = 0
     private var blockedCount = 0
+    private var initialSignedCount = 0
+    private var countsListener: ((SignCounts) -> Unit)? = null
+
+    internal val signCounts: SignCounts
+        get() = SignCounts.normalized(initialSignedCount + totalCount, initialSignedCount + successCount, failedCount + skippedCount)
+
+    internal fun setCountsListener(listener: (SignCounts) -> Unit): SingleAccountSigner {
+        countsListener = listener
+        return this
+    }
 
     val skippedForumCount: Int
         get() = skippedCount
@@ -150,6 +165,7 @@ class SingleAccountSigner(
         failedCount = 0
         skippedCount = 0
         blockedCount = 0
+        initialSignedCount = 0
         lastFailure = null
 
         var userName: String = account.name
@@ -157,7 +173,7 @@ class SingleAccountSigner(
         Log.i(TAG, "start")
 
         // 账号刷新接口（initNickname/fetchZid 等）偶发抽风时回退使用已登录账号，不阻断签到
-        val refreshedAccount = AccountUtil.fetchAccountFlow(account)
+        val refreshedAccount = refreshAccount(account)
             .catch { e ->
                 Log.w(TAG, "fetchAccountFlow failed, fallback to local account", e)
                 emit(account)
@@ -169,13 +185,13 @@ class SingleAccountSigner(
         // 两个吧列表接口各自独立容错：仅当两者全部失败时才报错退出
         var forumListErr: Throwable? = null
         var forumGuideErr: Throwable? = null
-        val getForumListBean = TiebaApi.getInstance().getForumListFlow()
+        val getForumListBean = api.getForumListFlow()
             .catch { e ->
                 forumListErr = e
                 Log.w(TAG, "getForumListFlow failed, will rely on forumGuide", e)
             }
             .firstOrNull()
-        val forumGuideBean = TiebaApi.getInstance().allForumGuideFlow()
+        val forumGuideBean = api.allForumGuideFlow()
             .catch { e ->
                 forumGuideErr = e
                 Log.w(TAG, "allForumGuideFlow failed, will rely on getForumList", e)
@@ -230,16 +246,21 @@ class SingleAccountSigner(
                 }
         }
         val blockedForumNames = SignForumFilter.parse(context.appPreferences.oksignForumBlacklist)
-        val filteredForums = signableForums.filterNot {
+        val filteredForums = signableForums.distinctBy { it.second }.filterNot {
             SignForumFilter.normalize(it.first) in blockedForumNames
         }
         blockedCount = signableForums.size - filteredForums.size
         signData.addAll(buildSignData(filteredForums))
         totalCount = signData.size
+        val knownForums = (getForumListBean?.forumInfo.orEmpty().map { it.forumId to it.forumName } +
+            forumGuideBean?.likeForum.orEmpty().map { it.forumId.toString() to it.forumName })
+            .distinctBy { it.first }.filterNot { SignForumFilter.normalize(it.second) in blockedForumNames }
+        initialSignedCount = (knownForums.size - totalCount).coerceAtLeast(0)
         mSignCount = 0
 
         withContext(Dispatchers.Main) {
             mProgressListener?.onStart(totalCount)
+            countsListener?.invoke(signCounts)
         }
 
         if (totalCount == 0) {
@@ -254,7 +275,7 @@ class SingleAccountSigner(
             if (mSignData.isEmpty()) {
                 emptyList()
             } else {
-                TiebaApi.getInstance().mSign(mSignData.joinToString(",") { it.forumId }, tbs)
+                api.mSign(mSignData.joinToString(",") { it.forumId }, tbs)
                     .map { it.info }
                     .catch { e ->
                         Log.w(TAG, "mSign failed, fallback to per-forum sign", e)
@@ -269,13 +290,14 @@ class SingleAccountSigner(
 
         val newSignData = if (mSignInfo.isNotEmpty()) {
             val mSignInfoMap = mSignInfo.associateBy { it.forumId }
-            val signedCount = mSignInfo.count { it.signed == "1" }
+            val signedCount = signData.count { it.canUseMSign && mSignInfoMap[it.forumId]?.signed == "1" }
             successCount += signedCount
             signData.filter { !it.canUseMSign || mSignInfoMap[it.forumId]?.signed != "1" }
         } else {
             signData.toList()
         }
         mSignCount = totalCount - newSignData.size
+        withContext(Dispatchers.Main) { countsListener?.invoke(signCounts) }
 
         val stopOnFail = context.appPreferences.oksignFailAutoStop
         for ((idx, item) in newSignData.withIndex()) {
@@ -284,6 +306,7 @@ class SingleAccountSigner(
                 mProgressListener?.onProgressStart(item, position, totalCount)
             }
             val signResult = runCatching { signFlow(item).first() }
+                .onFailure { if (it is CancellationException) throw it }
             if (signResult.isSuccess) {
                 successCount += 1
                 withContext(Dispatchers.Main) {
@@ -293,6 +316,7 @@ class SingleAccountSigner(
                         position,
                         totalCount
                     )
+                    countsListener?.invoke(signCounts)
                 }
             } else {
                 val err = signResult.exceptionOrNull()!!
@@ -309,12 +333,14 @@ class SingleAccountSigner(
                                 position,
                                 totalCount
                             )
+                            countsListener?.invoke(signCounts)
                         }
                     }
 
                     SignErrorKind.PERMANENT_SKIP -> {
                         // 封禁/目录损坏/单吧黑名单等单个贴吧永久性异常：记录跳过并继续签剩余正常贴吧
                         skippedCount += 1
+                        withContext(Dispatchers.Main) { countsListener?.invoke(signCounts) }
                         Log.w(TAG, "skip permanently unsignable forum '${item.forumName}': [$errorCode] $errorMsg")
                     }
 
@@ -328,6 +354,7 @@ class SingleAccountSigner(
                                 errorCode,
                                 errorMsg
                             )
+                            countsListener?.invoke(signCounts)
                         }
                         if (stopOnFail) {
                             break

@@ -3,111 +3,52 @@ package com.huanchengfly.tieba.post.utils
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
+import org.junit.Assert.assertNotEquals
 import org.junit.Test
 import java.util.Calendar
 
 class AutoSignSchedulerTest {
-
-    private fun cal(year: Int, month: Int, day: Int, hour: Int, minute: Int, second: Int = 30): Calendar =
-        Calendar.getInstance().apply {
-            set(Calendar.YEAR, year)
-            set(Calendar.MONTH, month - 1)
-            set(Calendar.DAY_OF_MONTH, day)
-            set(Calendar.HOUR_OF_DAY, hour)
-            set(Calendar.MINUTE, minute)
-            set(Calendar.SECOND, second)
-            set(Calendar.MILLISECOND, 500)
-        }
-
-    @Test
-    fun todayDateKey_and_crossMonthNoCollision() {
-        val nov23 = cal(2026, 11, 23, 10, 0)
-        val dec23 = cal(2026, 12, 23, 10, 0)
-        assertEquals(20261123, AutoSignScheduler.todayDateKey(nov23))
-        assertEquals(20261223, AutoSignScheduler.todayDateKey(dec23))
-        // 上个月 23 号已签，不会误判本月 23 号已签
-        assertFalse(AutoSignScheduler.hasSignedToday(20261123, dec23))
-        // 旧版仅存 DAY_OF_MONTH=23 也不会误判已签
-        assertFalse(AutoSignScheduler.hasSignedToday(23, dec23))
-        // 当日正确命中
-        assertTrue(AutoSignScheduler.hasSignedToday(20261223, dec23))
+    private fun date(year: Int, month: Int, day: Int): Calendar = Calendar.getInstance().apply {
+        clear()
+        set(year, month - 1, day, 0, 1)
     }
 
     @Test
-    fun parseHourMinute_handlesValidAndMalformedInputs() {
-        assertEquals(9 to 0, AutoSignScheduler.parseHourMinute("09:00"))
-        assertEquals(23 to 59, AutoSignScheduler.parseHourMinute("23:59"))
-        assertEquals(0 to 5, AutoSignScheduler.parseHourMinute("0:05"))
-        assertEquals(9 to 0, AutoSignScheduler.parseHourMinute(null))
-        assertEquals(9 to 0, AutoSignScheduler.parseHourMinute(""))
-        assertEquals(9 to 0, AutoSignScheduler.parseHourMinute("25:99"))
-        assertEquals("08:05", AutoSignScheduler.formatHourMinute(8, 5))
+    fun dateKeysDistinguishMonthsYearsAndLegacyDayOnlyValues() {
+        val december = date(2026, 12, 23)
+        assertEquals(20261223, AutoSignScheduler.todayDateKey(december))
+        assertFalse(AutoSignScheduler.hasSignedToday(23, december))
+        assertFalse(AutoSignScheduler.hasSignedToday(20261123, december))
+        assertTrue(AutoSignScheduler.hasSignedToday(20261223, december))
+        assertNotEquals(AutoSignScheduler.todayDateKey(date(2026, 12, 31)), AutoSignScheduler.todayDateKey(date(2027, 1, 1)))
     }
 
     @Test
-    fun computeDecision_disabledCancels() {
-        val now = cal(2026, 12, 23, 8, 0)
-        val decision = AutoSignScheduler.computeDecision(
-            autoSignEnabled = false,
-            timeStr = "09:00",
-            now = now,
-            lastSignedDay = -1,
-        )
-        assertTrue(decision.shouldCancel)
-        assertFalse(decision.shouldCompensateNow)
+    fun firstOpenStartsAtTheBeginningOfTheDayWithoutWaitingForATimeSlot() {
+        val today = AutoSignScheduler.todayDateKey(date(2026, 12, 28))
+        assertTrue(AutoSignScheduler.shouldStartOnOpen(true, "account-a", today, 20261227, running = false, completed = false))
     }
 
     @Test
-    fun computeDecision_beforeTargetTime_schedulesTodayWithZeroSeconds() {
-        val now = cal(2026, 12, 23, 8, 30, second = 45)
-        val decision = AutoSignScheduler.computeDecision(
-            autoSignEnabled = true,
-            timeStr = "09:00",
-            now = now,
-            lastSignedDay = -1,
-        )
-        assertFalse(decision.shouldCancel)
-        assertFalse(decision.shouldCompensateNow)
-        val target = Calendar.getInstance().apply { timeInMillis = decision.nextTriggerAtMillis }
-        assertEquals(2026, target[Calendar.YEAR])
-        assertEquals(Calendar.DECEMBER, target[Calendar.MONTH])
-        assertEquals(23, target[Calendar.DAY_OF_MONTH])
-        assertEquals(9, target[Calendar.HOUR_OF_DAY])
-        assertEquals(0, target[Calendar.MINUTE])
-        assertEquals(0, target[Calendar.SECOND])
-        assertEquals(0, target[Calendar.MILLISECOND])
+    fun sameDayReopensDoNotRetryAnUnfinishedAutomaticRun() {
+        assertFalse(AutoSignScheduler.shouldStartOnOpen(true, "account-a", 20261228, 20261228, running = false, completed = false))
+        assertTrue(AutoSignScheduler.shouldStartOnOpen(true, "account-a", 20261229, 20261228, running = false, completed = false))
     }
 
     @Test
-    fun computeDecision_afterTargetTimeAndUnsigned_compensatesNowAndSchedulesTomorrow() {
-        val now = cal(2026, 12, 23, 10, 15)
-        val decision = AutoSignScheduler.computeDecision(
-            autoSignEnabled = true,
-            timeStr = "09:00",
-            now = now,
-            lastSignedDay = 20261222,
-        )
-        assertFalse(decision.shouldCancel)
-        assertTrue(decision.shouldCompensateNow)
-        val target = Calendar.getInstance().apply { timeInMillis = decision.nextTriggerAtMillis }
-        assertEquals(24, target[Calendar.DAY_OF_MONTH])
-        assertEquals(9, target[Calendar.HOUR_OF_DAY])
-        assertEquals(0, target[Calendar.MINUTE])
+    fun runningCompletedDisabledAndLoggedOutSessionsDoNotStart() {
+        assertFalse(AutoSignScheduler.shouldStartOnOpen(true, "account-a", 20261228, 0, running = true, completed = false))
+        assertFalse(AutoSignScheduler.shouldStartOnOpen(true, "account-a", 20261228, 0, running = false, completed = true))
+        assertFalse(AutoSignScheduler.shouldStartOnOpen(false, "account-a", 20261228, 0, running = false, completed = false))
+        assertFalse(AutoSignScheduler.shouldStartOnOpen(true, null, 20261228, 0, running = false, completed = false))
+        assertFalse(AutoSignScheduler.shouldStartOnOpen(true, "", 20261228, 0, running = false, completed = false))
     }
 
     @Test
-    fun computeDecision_afterTargetTimeAndAlreadySignedToday_skipsCompensateAndSchedulesTomorrow() {
-        val now = cal(2026, 12, 23, 10, 15)
-        val decision = AutoSignScheduler.computeDecision(
-            autoSignEnabled = true,
-            timeStr = "09:00",
-            now = now,
-            lastSignedDay = 20261223,
-        )
-        assertFalse(decision.shouldCancel)
-        assertFalse(decision.shouldCompensateNow)
-        val target = Calendar.getInstance().apply { timeInMillis = decision.nextTriggerAtMillis }
-        assertEquals(24, target[Calendar.DAY_OF_MONTH])
+    fun accountAttemptAndProgressKeysStayIndependent() {
+        assertNotEquals(AutoSignScheduler.attemptKey("account-a"), AutoSignScheduler.attemptKey("account-b"))
+        assertNotEquals(AutoSignDashboard.storageKey("account-a"), AutoSignDashboard.storageKey("account-b"))
+        assertTrue(AutoSignScheduler.shouldStartOnOpen(true, "account-b", 20261228, 0, running = false, completed = false))
     }
 
     @Test
@@ -137,4 +78,5 @@ class AutoSignSchedulerTest {
             SingleAccountSigner.classifySignError(-1)
         )
     }
+
 }

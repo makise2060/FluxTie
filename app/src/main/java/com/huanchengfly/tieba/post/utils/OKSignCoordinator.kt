@@ -21,6 +21,15 @@ import com.huanchengfly.tieba.post.models.SignDataBean
 import com.huanchengfly.tieba.post.pendingIntentFlagImmutable
 import com.huanchengfly.tieba.post.services.OKSignService
 import com.huanchengfly.tieba.post.ui.common.theme.utils.ThemeUtils
+import com.huanchengfly.tieba.post.api.retrofit.exception.getErrorMessage
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
@@ -36,6 +45,8 @@ object OKSignCoordinator {
     private const val TAG = "OKSignCoordinator"
 
     private val isSigning = AtomicBoolean(false)
+    private val signingMutex = Mutex()
+    val isRunning: Boolean get() = isSigning.get()
 
     fun createNotificationChannel(context: Context) {
         NotificationManagerCompat.from(context).createNotificationChannel(
@@ -79,6 +90,16 @@ object OKSignCoordinator {
         context: Context,
         isAuto: Boolean,
         externalListener: ProgressListener? = null,
+        accountUid: String? = AccountUtil.currentAccount?.uid,
+        createSigner: (Context, com.huanchengfly.tieba.post.models.database.Account) -> SingleAccountSigner = { signContext, account -> SingleAccountSigner(signContext, account) },
+    ): Boolean = signingMutex.withLock { executeSignLocked(context, isAuto, externalListener, accountUid, createSigner) }
+
+    private suspend fun executeSignLocked(
+        context: Context,
+        isAuto: Boolean,
+        externalListener: ProgressListener?,
+        accountUid: String?,
+        createSigner: (Context, com.huanchengfly.tieba.post.models.database.Account) -> SingleAccountSigner,
     ): Boolean {
         if (!PrivacyNotice.decisions(context.applicationContext).first()) {
             if (!isAuto) withContext(Dispatchers.Main) {
@@ -94,6 +115,9 @@ object OKSignCoordinator {
         var lastSignData: SignDataBean? = null
         val progressUpdates = SignProgressUpdates()
         var signerRef: SingleAccountSigner? = null
+        var snapshot: AutoSignSnapshot? = null
+        var finished = false
+        var finalMessage = ""
 
         fun publishProgress(title: String, text: String?, completed: Int, total: Int) {
             val progress = SignProgress.normalized(completed, total)
@@ -181,6 +205,7 @@ object OKSignCoordinator {
             }
 
             override fun onFailure(current: Int, total: Int, errorCode: Int, errorMsg: String) {
+                finalMessage = errorMsg
                 val target = lastSignData
                 if (target == null) {
                     notifySafe(
@@ -219,23 +244,52 @@ object OKSignCoordinator {
             AccountUtil.awaitAccountsLoaded()
             val loginInfo = AccountUtil.getLoginInfo()
             if (loginInfo == null) {
-                if (!isAuto) {
-                    withContext(Dispatchers.Main) { notifyNotLoggedIn(appContext) }
-                }
+                if (!isAuto) withContext(Dispatchers.Main) { notifyNotLoggedIn(appContext) }
                 return false
             }
-            val signer = SingleAccountSigner(appContext, loginInfo).setProgressListener(internalListener)
+            if (accountUid != null && loginInfo.uid != accountUid) return false
+            val previous = AutoSignDashboard.current(appContext, loginInfo.uid)
+            if (isAuto && previous.completed) return true
+            snapshot = previous.copy(phase = AutoSignPhase.RUNNING, automatic = isAuto, message = "")
+            AutoSignDashboard.publish(appContext, checkNotNull(snapshot))
+            val signer = createSigner(appContext, loginInfo)
+                .setProgressListener(internalListener)
+                .setCountsListener { counts ->
+                    snapshot = snapshot?.withCounts(counts)
+                    snapshot?.let { AutoSignDashboard.publish(appContext, it) }
+                }
             signerRef = signer
-            val success = signer.start()
-            if (success) {
-                appContext.appPreferences.signDay = AutoSignScheduler.todayDateKey()
-                Log.i(TAG, "sign succeeded, marked signDay=${AutoSignScheduler.todayDateKey()}")
-            } else {
-                Log.w(TAG, "sign finished with failures, signDay not marked", signer.lastFailure)
+            val success = coroutineScope {
+                val owner = checkNotNull(currentCoroutineContext()[Job])
+                val accountWatcher = launch {
+                    AccountUtil.activeUidChanges.first { it != loginInfo.uid }
+                    owner.cancel(CancellationException("签到账号已切换"))
+                }
+                try { signer.start() } finally { accountWatcher.cancel() }
             }
+            finished = true
+            if (!success && finalMessage.isBlank()) finalMessage = signer.lastFailure?.getErrorMessage().orEmpty()
             success
+        } catch (cancelled: CancellationException) {
+            finalMessage = appContext.getString(R.string.auto_sign_interrupted)
+            throw cancelled
+        } catch (error: Exception) {
+            finalMessage = error.getErrorMessage()
+            Log.w(TAG, "sign failed", error)
+            false
         } finally {
-            isSigning.set(false)
+            try {
+                snapshot?.let { current ->
+                    val final = (signerRef?.signCounts?.let(current::withCounts) ?: current)
+                        .copy(phase = if (finished) AutoSignPhase.FINISHED else AutoSignPhase.INTERRUPTED, message = finalMessage)
+                    withContext(NonCancellable + Dispatchers.IO) {
+                        runCatching { AutoSignDashboard.save(appContext, final) }
+                            .onFailure { Log.w(TAG, "save sign status failed", it) }
+                    }
+                }
+            } finally {
+                isSigning.set(false)
+            }
         }
     }
 

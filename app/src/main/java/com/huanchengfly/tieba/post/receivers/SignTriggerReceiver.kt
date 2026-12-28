@@ -5,7 +5,7 @@ import android.content.Context
 import android.content.Intent
 import android.util.Log
 import com.huanchengfly.tieba.post.utils.AccountUtil
-import com.huanchengfly.tieba.post.utils.AutoSignScheduler
+import com.huanchengfly.tieba.post.utils.AutoSignDashboard
 import com.huanchengfly.tieba.post.utils.TiebaUtil
 import com.huanchengfly.tieba.post.utils.appPreferences
 import kotlinx.coroutines.CoroutineScope
@@ -33,7 +33,8 @@ class SignTriggerReceiver : BroadcastReceiver() {
                     Log.i(TAG, "trigger sign ignored: not logged in")
                     return@launch
                 }
-                if (AutoSignScheduler.hasSignedToday(appContext.appPreferences.signDay)) {
+                val uid = AccountUtil.currentAccount?.uid ?: return@launch
+                if (AutoSignDashboard.current(appContext, uid).completed) {
                     Log.i(TAG, "trigger sign ignored: already signed today")
                     return@launch
                 }

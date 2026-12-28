@@ -163,6 +163,7 @@ import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
@@ -415,10 +416,19 @@ class MainActivityV2 : BaseComposeActivity() {
     }
 
     private fun initAutoSign() {
-        lifecycleScope.launch(Dispatchers.IO) {
-            runCatching {
-                AccountUtil.awaitAccountsLoaded()
-                TiebaUtil.initAutoSign(this@MainActivityV2)
+        lifecycleScope.launch {
+            lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+                AccountUtil.activeUidChanges.collectLatest { uid ->
+                    if (uid != null) withContext(Dispatchers.IO) {
+                        try {
+                            TiebaUtil.initAutoSign(this@MainActivityV2)
+                        } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                            throw cancelled
+                        } catch (error: Exception) {
+                            android.util.Log.w("AutoSignScheduler", "first-open sign failed", error)
+                        }
+                    }
+                }
             }
         }
     }
@@ -657,9 +667,6 @@ class MainActivityV2 : BaseComposeActivity() {
             },
         )
         LaunchedEffect(Unit) {
-            if (appPreferences.autoSign && !isIgnoringBatteryOptimizations() && !appPreferences.ignoreBatteryOptimizationsDialog) {
-                okSignAlertDialogState.show()
-            }
             onGlobalEvent<GlobalEvent.StartSelectImages> {
                 pickMediasLauncher.launch(
                     PickMediasRequest(it.id, it.maxCount, it.mediaType)

@@ -181,12 +181,12 @@
     <string name="title_report">举报</string>
     <string name="tip_empty">这里什么都没有</string>
     <string name="title_auto_sign">自动签到</string>
-    <string name="summary_auto_sign">开启后，将每天定时运行一键签到</string>
-    <string name="summary_auto_sign_on">自动签到已开启</string>
+    <string name="summary_auto_sign">每天首次打开应用时在后台签到，可在首页查看进度</string>
+    <string name="summary_auto_sign_on">已开启 · 每天首次打开时自动签到，各账号分别记录</string>
     <string name="summary_auto_sign_time">当前设置为 %1$s</string>
     <string name="toast_auto_sign_scheduled">已开启每日 %1$s 自动签到</string>
     <string name="toast_auto_sign_disabled">已关闭自动签到</string>
-    <string name="tip_auto_sign">请允许 FluxTie 的自启动并忽略“电池优化”，否则可能无法正常唤醒签到。\n若使用的是 MIUI 等国产定制 UI，你还需要在系统设置中进行相应修改。</string>
+    <string name="tip_auto_sign">自动签到从每天首次打开应用时开始，由系统在后台继续，无需自启动或定时唤醒权限。若系统限制后台运行，任务可能暂停，可在首页重试；忽略电池优化有助于离开应用后继续完成签到。</string>
     <string name="title_forum">%1$s吧</string>
     <string name="title_topic">#%1$s#</string>
     <string name="topic_index">贴吧话题榜 No.%1$d</string>

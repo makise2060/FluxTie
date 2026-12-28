@@ -43,17 +43,7 @@ object TiebaUtil {
         }
     }
 
-    fun initAutoSign(
-        context: Context,
-        autoSignOverride: Boolean? = null,
-        autoSignTimeOverride: String? = null,
-        allowCompensate: Boolean = true,
-    ): AutoSignScheduleDecision = AutoSignScheduler.syncSchedule(
-        context = context,
-        autoSignOverride = autoSignOverride,
-        autoSignTimeOverride = autoSignTimeOverride,
-        allowCompensate = allowCompensate,
-    )
+    suspend fun initAutoSign(context: Context) = AutoSignScheduler.onAppOpened(context)
 
     /** 后台自动触发签到：走 JobScheduler，合法绕过 Android 12+ 后台启动前台服务限制。 */
     @JvmStatic
@@ -69,6 +59,7 @@ object TiebaUtil {
     fun startSign(context: Context) {
         val intent = Intent(context, OKSignService::class.java)
             .setAction(OKSignService.ACTION_START_SIGN)
+            .putExtra(com.huanchengfly.tieba.post.services.OKSignJobService.EXTRA_ACCOUNT_UID, AccountUtil.currentAccount?.uid)
         try {
             ContextCompat.startForegroundService(context, intent)
         } catch (e: Exception) {

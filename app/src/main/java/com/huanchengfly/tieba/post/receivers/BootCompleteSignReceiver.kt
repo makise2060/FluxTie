@@ -5,7 +5,7 @@ import android.content.Context
 import android.content.Intent
 import android.util.Log
 import com.huanchengfly.tieba.post.utils.AccountUtil
-import com.huanchengfly.tieba.post.utils.TiebaUtil
+import com.huanchengfly.tieba.post.utils.AutoSignScheduler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -18,7 +18,7 @@ class BootCompleteSignReceiver : BroadcastReceiver() {
         CoroutineScope(Dispatchers.IO).launch {
             try {
                 AccountUtil.awaitAccountsLoaded()
-                TiebaUtil.initAutoSign(appContext)
+                AutoSignScheduler.cancelLegacySchedules(appContext)
             } catch (e: Throwable) {
                 Log.e(TAG, "boot auto sign init failed", e)
             } finally {

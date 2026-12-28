@@ -21,7 +21,6 @@ import androidx.compose.material.icons.outlined.BrowseGallery
 import androidx.compose.material.icons.outlined.Cancel
 import androidx.compose.material.icons.outlined.OfflinePin
 import androidx.compose.material.icons.outlined.Speed
-import androidx.compose.material.icons.outlined.WatchLater
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -38,35 +37,27 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
-import androidx.datastore.preferences.core.booleanPreferencesKey
 import com.huanchengfly.tieba.post.ui.page.settings.components.settingsListContentPadding
 import com.huanchengfly.tieba.post.R
-import com.huanchengfly.tieba.post.collectPreferenceAsState
-import com.huanchengfly.tieba.post.dataStore
 import com.huanchengfly.tieba.post.ui.common.theme.compose.ExtendedTheme
 import com.huanchengfly.tieba.post.ui.page.settings.components.AppearanceCard
 import com.huanchengfly.tieba.post.ui.page.settings.components.CardDivider
 import com.huanchengfly.tieba.post.ui.page.settings.components.SectionLabel
 import com.huanchengfly.tieba.post.ui.page.settings.components.SettingRow
 import com.huanchengfly.tieba.post.ui.page.settings.components.SwitchSettingRow
-import com.huanchengfly.tieba.post.ui.page.settings.components.TimePickerSettingRow
 import com.huanchengfly.tieba.post.ui.page.settings.components.TipCard
 import com.huanchengfly.tieba.post.ui.widgets.compose.BackNavigationIcon
 import com.huanchengfly.tieba.post.ui.widgets.compose.LocalSnackbarHostState
 import com.huanchengfly.tieba.post.ui.widgets.compose.MyScaffold
 import com.huanchengfly.tieba.post.ui.widgets.compose.TitleCentredToolbar
-import com.huanchengfly.tieba.post.utils.AutoSignScheduler
 import com.huanchengfly.tieba.post.utils.SignForumFilter
-import com.huanchengfly.tieba.post.utils.TiebaUtil
 import com.huanchengfly.tieba.post.utils.appPreferences
 import com.huanchengfly.tieba.post.utils.isIgnoringBatteryOptimizations
 import com.huanchengfly.tieba.post.utils.powerManager
 import com.huanchengfly.tieba.post.utils.requestIgnoreBatteryOptimizations
 import com.ramcosta.composedestinations.annotation.Destination
 import com.ramcosta.composedestinations.navigation.DestinationsNavigator
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 
 /** 一键签到设置：卡片式分组（签到行为 / 后台运行） */
 @Destination
@@ -93,11 +84,6 @@ fun OKSignSettingsPage(
             mutableStateOf(context.appPreferences.oksignForumBlacklist.orEmpty())
         }
         val blacklistCount = remember(blacklistText) { SignForumFilter.parse(blacklistText).size }
-        // 自动签到开启后时间选择行才可用（替代旧 PrefsScreen 的 depend）
-        val autoSignEnabled by context.dataStore.collectPreferenceAsState(
-            key = booleanPreferencesKey("auto_sign"),
-            defaultValue = false
-        )
         LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
@@ -149,65 +135,7 @@ fun OKSignSettingsPage(
                         onClick = { editingBlacklist = true }
                     )
                     CardDivider()
-                    SwitchSettingRow(
-                        icon = Icons.Outlined.OfflinePin,
-                        title = stringResource(id = R.string.title_auto_sign),
-                        summaryOn = stringResource(id = R.string.summary_auto_sign_on),
-                        summaryOff = stringResource(id = R.string.summary_auto_sign),
-                        key = "auto_sign",
-                        defaultValue = false,
-                        onCheckedChange = { enabled ->
-                            coroutineScope.launch {
-                                val timeStr = withContext(Dispatchers.IO) {
-                                    val t = context.appPreferences.autoSignTime ?: "09:00"
-                                    TiebaUtil.initAutoSign(
-                                        context = context,
-                                        autoSignOverride = enabled,
-                                        autoSignTimeOverride = t,
-                                    )
-                                    t
-                                }
-                                val (h, m) = AutoSignScheduler.parseHourMinute(timeStr)
-                                val msg = if (enabled) {
-                                    context.getString(
-                                        R.string.toast_auto_sign_scheduled,
-                                        AutoSignScheduler.formatHourMinute(h, m)
-                                    )
-                                } else {
-                                    context.getString(R.string.toast_auto_sign_disabled)
-                                }
-                                snackbarHostState.showSnackbar(msg)
-                            }
-                        }
-                    )
-                    CardDivider()
-                    TimePickerSettingRow(
-                        icon = Icons.Outlined.WatchLater,
-                        title = stringResource(id = R.string.title_auto_sign_time),
-                        key = "auto_sign_time",
-                        defaultValue = "09:00",
-                        summary = { context.getString(R.string.summary_auto_sign_time, it) },
-                        dialogTitle = stringResource(id = R.string.title_auto_sign_time),
-                        enabled = autoSignEnabled,
-                        onValueChange = { newTime ->
-                            coroutineScope.launch {
-                                withContext(Dispatchers.IO) {
-                                    TiebaUtil.initAutoSign(
-                                        context = context,
-                                        autoSignOverride = true,
-                                        autoSignTimeOverride = newTime,
-                                    )
-                                }
-                                val (h, m) = AutoSignScheduler.parseHourMinute(newTime)
-                                snackbarHostState.showSnackbar(
-                                    context.getString(
-                                        R.string.toast_auto_sign_scheduled,
-                                        AutoSignScheduler.formatHourMinute(h, m)
-                                    )
-                                )
-                            }
-                        }
-                    )
+                    AutoSignSettingRow()
                 }
             }
 

@@ -37,6 +37,7 @@ class OKSignService : IntentService(TAG) {
                 OKSignCoordinator.executeSign(
                     context = applicationContext,
                     isAuto = false,
+                    accountUid = intent.getStringExtra(OKSignJobService.EXTRA_ACCOUNT_UID),
                 )
             }
             ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_DETACH)

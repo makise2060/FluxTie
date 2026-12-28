@@ -6,139 +6,117 @@ import android.app.job.JobScheduler
 import android.app.job.JobService
 import android.content.ComponentName
 import android.content.Context
+import android.os.Build
 import android.os.PersistableBundle
 import android.util.Log
 import com.huanchengfly.tieba.post.utils.AccountUtil
+import com.huanchengfly.tieba.post.utils.AutoSignDashboard
 import com.huanchengfly.tieba.post.utils.AutoSignScheduler
 import com.huanchengfly.tieba.post.utils.OKSignCoordinator
 import com.huanchengfly.tieba.post.utils.appPreferences
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 
-/**
- * 后台安全签到 JobService：
- *
- * 在 Android 12+ (targetSdk 37) 下，后台 BroadcastReceiver（闹钟/开机/Tasker 广播）
- * 启动前台服务会直接抛出 ForegroundServiceStartNotAllowedException；
- * 通过系统 JobScheduler 调度网络任务可合法在后台完成全部签到，不受 FGS 后台限制且具备断网等待恢复能力。
- */
 class OKSignJobService : JobService() {
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private var runningJob: Job? = null
 
     override fun onStartJob(params: JobParameters): Boolean {
+        if (params.jobId == JOB_ID_SCHEDULED) return false
         val forceSign = params.extras.getInt(EXTRA_FORCE_SIGN, 0) == 1
-        val fromSchedule = params.jobId == JOB_ID_SCHEDULED
-        Log.i(TAG, "onStartJob: jobId=${params.jobId}, forceSign=$forceSign, fromSchedule=$fromSchedule")
-
+        val firstOpen = params.extras.getBoolean(EXTRA_FIRST_OPEN, false)
+        val uid = params.extras.getString(EXTRA_ACCOUNT_UID)
         runningJob = serviceScope.launch {
-            var needsReschedule = false
             try {
                 AccountUtil.awaitAccountsLoaded()
-                if (!AccountUtil.isLoggedIn()) {
-                    Log.i(TAG, "skip sign job: not logged in")
-                    if (forceSign) {
-                        OKSignCoordinator.notifyNotLoggedIn(applicationContext)
-                    }
+                val account = AccountUtil.currentAccount
+                if (account == null) {
+                    if (forceSign) OKSignCoordinator.notifyNotLoggedIn(applicationContext)
                     return@launch
                 }
-                if (!forceSign && AutoSignScheduler.hasSignedToday(applicationContext.appPreferences.signDay)) {
-                    Log.i(TAG, "skip auto sign job: already signed today")
-                    return@launch
-                }
-                val success = OKSignCoordinator.executeSign(
-                    context = applicationContext,
-                    isAuto = !forceSign,
-                )
-                if (!success && !forceSign) {
-                    needsReschedule = true
-                }
-            } catch (e: Throwable) {
-                Log.e(TAG, "sign job failed", e)
-                if (!forceSign) {
-                    needsReschedule = true
-                }
+                if (uid != null && uid != account.uid) return@launch
+                if (firstOpen && (!applicationContext.appPreferences.autoSign ||
+                    params.extras.getInt(EXTRA_DATE, 0) != AutoSignScheduler.todayDateKey())) return@launch
+                if (!forceSign && AutoSignDashboard.current(applicationContext, account.uid).completed) return@launch
+                OKSignCoordinator.executeSign(applicationContext, isAuto = !forceSign, accountUid = account.uid)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                Log.e(TAG, "sign job failed", error)
             } finally {
-                // 先调用 jobFinished 结束当前任务，再以同 jobId 预约下一日兜底任务，
-                // 避免系统因 jobId 冲突立即回调 onStopJob 取消正在收尾的任务。
-                val shouldSystemBackoff = needsReschedule && !fromSchedule
-                jobFinished(params, shouldSystemBackoff)
-                if (fromSchedule && applicationContext.appPreferences.autoSign) {
-                    withContext(NonCancellable) {
-                        AutoSignScheduler.scheduleNextDayOnly(applicationContext)
-                    }
-                }
+                jobFinished(params, false)
             }
         }
         return true
     }
 
     override fun onStopJob(params: JobParameters): Boolean {
-        Log.w(TAG, "onStopJob: jobId=${params.jobId}")
         runningJob?.cancel()
-        return true
+        val uid = params.extras.getString(EXTRA_ACCOUNT_UID)
+        return uid == AccountUtil.currentAccount?.uid &&
+            (!params.extras.getBoolean(EXTRA_FIRST_OPEN, false) || applicationContext.appPreferences.autoSign)
     }
 
     override fun onDestroy() {
-        super.onDestroy()
         serviceScope.cancel()
+        super.onDestroy()
     }
 
     companion object {
         private const val TAG = "OKSignJobService"
         private const val EXTRA_FORCE_SIGN = "force_sign"
+        private const val EXTRA_FIRST_OPEN = "first_open"
+        private const val EXTRA_DATE = "date"
+        const val EXTRA_ACCOUNT_UID = "account_uid"
         private const val JOB_ID_IMMEDIATE = 900101
         private const val JOB_ID_SCHEDULED = 900102
 
-        fun enqueueImmediate(context: Context, forceSign: Boolean) {
+        fun enqueueImmediate(
+            context: Context,
+            forceSign: Boolean,
+            accountUid: String? = AccountUtil.currentAccount?.uid,
+            firstOpen: Boolean = false,
+        ): Boolean {
+            if (accountUid.isNullOrBlank()) return false
             val appContext = context.applicationContext
-            val scheduler = appContext.getSystemService(Context.JOB_SCHEDULER_SERVICE) as? JobScheduler ?: return
+            val scheduler = appContext.getSystemService(JobScheduler::class.java) ?: return false
             val extras = PersistableBundle().apply {
                 putInt(EXTRA_FORCE_SIGN, if (forceSign) 1 else 0)
+                putBoolean(EXTRA_FIRST_OPEN, firstOpen)
+                putString(EXTRA_ACCOUNT_UID, accountUid)
+                putInt(EXTRA_DATE, AutoSignScheduler.todayDateKey())
             }
-            val jobInfo = JobInfo.Builder(
-                JOB_ID_IMMEDIATE,
-                ComponentName(appContext, OKSignJobService::class.java)
-            )
+            val builder = JobInfo.Builder(JOB_ID_IMMEDIATE, ComponentName(appContext, OKSignJobService::class.java))
                 .setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY)
-                .setOverrideDeadline(15_000L)
                 .setExtras(extras)
-                .build()
-            val result = scheduler.schedule(jobInfo)
-            Log.i(TAG, "enqueueImmediate(forceSign=$forceSign) -> result=$result")
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) builder.setExpedited(true)
+            var result = scheduler.schedule(builder.build())
+            if (result != JobScheduler.RESULT_SUCCESS && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                result = scheduler.schedule(builder.setExpedited(false).build())
+            }
+            Log.i(TAG, "enqueue sign: firstOpen=" + firstOpen + ", result=" + result)
+            return result == JobScheduler.RESULT_SUCCESS
         }
 
-        fun schedulePeriodicFallback(context: Context, delayMillis: Long) {
-            val appContext = context.applicationContext
-            val scheduler = appContext.getSystemService(Context.JOB_SCHEDULER_SERVICE) as? JobScheduler ?: return
-            val safeDelay = delayMillis.coerceAtLeast(1_000L)
-            val extras = PersistableBundle().apply {
-                putInt(EXTRA_FORCE_SIGN, 0)
-            }
-            val jobInfo = JobInfo.Builder(
-                JOB_ID_SCHEDULED,
-                ComponentName(appContext, OKSignJobService::class.java)
-            )
-                .setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY)
-                .setMinimumLatency(safeDelay)
-                .setOverrideDeadline(safeDelay + 30 * 60 * 1000L)
-                .setPersisted(true)
-                .setExtras(extras)
-                .build()
-            val result = scheduler.schedule(jobInfo)
-            Log.i(TAG, "schedulePeriodicFallback(delayMs=$safeDelay) -> result=$result")
+        fun hasPending(context: Context, uid: String): Boolean =
+            context.getSystemService(JobScheduler::class.java)?.getPendingJob(JOB_ID_IMMEDIATE)
+                ?.extras?.getString(EXTRA_ACCOUNT_UID) == uid
+
+        fun cancelAutomatic(context: Context): String? {
+            val scheduler = context.getSystemService(JobScheduler::class.java) ?: return null
+            val pending = scheduler.getPendingJob(JOB_ID_IMMEDIATE) ?: return null
+            if (!pending.extras.getBoolean(EXTRA_FIRST_OPEN, false)) return null
+            scheduler.cancel(JOB_ID_IMMEDIATE)
+            return pending.extras.getString(EXTRA_ACCOUNT_UID)
         }
 
         fun cancelScheduled(context: Context) {
-            val scheduler = context.applicationContext
-                .getSystemService(Context.JOB_SCHEDULER_SERVICE) as? JobScheduler ?: return
-            scheduler.cancel(JOB_ID_SCHEDULED)
+            context.applicationContext.getSystemService(JobScheduler::class.java)?.cancel(JOB_ID_SCHEDULED)
         }
     }
 }

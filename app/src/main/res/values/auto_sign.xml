@@ -1,0 +1,31 @@
+<resources>
+    <string name="auto_sign_enable_title">开启每日自动签到？</string>
+    <string name="auto_sign_enable_body">每天第一次打开 FluxTie 时，自动为当前账号关注的贴吧签到，开启后今天就会开始。切换账号时分别记录进度，不会重复触发当天的任务。
+
+不用设置签到时间，也不需要允许定时唤醒。首页右上角可查看已签、未签和异常；关闭应用可能让系统暂停任务，可在首页手动重试。</string>
+    <string name="auto_sign_enable_action">开启并开始签到</string>
+    <string name="auto_sign_enable_after_login_action">开启，登录后生效</string>
+    <string name="auto_sign_enable_body_after_login">登录贴吧账号后，每天首次打开 FluxTie 时自动为当前账号关注的贴吧签到；当天只触发一次，各账号分别记录。无需设置签到时间或允许定时唤醒。首页右上角可查看进度，遇到异常可手动重试。</string>
+    <string name="auto_sign_enabled_after_login">已开启 · 登录账号后自动生效</string>
+    <string name="auto_sign_needs_retry">签到待重试</string>
+    <string name="auto_sign_once">仅这次签到</string>
+    <string name="auto_sign_enabled_first_open">已开启每日首次打开自动签到</string>
+    <string name="auto_sign_interrupted">签到暂未完成，可重试未签的贴吧</string>
+    <string name="auto_sign_schedule_failed">暂时无法启动后台签到，请从首页重试</string>
+    <string name="auto_sign_status_title">今日签到</string>
+    <string name="auto_sign_status_description">查看今日签到进度</string>
+    <string name="auto_sign_running">自动签到中</string>
+    <string name="auto_sign_manual_running">签到中</string>
+    <string name="auto_sign_waiting_network">等待网络与系统调度</string>
+    <string name="auto_sign_signed_count">已签 %1$d</string>
+    <string name="auto_sign_pending_count">未签 %1$d</string>
+    <string name="auto_sign_failed_count">异常 %1$d</string>
+    <string name="auto_sign_pending_label">未签</string>
+    <string name="auto_sign_failed_label">异常</string>
+    <string name="auto_sign_state_description">已签 %1$d 个吧，未签 %2$d 个吧，异常 %3$d 个吧</string>
+    <string name="auto_sign_counts_scope">统计当前账号关注的贴吧，跳过名单中的贴吧不计入。异常包括暂时无法签到的贴吧，未签包括尚未执行的贴吧。</string>
+    <string name="auto_sign_idle">尚未开始</string>
+    <string name="auto_sign_finished">签到已完成</string>
+    <string name="auto_sign_retry">重试未签到的吧</string>
+    <string name="auto_sign_start_now">立即签到</string>
+</resources>

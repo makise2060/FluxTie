@@ -36,12 +36,14 @@ import androidx.compose.material.Icon
 import androidx.compose.material.MaterialTheme
 import androidx.compose.material.Surface
 import androidx.compose.material.Text
+import androidx.compose.material3.DropdownMenu as MaterialDropdownMenu
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.ViewAgenda
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.pullrefresh.pullRefresh
 import androidx.compose.material.pullrefresh.rememberPullRefreshState
 import androidx.compose.runtime.Composable
@@ -89,6 +91,7 @@ import com.huanchengfly.tieba.post.ui.page.destinations.ForumPageDestination
 import com.huanchengfly.tieba.post.ui.page.main.LocalMainBottomInsets
 import com.huanchengfly.tieba.post.ui.page.destinations.LoginPageDestination
 import com.huanchengfly.tieba.post.ui.page.destinations.SearchPageDestination
+import com.huanchengfly.tieba.post.ui.page.destinations.OKSignSettingsPageDestination
 import com.huanchengfly.tieba.post.ui.page.main.LocalShowMainPageSearch
 import com.huanchengfly.tieba.post.ui.widgets.compose.ActionItem
 import com.huanchengfly.tieba.post.ui.widgets.compose.EmptyIllustration
@@ -457,18 +460,29 @@ fun HomePage(
                             viewModel.send(HomeUiIntent.Refresh)
                         }
                     }
-                    ActionItem(
-                        icon = ImageVector.vectorResource(id = R.drawable.ic_oksign),
-                        contentDescription = stringResource(id = R.string.title_oksign)
-                    ) {
-                        TiebaUtil.startSign(context)
-                    }
-                    ActionItem(
-                        icon = Icons.Outlined.ViewAgenda,
-                        contentDescription = stringResource(id = R.string.title_switch_list_single)
-                    ) {
-                        context.appPreferences.listSingle = !listSingle
-                        listSingle = !listSingle
+                    if (account != null) HomeAutoSignStatus(
+                        uid = account.uid,
+                        onManualSign = { TiebaUtil.startSign(context) },
+                        onSettings = { navigator.navigate(OKSignSettingsPageDestination) },
+                    )
+                    val actionsMenu = rememberMenuState()
+                    Box {
+                        ActionItem(Icons.Rounded.MoreVert, stringResource(R.string.btn_more)) { actionsMenu.show() }
+                        MaterialDropdownMenu(
+                            expanded = actionsMenu.expanded,
+                            onDismissRequest = { actionsMenu.dismiss() },
+                            shape = RoundedCornerShape(20.dp),
+                            containerColor = ExtendedTheme.colors.card,
+                        ) {
+                            DropdownMenuItem(onClick = {
+                                context.appPreferences.listSingle = !listSingle
+                                listSingle = !listSingle
+                                actionsMenu.dismiss()
+                            }) {
+                                Icon(Icons.Outlined.ViewAgenda, null, tint = ExtendedTheme.colors.textSecondary)
+                                Text(stringResource(R.string.title_switch_list_single), Modifier.padding(start = 12.dp), color = ExtendedTheme.colors.text)
+                            }
+                        }
                     }
                 }
             )

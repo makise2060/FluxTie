@@ -1,0 +1,59 @@
+<resources>
+    <string name="thread_tools_menu_search">帖内查找</string>
+    <string name="thread_tools_menu_locate">楼层 / 回帖定位</string>
+    <string name="thread_tools_menu_export">导出 Markdown</string>
+    <string name="thread_tools_menu_stats">帖内统计</string>
+
+    <string name="thread_tools_scope_loaded">仅处理当前已加载内容；未加载或已删除的内容不会发起网络请求</string>
+    <string name="thread_tools_scope_see_lz">当前为「只看楼主」，已加载内容不代表整帖</string>
+    <string name="thread_tools_unknown_floor">未知楼层</string>
+
+    <string name="thread_tools_search_title">帖内查找</string>
+    <string name="thread_tools_search_hint">搜索已加载正文</string>
+    <string name="thread_tools_search_idle">输入关键词，搜索当前已加载的主楼、楼层与楼中楼文字</string>
+    <string name="thread_tools_search_no_result">当前已加载内容中未找到“%1$s”；未加载或已删除内容不会联网查询</string>
+    <string name="thread_tools_search_count">第 %1$d / %2$d 条 · 共 %3$d 条</string>
+    <string name="thread_tools_search_prev">上一处</string>
+    <string name="thread_tools_search_next">下一处</string>
+    <string name="thread_tools_search_source_first">主楼</string>
+    <string name="thread_tools_search_source_reply">第 %1$d 楼</string>
+    <string name="thread_tools_search_source_sub">第 %1$d 楼 · 楼中楼</string>
+
+    <string name="thread_tools_locate_title">楼层 / 回帖定位</string>
+    <string name="thread_tools_locate_mode_floor">楼层号</string>
+    <string name="thread_tools_locate_mode_post">回帖 ID</string>
+    <string name="thread_tools_locate_hint_floor">输入楼层号</string>
+    <string name="thread_tools_locate_hint_post">输入回帖 ID</string>
+    <string name="thread_tools_locate_invalid">请输入有效的正整数</string>
+    <string name="thread_tools_locate_not_found_floor">当前已加载内容中没有第 %1$d 楼；可能尚未加载或已删除</string>
+    <string name="thread_tools_locate_not_found_post">当前已加载内容中没有回帖 ID %1$s；可能尚未加载或已删除</string>
+    <string name="thread_tools_locate_stale">当前列表状态已变化，未能定位到该楼</string>
+
+    <string name="thread_tools_export_title">导出 Markdown</string>
+    <string name="thread_tools_export_hint">仅导出当前已加载正文；未加载或已删除内容不包含，图片使用原链。</string>
+    <string name="thread_tools_export_summary">当前已加载：主楼 %1$d 层、回复 %2$d 层、楼中楼 %3$d 条</string>
+    <string name="thread_tools_export_author_summary">其中楼主：主楼 %1$d 层、回复 %2$d 层、楼中楼 %3$d 条</string>
+    <string name="thread_tools_export_all">导出已加载整帖</string>
+    <string name="thread_tools_export_author">仅导出楼主</string>
+    <string name="thread_tools_export_success">Markdown 已导出</string>
+    <string name="thread_tools_export_failed">导出失败：%1$s</string>
+    <string name="thread_tools_export_unknown_error">未知错误</string>
+    <string name="thread_tools_export_no_content">当前没有可导出的已加载正文</string>
+    <string name="thread_tools_export_file_all">FluxTie-%1$s-整帖.md</string>
+    <string name="thread_tools_export_file_author">FluxTie-%1$s-楼主.md</string>
+
+    <string name="thread_tools_stats_title">帖内统计</string>
+    <string name="thread_tools_stats_scope">仅统计当前已加载内容：主楼 %1$d 层、回复 %2$d 层、楼中楼 %3$d 条</string>
+    <string name="thread_tools_stats_participants">参与人数：%1$d 人</string>
+    <string name="thread_tools_stats_missing_author">%1$d 条缺少作者信息，未计入参与人数</string>
+    <string name="thread_tools_stats_hourly">24 小时回复分布</string>
+    <string name="thread_tools_stats_hourly_peak">高峰 %1$d 时，共 %2$d 条</string>
+    <string name="thread_tools_stats_no_time">暂无已加载回复时间数据</string>
+    <string name="thread_tools_stats_missing_time">%1$d 条回复缺少时间，未计入分布</string>
+    <string name="thread_tools_stats_hot">热门楼</string>
+    <string name="thread_tools_stats_hot_rule">按点赞数、楼中楼数、楼层号排序</string>
+    <string name="thread_tools_stats_hot_item">第 %1$d 楼 · 赞 %2$d · 楼中楼 %3$d</string>
+    <string name="thread_tools_stats_hot_unknown_item">未知楼层 · 赞 %1$d · 楼中楼 %2$d</string>
+    <string name="thread_tools_stats_server_marks">服务端标记：热门 %1$d · 高赞 %2$d · 精彩 %3$d</string>
+    <string name="thread_tools_stats_empty">暂无已加载回复</string>
+</resources>

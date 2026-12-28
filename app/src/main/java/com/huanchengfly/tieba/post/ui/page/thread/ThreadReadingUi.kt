@@ -1,0 +1,197 @@
+package com.huanchengfly.tieba.post.ui.page.thread
+
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.Icon
+import androidx.compose.material.IconButton
+import androidx.compose.material.LinearProgressIndicator
+import androidx.compose.material.MaterialTheme
+import androidx.compose.material.Surface
+import androidx.compose.material.Text
+import androidx.compose.material.TextButton
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.KeyboardArrowDown
+import androidx.compose.material.icons.rounded.KeyboardArrowUp
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import com.huanchengfly.tieba.post.R
+import com.huanchengfly.tieba.post.api.models.protos.ThreadInfo
+import com.huanchengfly.tieba.post.api.models.protos.abstractText
+import com.huanchengfly.tieba.post.ui.common.theme.compose.ExtendedTheme
+import com.huanchengfly.tieba.post.ui.widgets.compose.BackNavigationIcon
+import com.huanchengfly.tieba.post.ui.widgets.compose.EmptyIllustration
+import com.huanchengfly.tieba.post.ui.widgets.compose.EmptyState
+import com.huanchengfly.tieba.post.ui.widgets.compose.TitleCentredToolbar
+import com.huanchengfly.tieba.post.ui.widgets.compose.dockShell
+import kotlinx.coroutines.launch
+import top.yukonga.miuix.kmp.blur.Backdrop
+import top.yukonga.miuix.kmp.blur.isRuntimeShaderSupported
+
+internal data class ThreadEntryPreview(val title: String, val author: String, val forum: String, val summary: String)
+
+internal fun ThreadInfo.entryPreview(expectedId: Long): ThreadEntryPreview? {
+    if (expectedId <= 0L || (threadId.takeIf { it > 0L } ?: id) != expectedId) return null
+    val summary = sequenceOf(richAbstract, firstPostContent).map { blocks ->
+        blocks.asSequence().filter { it.type == 0 || it.type == 40 }
+            .map { it.text }.joinToString("").trim()
+    }.firstOrNull { it.isNotBlank() } ?: _abstract.abstractText.trim()
+    if (title.isBlank() && summary.isBlank()) return null
+    return ThreadEntryPreview(
+        title = title.trim().take(200),
+        author = author?.let { it.nameShow.ifBlank { it.name } }.orEmpty(),
+        forum = forumInfo?.name.orEmpty().ifBlank { forumName },
+        summary = summary.take(360),
+    )
+}
+
+@Composable
+internal fun ThreadEntryPreviewContent(preview: ThreadEntryPreview, onBack: () -> Unit) {
+    Column(modifier = Modifier.fillMaxSize()) {
+        TitleCentredToolbar(
+            title = { Text(preview.forum) },
+            navigationIcon = { BackNavigationIcon(onBackPressed = onBack) },
+        )
+        Column(Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            if (preview.title.isNotBlank()) Text(preview.title, style = MaterialTheme.typography.h6, fontWeight = FontWeight.Bold)
+            if (preview.author.isNotBlank()) Text(preview.author, color = ExtendedTheme.colors.textSecondary)
+            if (preview.summary.isNotBlank()) Text(preview.summary, style = MaterialTheme.typography.body1)
+            LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+            Text(stringResource(R.string.thread_entry_loading), style = MaterialTheme.typography.caption)
+        }
+    }
+}
+
+internal fun floorStep(floors: List<Int>, current: Int, forward: Boolean): Int? =
+    if (forward) floors.filter { it > current }.minOrNull() else floors.filter { it < current }.maxOrNull()
+
+@Composable
+internal fun ThreadFloorNavigator(
+    listState: LazyListState,
+    document: ThreadToolDocument,
+    backdrop: Backdrop,
+    onLocate: (ThreadToolLocation) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val loadedPosts = remember(document) {
+        document.allLoadedPosts.filter { it.floor > 0 }.associateBy { it.postId }
+    }
+    val currentFloor by remember(listState, loadedPosts) {
+        derivedStateOf {
+            listState.layoutInfo.visibleItemsInfo.firstNotNullOfOrNull { item ->
+                val key = item.key as? String ?: return@firstNotNullOfOrNull null
+                if (!key.startsWith("Post_") && !key.startsWith("LatestPost_")) return@firstNotNullOfOrNull null
+                key.substringAfter('_').toLongOrNull()?.let { loadedPosts[it]?.floor }
+            } ?: 1
+        }
+    }
+    val floors = remember(loadedPosts) { loadedPosts.values.map { it.floor } }
+    val previous = remember(floors, currentFloor) { floorStep(floors, currentFloor, false) }
+    val next = remember(floors, currentFloor) { floorStep(floors, currentFloor, true) }
+    val haptics = LocalHapticFeedback.current
+    Row(
+        modifier = modifier.dockShell(backdrop, ExtendedTheme.colors, isRuntimeShaderSupported()).clip(CircleShape),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        IconButton(enabled = previous != null, onClick = {
+            previous?.let(document::findFloor)?.let {
+                haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                onLocate(it)
+            }
+        }) {
+            Icon(Icons.Rounded.KeyboardArrowUp, stringResource(R.string.thread_previous_floor))
+        }
+        Text(stringResource(R.string.tip_post_floor, currentFloor), style = MaterialTheme.typography.caption)
+        IconButton(enabled = next != null, onClick = {
+            next?.let(document::findFloor)?.let {
+                haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                onLocate(it)
+            }
+        }) {
+            Icon(Icons.Rounded.KeyboardArrowDown, stringResource(R.string.thread_next_floor))
+        }
+    }
+}
+
+@Composable
+internal fun ThreadAuthorReader(document: ThreadToolDocument, onClose: () -> Unit) {
+    val posts = remember(document) {
+        val selection = document.exportSelection(ThreadExportScope.THREAD_AUTHOR_ONLY)
+        (listOfNotNull(selection.firstPost) + selection.replies).sortedBy { it.floor }
+    }
+    var directory by remember { mutableStateOf(false) }
+    val listState = rememberLazyListState()
+    val scope = rememberCoroutineScope()
+    Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        Surface(modifier = Modifier.fillMaxSize(), color = ExtendedTheme.colors.background) {
+            Column {
+                TitleCentredToolbar(
+                    title = { Text(stringResource(R.string.thread_author_reader)) },
+                    navigationIcon = { BackNavigationIcon(onBackPressed = onClose) },
+                    actions = {
+                        TextButton(onClick = { directory = !directory }, enabled = posts.isNotEmpty()) {
+                            Text(stringResource(if (directory) R.string.thread_reader_text else R.string.thread_reader_directory))
+                        }
+                    },
+                )
+                if (posts.isEmpty()) {
+                    EmptyState(title = stringResource(R.string.thread_reader_empty), illustration = EmptyIllustration.Box)
+                } else if (directory) {
+                    LazyColumn(contentPadding = PaddingValues(16.dp)) {
+                        itemsIndexed(posts) { index, post ->
+                            Column(Modifier.fillMaxWidth().clickable {
+                                directory = false
+                                scope.launch { listState.scrollToItem(index + 1) }
+                            }.padding(vertical = 14.dp)) {
+                                Text(stringResource(R.string.tip_post_floor, post.floor), fontWeight = FontWeight.Medium)
+                                Text(post.content.plainText.take(60), color = ExtendedTheme.colors.textSecondary, maxLines = 2)
+                            }
+                        }
+                    }
+                } else {
+                    LazyColumn(
+                        state = listState,
+                        contentPadding = PaddingValues(20.dp),
+                        verticalArrangement = Arrangement.spacedBy(24.dp),
+                    ) {
+                        item {
+                            Text(document.title, style = MaterialTheme.typography.h6, fontWeight = FontWeight.Bold)
+                            Text(stringResource(R.string.thread_reader_scope), color = ExtendedTheme.colors.textSecondary)
+                        }
+                        itemsIndexed(posts) { _, post ->
+                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Text(stringResource(R.string.tip_post_floor, post.floor), fontWeight = FontWeight.Medium)
+                                Text(post.content.plainText.ifEmpty { stringResource(R.string.thread_reader_no_text) })
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

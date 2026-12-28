@@ -1,6 +1,8 @@
 package com.huanchengfly.tieba.post.ui.page.thread
 
 import android.util.Log
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.animateFloatAsState
@@ -59,9 +61,13 @@ import androidx.compose.material.icons.rounded.Face6
 import androidx.compose.material.icons.rounded.FaceRetouchingOff
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.FavoriteBorder
+import androidx.compose.material.icons.rounded.Info
+import androidx.compose.material.icons.rounded.KeyboardArrowDown
+import androidx.compose.material.icons.rounded.LocationOn
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.Report
 import androidx.compose.material.icons.rounded.RocketLaunch
+import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material.icons.rounded.StarBorder
@@ -102,7 +108,6 @@ import com.huanchengfly.tieba.post.App
 import com.huanchengfly.tieba.post.R
 import com.huanchengfly.tieba.post.api.TiebaApi
 import com.huanchengfly.tieba.post.api.booleanToString
-import com.huanchengfly.tieba.post.api.models.protos.PollInfo
 import com.huanchengfly.tieba.post.api.models.protos.Post
 import com.huanchengfly.tieba.post.api.models.protos.SimpleForum
 import com.huanchengfly.tieba.post.api.models.protos.SubPostList
@@ -127,6 +132,7 @@ import com.huanchengfly.tieba.post.ui.common.PbContentRender
 import com.huanchengfly.tieba.post.ui.common.PicContentRender
 import com.huanchengfly.tieba.post.ui.common.PbContentText
 import com.huanchengfly.tieba.post.ui.common.PicWaterfallContentRender
+import com.huanchengfly.tieba.post.ui.common.anim.LocalReducedMotion
 import com.huanchengfly.tieba.post.ui.common.theme.compose.ExtendedTheme
 import com.huanchengfly.tieba.post.ui.common.theme.compose.invertChipBackground
 import com.huanchengfly.tieba.post.ui.common.theme.compose.invertChipContent
@@ -187,6 +193,7 @@ import com.huanchengfly.tieba.post.ui.widgets.compose.states.ThreadPageSkeleton
 import com.huanchengfly.tieba.post.utils.AccountUtil.LocalAccount
 import com.huanchengfly.tieba.post.utils.DateTimeUtils.getRelativeTimeString
 import com.huanchengfly.tieba.post.utils.HistoryUtil
+import com.huanchengfly.tieba.post.utils.ImageUtil
 import com.huanchengfly.tieba.post.utils.StringUtil
 import com.huanchengfly.tieba.post.utils.StringUtil.getShortNumString
 import com.huanchengfly.tieba.post.utils.ThreadReadMark
@@ -199,12 +206,16 @@ import com.ramcosta.composedestinations.annotation.Destination
 import com.ramcosta.composedestinations.navigation.DestinationsNavigator
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlin.concurrent.thread
 import kotlin.math.max
+import top.yukonga.miuix.kmp.blur.layerBackdrop
+import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
 
 private fun getDescText(
     time: Long?,
@@ -646,10 +657,19 @@ fun ThreadPage(
         prop1 = ThreadUiState::latestPosts,
         initial = persistentListOf()
     )
+    val poll by viewModel.uiState.collectPartialAsState(
+        prop1 = ThreadUiState::poll,
+        initial = null
+    )
+    val isPollVoting by viewModel.uiState.collectPartialAsState(
+        prop1 = ThreadUiState::isPollVoting,
+        initial = false
+    )
 
     val isEmpty by remember {
         derivedStateOf { data.isEmpty() && firstPost == null }
     }
+    val entryPreview = remember(threadId, threadInfo) { threadInfo?.entryPreview(threadId) }
     val enablePullRefresh by remember {
         derivedStateOf {
             hasPrevious || curSortType == ThreadSortType.SORT_TYPE_DESC
@@ -686,9 +706,38 @@ fun ThreadPage(
     }
     val curForumName = remember(forum) { forum?.get { name } }
     val curTbs = remember(anti) { anti?.get { tbs } }
+    val threadToolDocument = remember(
+        threadId,
+        threadTitle,
+        curForumName,
+        author,
+        firstPost,
+        data,
+        latestPosts,
+        isSeeLz,
+    ) {
+        buildThreadToolDocument(
+            threadId = threadId,
+            title = threadTitle.ifBlank { firstPost?.get { title }.orEmpty() },
+            forumName = curForumName,
+            threadAuthor = author?.get(),
+            firstPost = firstPost?.get(),
+            posts = data.map { it.post.get() },
+            latestPosts = latestPosts.map { it.post.get() },
+            seeLz = isSeeLz,
+        )
+    }
     var waitLoadSuccessAndScrollToFirstReply by remember { mutableStateOf(scrollToReply) }
 
     val lazyListState = rememberLazyListState()
+    var showFloorDock by rememberSaveable(threadId) { mutableStateOf(false) }
+    var showAuthorReader by rememberSaveable(threadId) { mutableStateOf(false) }
+    val floorBackdropColor = ExtendedTheme.colors.background
+    val floorDockBackdrop = rememberLayerBackdrop {
+        drawRect(floorBackdropColor)
+        drawContent()
+    }
+    val reducedMotion = LocalReducedMotion.current
     var sortMenuOpen by remember { mutableStateOf(false) }
     val replyHeaderPassed by remember { derivedStateOf { lazyListState.firstVisibleItemIndex > 1 } }
     val bottomSheetState = rememberModalBottomSheetState(
@@ -759,6 +808,136 @@ fun ThreadPage(
         if (index >= 0) return beforePosts + index
         return if (!desc && latestIndex >= 0) beforePosts + data.size + 1 + latestIndex else null
     }
+
+    fun loadedListIndex(location: ThreadToolLocation): Int? {
+        if (location.isFirstPost) return 0
+        if (location.postId != 0L) {
+            postListIndex(location.postId)?.let { return it }
+        }
+        if (location.floor <= 0) return null
+        val desc = curSortType == ThreadSortType.SORT_TYPE_DESC
+        val latestIndex = latestPosts.indexOfFirst { it.post.get { floor } == location.floor }
+        if (desc && latestIndex >= 0) return 2 + latestIndex
+        val beforePosts = 3 + if (desc && latestPosts.isNotEmpty()) latestPosts.size + 1 else 0
+        val dataIndex = data.indexOfFirst { it.post.get { floor } == location.floor }
+        if (dataIndex >= 0) return beforePosts + dataIndex
+        return if (!desc && latestIndex >= 0) beforePosts + data.size + 1 + latestIndex else null
+    }
+
+    fun locateThreadLocation(location: ThreadToolLocation) {
+        val index = loadedListIndex(location)
+        if (index == null) {
+            coroutineScope.launch {
+                scaffoldState.snackbarHostState.showSnackbar(
+                    context.getString(R.string.thread_tools_locate_stale)
+                )
+            }
+        } else {
+            coroutineScope.launch {
+                if (reducedMotion) lazyListState.scrollToItem(index) else lazyListState.animateScrollToItem(index)
+            }
+            if (location.subPostId != null && curForumId != null) {
+                navigator.navigate(SubPostsSheetPageDestination(
+                    forumId = curForumId, threadId = threadId, postId = location.postId,
+                    subPostId = location.subPostId, loadFromSubPost = true,
+                ))
+            }
+        }
+    }
+
+    if (showAuthorReader) ThreadAuthorReader(threadToolDocument, onClose = { showAuthorReader = false })
+
+    val threadSearchDialogState = rememberDialogState()
+    val threadLocateDialogState = rememberDialogState()
+    val threadExportDialogState = rememberDialogState()
+    val threadStatsDialogState = rememberDialogState()
+    val offlineSaveDialogState = rememberDialogState()
+    if (offlineSaveDialogState.show) OfflineThreadSaveDialog(offlineSaveDialogState, threadToolDocument)
+    var pendingExportMarkdown by remember { mutableStateOf<String?>(null) }
+    val exportMarkdownLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("text/markdown")
+    ) { uri ->
+        val markdown = pendingExportMarkdown
+        pendingExportMarkdown = null
+        if (uri != null && markdown != null) {
+            coroutineScope.launch {
+                val result = withContext(Dispatchers.IO) {
+                    runCatching {
+                        val output = context.contentResolver.openOutputStream(uri)
+                            ?: error("无法打开导出文件")
+                        output.use { stream ->
+                            stream.write(markdown.toByteArray(Charsets.UTF_8))
+                        }
+                    }
+                }
+                if (result.isSuccess) {
+                    context.toastShort(R.string.thread_tools_export_success)
+                } else {
+                    context.toastShort(
+                        R.string.thread_tools_export_failed,
+                        result.exceptionOrNull()?.message
+                            ?: context.getString(R.string.thread_tools_export_unknown_error)
+                    )
+                }
+            }
+        }
+    }
+
+    fun exportThread(scope: ThreadExportScope) {
+        if (threadToolDocument.exportSelection(scope).isEmpty) {
+            context.toastShort(R.string.thread_tools_export_no_content)
+            return
+        }
+        pendingExportMarkdown = threadToolDocument.buildMarkdown(scope)
+        val safeTitle = threadTitle
+            .ifBlank { "thread-$threadId" }
+            .replace(Regex("[\\\\/:*?\"<>|\\s]+"), "_")
+            .take(32)
+            .ifBlank { "thread-$threadId" }
+        val fileName = context.getString(
+            if (scope == ThreadExportScope.ALL_LOADED) {
+                R.string.thread_tools_export_file_all
+            } else {
+                R.string.thread_tools_export_file_author
+            },
+            safeTitle
+        )
+        exportMarkdownLauncher.launch(fileName)
+    }
+
+    ThreadSearchDialog(
+        dialogState = threadSearchDialogState,
+        document = threadToolDocument,
+        onLocate = { hit ->
+            locateThreadLocation(
+                ThreadToolLocation(
+                    postId = hit.postId,
+                    floor = hit.floor,
+                    isFirstPost = hit.isFirstPost,
+                    subPostId = hit.subPostId,
+                )
+            )
+        }
+    )
+    ThreadLocateDialog(
+        dialogState = threadLocateDialogState,
+        document = threadToolDocument,
+        onLocated = { location -> locateThreadLocation(location) }
+    )
+    ThreadExportDialog(
+        dialogState = threadExportDialogState,
+        document = threadToolDocument,
+        onExport = { scope -> exportThread(scope) }
+    )
+    ThreadStatsDialog(
+        dialogState = threadStatsDialogState,
+        document = threadToolDocument,
+        onFloorClick = { floor ->
+            threadToolDocument.findFloor(floor)?.let { location ->
+                locateThreadLocation(location)
+            }
+        }
+    )
     var waitScrollToPostId by rememberSaveable(threadId, postId) { mutableStateOf(postId) }
     viewModel.onEvent<ThreadUiEvent.ScrollToFirstReply> {
         if (waitScrollToPostId == 0L) lazyListState.animateScrollToItem(1)
@@ -1039,16 +1218,33 @@ fun ThreadPage(
 
     @Composable
     fun PollWidget(
-        pollInfo: PollInfo,
+        poll: ThreadPoll,
+        isVoting: Boolean,
         onPollSubmit: (selectedIds: Set<Int>) -> Unit,
         modifier: Modifier = Modifier
     ) {
-        var selectedIds by remember { mutableStateOf(setOf<Int>()) }
+        val optionIds = poll.optionIds
+        var selectedIds by remember(poll.hostThreadId, poll.target, poll.isPolled, optionIds) {
+            mutableStateOf(setOf<Int>())
+        }
+        val activeSelectedIds = selectedIds.intersect(optionIds)
 
         val currentTime = (System.currentTimeMillis() / 1000).toInt()
-        val isTimeExpired = pollInfo.end_time in 1..currentTime
-        val showResult =
-            pollInfo.is_polled == 1 || isTimeExpired || pollInfo.status != 0 || LocalAccount.current == null
+        val displayState = poll.displayState(
+            currentTimeSeconds = currentTime,
+            isLoggedIn = LocalAccount.current != null,
+            isVoting = isVoting,
+        )
+        val showResult = when (displayState) {
+            ThreadPollDisplayState.VOTED,
+            ThreadPollDisplayState.EXPIRED,
+            ThreadPollDisplayState.CLOSED,
+            ThreadPollDisplayState.NEED_LOGIN -> true
+
+            else -> false
+        }
+        val canSelect = displayState == ThreadPollDisplayState.READY
+        val defaultTitle = stringResource(R.string.thread_poll_default_title)
 
         Column(
             modifier = modifier
@@ -1072,7 +1268,7 @@ fun ThreadPage(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = pollInfo.title.ifEmpty { "投票" },
+                    text = poll.title.ifEmpty { defaultTitle },
                     fontSize = 15.sp,
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colors.onSurface,
@@ -1080,7 +1276,9 @@ fun ThreadPage(
                 )
 
                 Text(
-                    text = if (pollInfo.is_multi == 1) "多选" else "单选",
+                    text = stringResource(
+                        if (poll.isMulti) R.string.thread_poll_multi else R.string.thread_poll_single
+                    ),
                     fontSize = 11.sp,
                     color = MaterialTheme.colors.primary,
                     modifier = Modifier
@@ -1092,10 +1290,10 @@ fun ThreadPage(
                 )
             }
 
-            if (pollInfo.tips.isNotEmpty()) {
+            if (poll.tips.isNotEmpty()) {
                 Spacer(modifier = Modifier.height(4.dp))
                 Text(
-                    text = pollInfo.tips,
+                    text = poll.tips,
                     fontSize = 12.sp,
                     color = MaterialTheme.colors.onSurface.copy(alpha = 0.7f)
                 )
@@ -1103,18 +1301,17 @@ fun ThreadPage(
 
             Spacer(modifier = Modifier.height(14.dp))
 
-            pollInfo.options.forEach { option ->
-                val ratio = option.num.toFloat() / pollInfo.total_poll
+            poll.options.forEach { option ->
+                val ratio = poll.ratioOf(option)
                 val animatedProgress by animateFloatAsState(
                     targetValue = if (showResult) ratio else 0f,
                     animationSpec = tween(durationMillis = 500),
                     label = "pollRatioAnim"
                 )
 
-                val isUserVotedOption =
-                    pollInfo.polled_value.split(",").contains(option.id.toString())
+                val isUserVotedOption = option.id in poll.selectedOptionIds
                 val isHighlighted =
-                    selectedIds.contains(option.id) || (pollInfo.is_polled == 1 && isUserVotedOption)
+                    activeSelectedIds.contains(option.id) || (poll.isPolled && isUserVotedOption)
                 val itemBackground =
                     if (isHighlighted) MaterialTheme.colors.primary.copy(alpha = 0.08f) else MaterialTheme.colors.surface
                 val itemBorderColor =
@@ -1129,18 +1326,8 @@ fun ThreadPage(
                         .clip(RoundedCornerShape(8.dp))
                         .background(itemBackground)
                         .border(1.dp, itemBorderColor, RoundedCornerShape(8.dp))
-                        .clickable {
-                            if (!showResult) {
-                                selectedIds = if (pollInfo.is_multi != 1) {
-                                    setOf(option.id)
-                                } else {
-                                    if (selectedIds.contains(option.id)) {
-                                        selectedIds - option.id
-                                    } else {
-                                        selectedIds + option.id
-                                    }
-                                }
-                            }
+                        .clickable(enabled = canSelect) {
+                            selectedIds = poll.toggleSelection(activeSelectedIds, option.id)
                         }
                 ) {
                     if (showResult) {
@@ -1168,7 +1355,11 @@ fun ThreadPage(
 
                         if (showResult) {
                             Text(
-                                text = "${option.num}票 (${(ratio * 100).toInt()}%)",
+                                text = stringResource(
+                                    R.string.thread_poll_option_result,
+                                    option.num,
+                                    poll.percentOf(option)
+                                ),
                                 fontSize = 12.sp,
                                 color = MaterialTheme.colors.onSurface,
                                 fontWeight = FontWeight.Medium
@@ -1187,41 +1378,75 @@ fun ThreadPage(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = "共有 ${pollInfo.total_num} 人参与",
+                    text = stringResource(R.string.thread_poll_participants, poll.totalNum),
                     fontSize = 12.sp,
                     color = MaterialTheme.colors.onSurface
                 )
 
-                if (!showResult) {
-                    Box(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(20.dp))
-                            .background(
-                                if (selectedIds.isNotEmpty()) MaterialTheme.colors.primary
-                                else MaterialTheme.colors.primary.copy(alpha = 0.4f)
-                            )
-                            .debounceClickable(
-                                enabled = selectedIds.isNotEmpty(),
-                                onClick = {
-                                    onPollSubmit(selectedIds)
-                                })
-                            .padding(horizontal = 18.dp, vertical = 6.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
+                when (displayState) {
+                    ThreadPollDisplayState.READY, ThreadPollDisplayState.VOTING -> {
+                        val canSubmit =
+                            displayState == ThreadPollDisplayState.READY && activeSelectedIds.isNotEmpty()
+                        Row(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(20.dp))
+                                .background(
+                                    if (canSubmit) MaterialTheme.colors.primary
+                                    else MaterialTheme.colors.primary.copy(alpha = 0.4f)
+                                )
+                                .debounceClickable(
+                                    enabled = canSubmit,
+                                    onClick = { onPollSubmit(activeSelectedIds) }
+                                )
+                                .padding(horizontal = 18.dp, vertical = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            if (displayState == ThreadPollDisplayState.VOTING) {
+                                CircularProgressIndicator(
+                                    modifier = Modifier.size(14.dp),
+                                    strokeWidth = 2.dp,
+                                    color = MaterialTheme.colors.onPrimary
+                                )
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text(
+                                    text = stringResource(R.string.thread_poll_voting),
+                                    color = MaterialTheme.colors.onPrimary,
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.Medium
+                                )
+                            } else {
+                                Text(
+                                    text = stringResource(R.string.thread_poll_submit),
+                                    color = MaterialTheme.colors.onPrimary,
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.Medium
+                                )
+                            }
+                        }
+                    }
+
+                    else -> {
+                        val statusTextRes = when (displayState) {
+                            ThreadPollDisplayState.VOTED -> R.string.thread_poll_voted
+                            ThreadPollDisplayState.EXPIRED -> R.string.thread_poll_expired
+                            ThreadPollDisplayState.CLOSED -> R.string.thread_poll_closed
+
+                            ThreadPollDisplayState.NEED_LOGIN -> R.string.thread_poll_login_required
+                            else -> R.string.thread_poll_voted
+                        }
                         Text(
-                            text = "投票",
-                            color = MaterialTheme.colors.onPrimary,
-                            fontSize = 13.sp,
+                            text = stringResource(statusTextRes),
+                            fontSize = 12.sp,
+                            color = when (displayState) {
+                                ThreadPollDisplayState.EXPIRED,
+                                ThreadPollDisplayState.CLOSED -> MaterialTheme.colors.error
+
+                                ThreadPollDisplayState.NEED_LOGIN -> MaterialTheme.colors.onSurface.copy(alpha = 0.7f)
+                                else -> MaterialTheme.colors.primary
+                            },
                             fontWeight = FontWeight.Medium
                         )
                     }
-                } else {
-                    Text(
-                        text = if (isTimeExpired) "投票已截止" else "已参与投票",
-                        fontSize = 12.sp,
-                        color = if (isTimeExpired) MaterialTheme.colors.error else MaterialTheme.colors.primary,
-                        fontWeight = FontWeight.Medium
-                    )
                 }
             }
         }
@@ -1436,7 +1661,12 @@ fun ThreadPage(
             isEmpty = isEmpty,
             isError = isError,
             isLoading = isRefreshing,
-            loadingScreen = { ThreadPageSkeleton() },
+            loadingScreen = {
+                if (entryPreview == null) ThreadPageSkeleton() else ThreadEntryPreviewContent(
+                    preview = entryPreview,
+                    onBack = { navigator.navigateUp() },
+                )
+            },
             errorScreen = {
                 error?.let {
                     val (e) = it
@@ -1645,6 +1875,35 @@ fun ThreadPage(
                                 deletePost = null
                                 confirmDeleteDialogState.show()
                             },
+                            onSearchClick = {
+                                closeBottomSheet()
+                                threadSearchDialogState.show()
+                            },
+                            onLocateClick = {
+                                closeBottomSheet()
+                                threadLocateDialogState.show()
+                            },
+                            onExportClick = {
+                                closeBottomSheet()
+                                threadExportDialogState.show()
+                            },
+                            onStatsClick = {
+                                closeBottomSheet()
+                                threadStatsDialogState.show()
+                            },
+                            floorDockEnabled = showFloorDock,
+                            onFloorDockClick = {
+                                showFloorDock = !showFloorDock
+                                closeBottomSheet()
+                            },
+                            onAuthorReaderClick = {
+                                closeBottomSheet()
+                                showAuthorReader = true
+                            },
+                            onSaveOfflineClick = {
+                                closeBottomSheet()
+                                offlineSaveDialogState.show()
+                            },
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .padding(vertical = 16.dp)
@@ -1706,8 +1965,10 @@ fun ThreadPage(
                         ) {
                             MyLazyColumn(
                                 state = lazyListState,
+                                contentPadding = PaddingValues(bottom = if (showFloorDock) 64.dp else 0.dp),
                                 verticalArrangement = Arrangement.spacedBy(12.dp),
                                 modifier = Modifier.fillMaxWidth().nestedScroll(chrome.scroll)
+                                    .then(if (showFloorDock) Modifier.layerBackdrop(floorDockBackdrop) else Modifier),
                             ) {
                                 item(key = "FirstPost") {
                                     if (firstPost != null) {
@@ -1781,17 +2042,43 @@ fun ThreadPage(
                                                         )
                                                     }
 
-                                                if (thread?.get { poll_info } != null) {
+                                                val isPollLoggedIn = LocalAccount.current != null
+                                                poll?.let { threadPoll ->
                                                     PollWidget(
-                                                        thread?.get { poll_info }!!,
-                                                        {selectedIds ->
-                                                            viewModel.send(
-                                                                ThreadUiIntent.PollThread(
-                                                                    curForumId,
-                                                                    threadId,
-                                                                    selectedIds.joinToString(separator = ",")
-                                                                )
+                                                        poll = threadPoll,
+                                                        isVoting = isPollVoting,
+                                                        onPollSubmit = { selectedIds ->
+                                                            val state = threadPoll.displayState(
+                                                                currentTimeSeconds = (System.currentTimeMillis() / 1000).toInt(),
+                                                                isLoggedIn = isPollLoggedIn,
+                                                                isVoting = isPollVoting,
                                                             )
+                                                            when (state) {
+                                                                ThreadPollDisplayState.NEED_LOGIN ->
+                                                                    context.toastShort(R.string.thread_poll_login_required)
+
+                                                                ThreadPollDisplayState.EXPIRED ->
+                                                                    context.toastShort(R.string.thread_poll_expired)
+
+                                                                ThreadPollDisplayState.CLOSED ->
+                                                                    context.toastShort(R.string.thread_poll_closed)
+
+                                                                ThreadPollDisplayState.VOTED ->
+                                                                    context.toastShort(R.string.thread_poll_voted)
+
+                                                                ThreadPollDisplayState.READY -> if (selectedIds.isNotEmpty()) {
+                                                                    viewModel.send(
+                                                                        ThreadUiIntent.PollThread(
+                                                                            forumId = threadPoll.target.forumId,
+                                                                            threadId = threadPoll.target.threadId,
+                                                                            options = selectedIds.sorted().joinToString(separator = ","),
+                                                                            selectedIds = selectedIds,
+                                                                        )
+                                                                    )
+                                                                }
+
+                                                                else -> Unit
+                                                            }
                                                         }
                                                     )
                                                 }
@@ -1923,6 +2210,15 @@ fun ThreadPage(
                             }
                         }
 
+                        if (showFloorDock) {
+                            ThreadFloorNavigator(
+                                listState = lazyListState,
+                                document = threadToolDocument,
+                                backdrop = floorDockBackdrop,
+                                onLocate = ::locateThreadLocation,
+                                modifier = Modifier.align(Alignment.BottomEnd).padding(end = 16.dp, bottom = 16.dp),
+                            )
+                        }
                         PullRefreshLogoIndicator(
                             refreshing = isRefreshing,
                             state = pullRefreshState,
@@ -2133,6 +2429,13 @@ fun PostCard(
                 onReplyClick(post)
             }.takeIf { !context.appPreferences.hideReply && account != null },
             menuContent = {
+                val imageUrls = contentRenders.filterIsInstance<PicContentRender>().map { it.originUrl.ifBlank { it.picUrl } }
+                if (imageUrls.isNotEmpty()) {
+                    DropdownMenuItem(onClick = {
+                        menuState.dismiss()
+                        ImageUtil.downloadAll(context, imageUrls)
+                    }) { Text(stringResource(R.string.media_save_floor_images)) }
+                }
                 if (onMenuCopyClick != null) {
                     DropdownMenuItem(
                         onClick = {
@@ -2380,6 +2683,14 @@ private fun SubPostItem(
     LongClickMenu(
         menuState = menuState,
         menuContent = {
+            val imageUrls = parseThreadRichContent(subPostList.get { content.filter { it.type == 3 } })
+                .images.map { it.url }
+            if (imageUrls.isNotEmpty()) {
+                DropdownMenuItem(onClick = {
+                    menuState.dismiss()
+                    ImageUtil.downloadAll(context, imageUrls)
+                }) { Text(stringResource(R.string.media_save_floor_images)) }
+            }
             if (onMenuCopyClick != null) {
                 DropdownMenuItem(
                     onClick = {
@@ -2499,6 +2810,14 @@ private fun ThreadMenu(
     onCopyLinkClick: () -> Unit,
     onReportClick: () -> Unit,
     onDeleteClick: () -> Unit,
+    onSearchClick: () -> Unit,
+    onLocateClick: () -> Unit,
+    onExportClick: () -> Unit,
+    onStatsClick: () -> Unit,
+    floorDockEnabled: Boolean,
+    onFloorDockClick: () -> Unit,
+    onAuthorReaderClick: () -> Unit,
+    onSaveOfflineClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val account = LocalAccount.current
@@ -2608,6 +2927,55 @@ private fun ThreadMenu(
             }
         }
         Column {
+            ListMenuItem(
+                icon = Icons.AutoMirrored.Rounded.ChromeReaderMode,
+                text = stringResource(R.string.thread_author_reader),
+                iconColor = ExtendedTheme.colors.text,
+                onClick = onAuthorReaderClick,
+                modifier = Modifier.fillMaxWidth(),
+            )
+            ListMenuItem(
+                icon = Icons.Rounded.AlignVerticalTop,
+                text = stringResource(if (floorDockEnabled) R.string.thread_hide_floor_dock else R.string.thread_show_floor_dock),
+                iconColor = ExtendedTheme.colors.text,
+                onClick = onFloorDockClick,
+                modifier = Modifier.fillMaxWidth(),
+            )
+            ListMenuItem(
+                icon = Icons.Rounded.Search,
+                text = stringResource(id = R.string.thread_tools_menu_search),
+                iconColor = ExtendedTheme.colors.text,
+                onClick = onSearchClick,
+                modifier = Modifier.fillMaxWidth(),
+            )
+            ListMenuItem(
+                icon = Icons.Rounded.LocationOn,
+                text = stringResource(id = R.string.thread_tools_menu_locate),
+                iconColor = ExtendedTheme.colors.text,
+                onClick = onLocateClick,
+                modifier = Modifier.fillMaxWidth(),
+            )
+            ListMenuItem(
+                icon = Icons.Rounded.KeyboardArrowDown,
+                text = stringResource(id = R.string.thread_tools_menu_export),
+                iconColor = ExtendedTheme.colors.text,
+                onClick = onExportClick,
+                modifier = Modifier.fillMaxWidth(),
+            )
+            ListMenuItem(
+                icon = Icons.Rounded.KeyboardArrowDown,
+                text = stringResource(id = R.string.offline_thread_save_title),
+                iconColor = ExtendedTheme.colors.text,
+                onClick = onSaveOfflineClick,
+                modifier = Modifier.fillMaxWidth(),
+            )
+            ListMenuItem(
+                icon = Icons.Rounded.Info,
+                text = stringResource(id = R.string.thread_tools_menu_stats),
+                iconColor = ExtendedTheme.colors.text,
+                onClick = onStatsClick,
+                modifier = Modifier.fillMaxWidth(),
+            )
             ListMenuItem(
                 icon = Icons.Rounded.RocketLaunch,
                 text = stringResource(id = R.string.title_jump_page),

@@ -29,6 +29,7 @@ import androidx.compose.material.icons.rounded.AccountCircle
 import androidx.compose.material.icons.rounded.CollectionsBookmark
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.Info
+import androidx.compose.material.icons.rounded.OfflinePin
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.SupportAgent
 import androidx.compose.material.pullrefresh.pullRefresh
@@ -66,6 +67,7 @@ import com.huanchengfly.tieba.post.ui.page.LocalNavigator
 import com.huanchengfly.tieba.post.ui.page.destinations.AboutPageDestination
 import com.huanchengfly.tieba.post.ui.page.destinations.FollowListPageDestination
 import com.huanchengfly.tieba.post.ui.page.destinations.HistoryPageDestination
+import com.huanchengfly.tieba.post.ui.page.destinations.OfflineThreadListPageDestination
 import com.huanchengfly.tieba.post.ui.page.destinations.SettingsPageDestination
 import com.huanchengfly.tieba.post.ui.page.destinations.ThreadStorePageDestination
 import com.huanchengfly.tieba.post.ui.page.destinations.UserProfilePageDestination
@@ -418,6 +420,12 @@ fun UserPage(
                         icon = Icons.Rounded.History,
                         title = stringResource(id = R.string.title_history),
                         onClick = { navigator.navigate(HistoryPageDestination) }
+                    )
+                    CardDivider()
+                    SettingRow(
+                        icon = Icons.Rounded.OfflinePin,
+                        title = stringResource(id = R.string.offline_thread_title),
+                        onClick = { navigator.navigate(OfflineThreadListPageDestination) }
                     )
                 }
                 Spacer(modifier = Modifier.height(12.dp))

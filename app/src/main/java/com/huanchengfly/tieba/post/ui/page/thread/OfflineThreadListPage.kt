@@ -1,0 +1,267 @@
+package com.huanchengfly.tieba.post.ui.page.thread
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.CircularProgressIndicator
+import androidx.compose.material.Icon
+import androidx.compose.material.IconButton
+import androidx.compose.material.MaterialTheme
+import androidx.compose.material.Text
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Delete
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.huanchengfly.tieba.post.R
+import com.huanchengfly.tieba.post.toastShort
+import com.huanchengfly.tieba.post.ui.common.theme.compose.ExtendedTheme
+import com.huanchengfly.tieba.post.ui.page.destinations.OfflineThreadReaderPageDestination
+import com.huanchengfly.tieba.post.ui.widgets.compose.BackNavigationIcon
+import com.huanchengfly.tieba.post.ui.widgets.compose.ConfirmDialog
+import com.huanchengfly.tieba.post.ui.widgets.compose.EmptyIllustration
+import com.huanchengfly.tieba.post.ui.widgets.compose.EmptyState
+import com.huanchengfly.tieba.post.ui.widgets.compose.MyScaffold
+import com.huanchengfly.tieba.post.ui.widgets.compose.TitleCentredToolbar
+import com.huanchengfly.tieba.post.ui.widgets.compose.rememberDialogState
+import com.huanchengfly.tieba.post.utils.AccountUtil
+import com.huanchengfly.tieba.post.utils.AccountUtil.LocalAccount
+import com.ramcosta.composedestinations.annotation.Destination
+import com.ramcosta.composedestinations.navigation.DestinationsNavigator
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+@Destination
+@Composable
+fun OfflineThreadListPage(
+    navigator: DestinationsNavigator,
+) {
+    val context = LocalContext.current
+    val accountsLoaded by AccountUtil.accountsLoaded.collectAsState()
+    val accountUid = LocalAccount.current?.uid
+    val ownerKey = remember(accountsLoaded, accountUid) {
+        if (accountsLoaded) OfflineThreadOwnerScope.keyFor(accountUid) else null
+    }
+    val store = remember(context) { OfflineThreadStore(context.applicationContext.filesDir) }
+    val scope = rememberCoroutineScope()
+    val deleteDialogState = rememberDialogState()
+    var snapshots by remember { mutableStateOf<List<OfflineThreadSnapshot>>(emptyList()) }
+    var isLoading by remember { mutableStateOf(true) }
+    var deleteTarget by remember { mutableStateOf<OfflineThreadSnapshot?>(null) }
+
+    LaunchedEffect(ownerKey) {
+        isLoading = true
+        val key = ownerKey
+        if (key == null) {
+            snapshots = emptyList()
+            return@LaunchedEffect
+        }
+        snapshots = withContext(Dispatchers.IO) { store.list(key) }
+        isLoading = false
+    }
+
+    ConfirmDialog(
+        dialogState = deleteDialogState,
+        onConfirm = {
+            val target = deleteTarget
+            val scopeKey = ownerKey
+            deleteTarget = null
+            if (target != null && scopeKey != null) {
+                scope.launch {
+                    val deleted = withContext(Dispatchers.IO) {
+                        store.delete(scopeKey, target.entryId)
+                    }
+                    if (deleted) {
+                        snapshots = snapshots.filterNot { it.entryId == target.entryId }
+                        context.toastShort(R.string.offline_thread_delete_done)
+                    } else {
+                        context.toastShort(R.string.offline_thread_delete_failed)
+                    }
+                }
+            }
+        },
+        onCancel = { deleteTarget = null },
+        onDismiss = { deleteTarget = null },
+        title = { Text(text = stringResource(R.string.offline_thread_delete_title)) },
+    ) {
+        Text(text = stringResource(R.string.offline_thread_delete_confirm, deleteTarget?.title.orEmpty()))
+    }
+
+    MyScaffold(
+        topBar = {
+            TitleCentredToolbar(
+                title = {
+                    Text(
+                        text = stringResource(R.string.offline_thread_title),
+                        fontWeight = FontWeight.Bold,
+                        style = MaterialTheme.typography.h6,
+                    )
+                },
+                navigationIcon = {
+                    BackNavigationIcon(onBackPressed = { navigator.navigateUp() })
+                },
+            )
+        },
+    ) { paddingValues ->
+        when {
+            isLoading -> {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(paddingValues),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    CircularProgressIndicator()
+                }
+            }
+
+            snapshots.isEmpty() -> {
+                EmptyState(
+                    title = stringResource(R.string.offline_thread_empty_title),
+                    subtitle = stringResource(R.string.offline_thread_empty_subtitle),
+                    illustration = EmptyIllustration.Box,
+                    scrollable = false,
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(paddingValues),
+                )
+            }
+
+            else -> {
+                LazyColumn(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(paddingValues),
+                    contentPadding = PaddingValues(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    items(
+                        items = snapshots,
+                        key = { it.entryId },
+                    ) { snapshot ->
+                        OfflineThreadListItem(
+                            snapshot = snapshot,
+                            onClick = {
+                                navigator.navigate(
+                                    OfflineThreadReaderPageDestination(entryId = snapshot.entryId)
+                                )
+                            },
+                            onDelete = {
+                                deleteTarget = snapshot
+                                deleteDialogState.show()
+                            },
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun OfflineThreadListItem(
+    snapshot: OfflineThreadSnapshot,
+    onClick: () -> Unit,
+    onDelete: () -> Unit,
+) {
+    val fallbackTitle = stringResource(R.string.offline_thread_reader_title)
+    val subtitle = listOf(snapshot.forumName, snapshot.authorName)
+        .filter { it.isNotBlank() }
+        .joinToString(" · ")
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(16.dp))
+            .background(ExtendedTheme.colors.floorCard)
+            .clickable(onClick = onClick)
+            .padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.Top,
+        ) {
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
+                Text(
+                    text = snapshot.title.ifBlank { fallbackTitle },
+                    color = ExtendedTheme.colors.text,
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                if (subtitle.isNotBlank()) {
+                    Text(
+                        text = subtitle,
+                        color = ExtendedTheme.colors.textSecondary,
+                        fontSize = 12.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+            IconButton(onClick = onDelete) {
+                Icon(
+                    imageVector = Icons.Rounded.Delete,
+                    contentDescription = stringResource(R.string.offline_thread_delete_title),
+                    tint = ExtendedTheme.colors.textSecondary,
+                )
+            }
+        }
+        Text(
+            text = stringResource(
+                R.string.offline_thread_saved_at,
+                formatOfflineTimestamp(snapshot.savedAtMillis),
+            ),
+            color = ExtendedTheme.colors.textSecondary,
+            fontSize = 12.sp,
+        )
+        Text(
+            text = stringResource(
+                R.string.offline_thread_counts,
+                snapshot.firstPostCount,
+                snapshot.replyCount,
+                snapshot.subPostCount,
+            ),
+            color = ExtendedTheme.colors.text,
+            fontSize = 12.sp,
+        )
+        Text(
+            text = stringResource(
+                R.string.offline_thread_images_saved,
+                snapshot.savedImageCount,
+                snapshot.totalImageCount,
+            ),
+            color = ExtendedTheme.colors.textSecondary,
+            fontSize = 12.sp,
+        )
+    }
+}

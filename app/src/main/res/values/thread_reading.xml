@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="thread_entry_loading">正在加载正文与回复</string>
+    <string name="thread_author_reader">楼主连载阅读</string>
+    <string name="thread_reader_directory">目录</string>
+    <string name="thread_reader_text">正文</string>
+    <string name="thread_reader_empty">没有已加载的楼主正文</string>
+    <string name="thread_reader_no_text">此楼没有文字，媒体请返回原帖查看</string>
+    <string name="thread_reader_scope">仅显示当前已加载的楼主正文，按楼层顺序排列。</string>
+    <string name="thread_show_floor_dock">显示楼层导航</string>
+    <string name="thread_hide_floor_dock">隐藏楼层导航</string>
+    <string name="thread_previous_floor">上一已加载楼层</string>
+    <string name="thread_next_floor">下一已加载楼层</string>
+</resources>

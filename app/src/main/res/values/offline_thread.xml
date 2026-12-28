@@ -1,0 +1,29 @@
+<resources>
+    <string name="offline_thread_title">离线帖子</string>
+    <string name="offline_thread_reader_title">离线阅读</string>
+    <string name="offline_thread_empty_title">还没有离线帖子</string>
+    <string name="offline_thread_empty_subtitle">在帖子里手动保存当前已加载内容后，可在这里离线阅读</string>
+    <string name="offline_thread_missing_title">找不到这份离线帖子</string>
+    <string name="offline_thread_missing_subtitle">它可能已被删除，或保存时属于其他账号分区</string>
+    <string name="offline_thread_anonymous">匿名用户</string>
+    <string name="offline_thread_floor">第 %1$d 楼</string>
+    <string name="offline_thread_main_floor">主楼</string>
+    <string name="offline_thread_saved_at">保存于 %1$s</string>
+    <string name="offline_thread_counts">主楼 %1$d · 回复 %2$d · 楼中楼 %3$d</string>
+    <string name="offline_thread_images_saved">已保存图片 %1$d / %2$d</string>
+    <string name="offline_thread_image_missing">图片 %1$d 未保存</string>
+    <string name="offline_thread_save_title">保存离线帖子</string>
+    <string name="offline_thread_save_summary">将保存当前已加载内容：主楼 %1$d · 回复 %2$d · 楼中楼 %3$d · 图片 %4$d 张</string>
+    <string name="offline_thread_save_scope">只保存当前已加载内容与图片，不做编辑、互动或登录请求；切换账号后仍保存在保存时账号分区。</string>
+    <string name="offline_thread_save_button">保存到本机</string>
+    <string name="offline_thread_saving">正在保存…</string>
+    <string name="offline_thread_no_content">当前没有可保存的已加载内容</string>
+    <string name="offline_thread_saved">已保存离线帖子，图片 %1$d / %2$d 张</string>
+    <string name="offline_thread_save_rejected">未保存：内容或空间超出本地限制</string>
+    <string name="offline_thread_save_failed">保存失败：%1$s</string>
+    <string name="offline_thread_delete_title">删除离线帖子</string>
+    <string name="offline_thread_delete_confirm">确定删除「%1$s」吗？删除后不可恢复。</string>
+    <string name="offline_thread_delete_done">已删除离线帖子</string>
+    <string name="offline_thread_delete_failed">删除失败</string>
+    <string name="offline_thread_floor_missing">本地内容中没有第 %1$d 楼</string>
+</resources>

@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="thread_poll_default_title">投票</string>
+    <string name="thread_poll_multi">多选</string>
+    <string name="thread_poll_single">单选</string>
+    <string name="thread_poll_participants">共有 %1$d 人参与</string>
+    <string name="thread_poll_option_result">%1$d票 (%2$d%%)</string>
+    <string name="thread_poll_submit">投票</string>
+    <string name="thread_poll_voting">投票中…</string>
+    <string name="thread_poll_voted">已参与投票</string>
+    <string name="thread_poll_expired">投票已截止</string>
+    <string name="thread_poll_closed">投票已结束</string>
+    <string name="thread_poll_login_required">登录后参与投票</string>
+    <string name="thread_poll_vote_failed">投票失败：%1$s</string>
+    <string name="thread_poll_vote_failed_unknown">未知错误</string>
+    <string name="thread_poll_vote_success">投票成功</string>
+</resources>

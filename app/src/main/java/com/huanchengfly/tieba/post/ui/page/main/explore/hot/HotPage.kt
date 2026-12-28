@@ -1,6 +1,6 @@
 package com.huanchengfly.tieba.post.ui.page.main.explore.hot
 
-import android.widget.Toast
+import com.huanchengfly.tieba.post.ui.feedback.AppFeedback
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -67,6 +67,8 @@ import com.huanchengfly.tieba.post.ui.widgets.compose.debounceClickable
 import com.huanchengfly.tieba.post.utils.AccountUtil.LocalAccount
 import com.huanchengfly.tieba.post.utils.BlockManager
 import com.huanchengfly.tieba.post.utils.StringUtil.getShortNumString
+import com.huanchengfly.tieba.post.widget.HotWidgetContent
+import com.huanchengfly.tieba.post.widget.HotWidgetEntry
 import com.ramcosta.composedestinations.annotation.Destination
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toPersistentList
@@ -105,7 +107,7 @@ fun HotPage(viewModel: HotViewModel = hiltViewModel()) {
     }
     LaunchedEffect(viewModel, context) {
         viewModel.actionErrors.collect {
-            Toast.makeText(context, R.string.tip_load_failed_retry, Toast.LENGTH_SHORT).show()
+            AppFeedback.short(context, R.string.tip_load_failed_retry)
         }
     }
     val refresh = {
@@ -117,6 +119,16 @@ fun HotPage(viewModel: HotViewModel = hiltViewModel()) {
     val authenticatedState = if (state.accountUid == account?.uid) state else HotUiState()
     val topics = authenticatedState.topics
     val threadRank = authenticatedState.threads[threadMetric] ?: RankSection()
+    LaunchedEffect(topics, threadRank) {
+        val topicEntries = topics.takeIf { it.requested && !it.loading && !it.failed }?.items?.take(10)?.mapIndexed { index, holder ->
+            val topic = holder.get()
+            HotWidgetEntry(topic.topic_id, topic.topic_name, index + 1)
+        }
+        val threadEntries = threadRank.takeIf { it.requested && !it.loading && !it.failed }?.items?.take(10)?.map { thread ->
+            HotWidgetEntry(thread.id, thread.title, thread.rank, forum = thread.forumName)
+        }
+        HotWidgetContent.capture(context.applicationContext, topicEntries, threadEntries)
+    }
     val forumRank = authenticatedState.forums[forumMetric] ?: RankSection()
     val threads = remember(threadRank, rules) {
         val snapshot = rules
@@ -128,7 +140,7 @@ fun HotPage(viewModel: HotViewModel = hiltViewModel()) {
     }
     val refreshing = topics.loading || threads.loading || forums.loading
     val pullRefreshState = rememberPullRefreshState(refreshing, refresh)
-    val promptLogin = { Toast.makeText(context, R.string.title_empty_login, Toast.LENGTH_SHORT).show() }
+    val promptLogin = { AppFeedback.short(context, R.string.title_empty_login) }
 
     Box(modifier = Modifier.fillMaxSize().pullRefresh(pullRefreshState)) {
         MyLazyColumn(

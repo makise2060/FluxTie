@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hot_widget_title">贴吧热议与帖子榜</string>
+    <string name="hot_widget_description">浏览热榜后，在桌面查看最近加载的公开榜单。</string>
+    <string name="hot_widget_empty">暂无可显示的内容，打开应用中的热榜刷新。</string>
+    <string name="hot_widget_ranked_title">%1$d · %2$s</string>
+    <color name="hot_widget_background">#FFF1F2F8</color>
+    <color name="hot_widget_text">#FF20212A</color>
+    <color name="hot_widget_label">#FF4E547A</color>
+</resources>

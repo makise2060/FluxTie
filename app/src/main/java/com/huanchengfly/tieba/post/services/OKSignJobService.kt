@@ -104,12 +104,12 @@ class OKSignJobService : JobService() {
         }
 
         fun hasPending(context: Context, uid: String): Boolean =
-            context.getSystemService(JobScheduler::class.java)?.getPendingJob(JOB_ID_IMMEDIATE)
+            context.getSystemService(JobScheduler::class.java)?.allPendingJobs?.firstOrNull { it.id == JOB_ID_IMMEDIATE }
                 ?.extras?.getString(EXTRA_ACCOUNT_UID) == uid
 
         fun cancelAutomatic(context: Context): String? {
             val scheduler = context.getSystemService(JobScheduler::class.java) ?: return null
-            val pending = scheduler.getPendingJob(JOB_ID_IMMEDIATE) ?: return null
+            val pending = scheduler.allPendingJobs.firstOrNull { it.id == JOB_ID_IMMEDIATE } ?: return null
             if (!pending.extras.getBoolean(EXTRA_FIRST_OPEN, false)) return null
             scheduler.cancel(JOB_ID_IMMEDIATE)
             return pending.extras.getString(EXTRA_ACCOUNT_UID)

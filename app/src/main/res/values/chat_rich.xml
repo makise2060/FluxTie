@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="chat_media_image">图片消息</string>
+    <string name="chat_media_sticker">表情消息</string>
+    <string name="chat_media_voice">语音消息</string>
+    <string name="chat_media_card">卡片消息</string>
+    <string name="chat_media_unavailable">暂无法打开该内容</string>
+    <string name="chat_media_load_image">点按加载图片</string>
+    <string name="chat_media_open_link">打开链接：%1$s</string>
+</resources>

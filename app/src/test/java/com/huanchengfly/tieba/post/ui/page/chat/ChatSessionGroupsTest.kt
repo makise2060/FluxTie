@@ -5,6 +5,7 @@ import com.huanchengfly.tieba.post.models.database.ImSession
 import com.huanchengfly.tieba.post.utils.BlockRules
 import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -29,6 +30,24 @@ class ChatSessionGroupsTest {
         assertEquals(listOf(2L, 3L), result.visible.map { it.peerUid })
         assertEquals(listOf(1L), result.blocked.map { it.peerUid })
         assertTrue(result.strangers.isEmpty())
+    }
+
+    @Test
+    fun privateKeywordsApplyOnlyToIncomingMessagesAndPreserveUnread() {
+        val words = requireNotNull(parseChatKeywords("  SPAM\r\nspam\n推广\n"))
+        assertEquals(listOf("SPAM", "推广"), words)
+        val sessions = listOf(session(1).copy(lastMsgPreview = "例行推广"), session(2).copy(lastMsgPreview = "spam", lastMsgFromMe = true), session(3, "other"))
+        val result = groupChatSessions(sessions, "self", null, null, collapseStrangers = false, chatKeywords = words)
+        assertEquals(listOf(2L), result.visible.map { it.peerUid })
+        assertEquals(listOf(1L), result.blocked.map { it.peerUid })
+        assertEquals(2, result.blocked.single().unreadCount)
+        assertTrue(isFilteredChatText("incoming spam", fromMe = false, null, words))
+    }
+
+    @Test
+    fun rejectsOverlongOrExcessiveKeywordsRatherThanSavingPartialRules() {
+        assertNull(parseChatKeywords("字".repeat(CHAT_KEYWORD_MAX_LENGTH + 1)))
+        assertNull(parseChatKeywords((0..CHAT_KEYWORD_MAX_COUNT).joinToString("\n")))
     }
 
     private fun session(peer: Long, account: String = "self") = ImSession(uid = account, peerUid = peer, unreadCount = 2)

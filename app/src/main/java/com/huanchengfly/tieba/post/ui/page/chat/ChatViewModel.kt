@@ -105,6 +105,7 @@ private object ChatPartialChangeProducer :
      */
     private fun produceLoadPartialChange(peerUid: Long): Flow<ChatPartialChange> = flow {
         val uid = AccountUtil.getLoginInfo()?.uid.orEmpty()
+        if (uid.isBlank()) return@flow
         DatabaseUtil.getImSessionFlow(uid).first().firstOrNull { it.peerUid == peerUid }?.let {
             emit(ChatPartialChange.SessionLoaded(it))
         }
@@ -114,7 +115,7 @@ private object ChatPartialChangeProducer :
             emit(ChatPartialChange.MessagesLoaded(messages))
             // 只对「对端发来的最新一条」推进已读，且同一条不重复上报
             val lastIncoming = messages.lastOrNull { !it.isMine }
-            if (lastIncoming != null && lastIncoming.msgId > lastMarkedMsgId) {
+            if (lastIncoming != null && lastIncoming.msgId > lastMarkedMsgId && AccountUtil.currentAccount?.uid == uid) {
                 lastMarkedMsgId = lastIncoming.msgId
                 ImManager.markRead(peerUid, lastIncoming.msgId)
             }

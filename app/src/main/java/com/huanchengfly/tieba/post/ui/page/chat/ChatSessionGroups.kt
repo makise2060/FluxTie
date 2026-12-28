@@ -19,6 +19,7 @@ internal fun groupChatSessions(
     rules: BlockRules?,
     contacted: Set<Long>?,
     collapseStrangers: Boolean,
+    chatKeywords: List<String> = emptyList(),
 ): ChatSessionGroups {
     val visible = mutableListOf<ImSession>()
     val blocked = mutableListOf<ImSession>()
@@ -27,7 +28,7 @@ internal fun groupChatSessions(
         if (accountUid.isBlank() || session.uid != accountUid) continue
         when {
             rules?.userMatch(session.peerUid, session.peerName) != null ||
-                (!session.lastMsgFromMe && rules?.keywordMatch(session.lastMsgPreview) != null) -> blocked.add(session)
+                isFilteredChatText(session.lastMsgPreview, session.lastMsgFromMe, rules, chatKeywords) -> blocked.add(session)
             collapseStrangers && contacted != null && !session.lastMsgFromMe && session.peerUid !in contacted -> strangers.add(session)
             else -> visible.add(session)
         }

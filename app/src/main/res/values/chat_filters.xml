@@ -6,4 +6,10 @@
     <string name="chat_fold_stranger_group">收起未联系会话（%d）</string>
     <string name="chat_blocked_group">已屏蔽会话（%d）</string>
     <string name="chat_fold_blocked_group">收起已屏蔽会话（%d）</string>
+    <string name="chat_keyword_settings">私信关键词</string>
+    <string name="chat_keyword_description">每行一个关键词，仅在本机折叠当前账号收到的私信，不删除消息或更改服务器规则。</string>
+    <string name="chat_keyword_limit">最多 %1$d 个关键词，每个不超过 %2$d 个字符。</string>
+    <string name="chat_keyword_save_failed">未保存私信关键词，请确认账号后重试。</string>
+    <string name="chat_filtered_message">已过滤的消息</string>
+    <string name="chat_reveal_filtered_message">此消息已折叠，点按查看</string>
 </resources>

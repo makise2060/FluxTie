@@ -313,12 +313,18 @@ object ImManager {
                         }
                     }
 
-                    msg.msgType == ImConstants.MSG_TYPE_TEXT -> {
+                    msg.msgType == ImConstants.MSG_TYPE_TEXT || ImRichMessages.kindOf(msg.msgType) != null -> {
                         val peerUid = if (isMine) msg.toUid else msg.fromUid
                         if (peerUid <= 0L) {
                             Log.w(TAG, "消息缺少归属会话（toUid 推断失败），msgId=${msg.msgId}")
                             continue
                         }
+                        val rawContent = if (msg.msgType == ImConstants.MSG_TYPE_TEXT) msg.content
+                            else msg.content.takeIf { it.length <= ImRichMessages.MAX_PAYLOAD_CHARS }.orEmpty()
+                        val richContent = ImRichMessages.decode(msg.msgType, rawContent)
+                        val preview = richContent?.let { content ->
+                            content.searchable.take(200).ifEmpty { App.INSTANCE.getString(content.kind.label) }
+                        } ?: rawContent
                         // 重复投递（IGNORE 命中）不算新消息，避免未读重复累加
                         val inserted = DatabaseUtil.insertImMessages(
                             listOf(
@@ -328,7 +334,7 @@ object ImManager {
                                     groupId = gid,
                                     msgId = msg.msgId,
                                     msgType = msg.msgType,
-                                    content = msg.content,
+                                    content = rawContent,
                                     createTime = msg.createTime,
                                     fromUid = msg.fromUid,
                                     isMine = isMine,
@@ -346,7 +352,7 @@ object ImManager {
                                     peerPortrait = peerPortraitFromMsg.ifEmpty { session.peerPortrait },
                                     lastMsgId = maxOf(session.lastMsgId, msg.msgId),
                                     lastMsgTime = maxOf(session.lastMsgTime, msg.createTime),
-                                    lastMsgPreview = if (isNewerOrSame) msg.content else session.lastMsgPreview,
+                                    lastMsgPreview = if (isNewerOrSame) preview else session.lastMsgPreview,
                                     lastMsgFromMe = if (isNewerOrSame) isMine else session.lastMsgFromMe,
                                     unreadCount = if (isMine || !isNew) session.unreadCount else session.unreadCount + 1,
                                 )
@@ -359,16 +365,13 @@ object ImManager {
                                 peerPortrait = peerPortraitFromMsg,
                                 lastMsgId = msg.msgId,
                                 lastMsgTime = msg.createTime,
-                                lastMsgPreview = msg.content,
+                                lastMsgPreview = preview,
                                 lastMsgFromMe = isMine,
                                 unreadCount = if (isMine || !isNew) 0 else 1,
                             )
                         )
                     }
 
-                    else -> {
-                        // 一期仅收发文本，其他类型忽略（不更新游标以外状态）
-                    }
                 }
             }
             gid2LastMsgId[gid] = maxMsgId

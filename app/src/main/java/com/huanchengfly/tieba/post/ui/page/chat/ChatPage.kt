@@ -1,6 +1,6 @@
 package com.huanchengfly.tieba.post.ui.page.chat
 
-import android.widget.Toast
+import com.huanchengfly.tieba.post.ui.feedback.AppFeedback
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -23,6 +23,7 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.Icon
 import androidx.compose.material.IconButton
 import androidx.compose.material.Text
+import androidx.compose.material.TextButton
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.Send
 import androidx.compose.runtime.Composable
@@ -49,12 +50,16 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.github.panpf.sketch.compose.AsyncImage
 import com.huanchengfly.tieba.post.R
+import com.huanchengfly.tieba.post.im.ImRichContent
+import com.huanchengfly.tieba.post.im.ImRichMessages
 import com.huanchengfly.tieba.post.models.database.ImMessage
 import com.huanchengfly.tieba.post.ui.common.theme.compose.ExtendedTheme
 import com.huanchengfly.tieba.post.ui.page.LocalNavigator
 import com.huanchengfly.tieba.post.ui.widgets.compose.BackNavigationIcon
 import com.huanchengfly.tieba.post.ui.widgets.compose.MyScaffold
 import com.huanchengfly.tieba.post.ui.widgets.compose.TitleCentredToolbar
+import com.huanchengfly.tieba.post.utils.AccountUtil.LocalAccount
+import com.huanchengfly.tieba.post.utils.BlockManager
 import com.huanchengfly.tieba.post.utils.StringUtil.getAvatarUrl
 import com.ramcosta.composedestinations.annotation.DeepLink
 import com.ramcosta.composedestinations.annotation.Destination
@@ -78,16 +83,24 @@ fun ChatPage(
 ) {
     val context = LocalContext.current
     val uiState by chatViewModel.uiState.collectAsState()
-    var input by remember { mutableStateOf("") }
+    val uid = LocalAccount.current?.uid.orEmpty()
+    val chatKeywords = rememberChatKeywords(uid)
+    val rules by BlockManager.rules.collectAsState()
+    val filtersReady = chatKeywords != null && rules != null
+    val messages = remember(uiState.messages, uid, peerUid, filtersReady) {
+        if (filtersReady) uiState.messages.filter { uid.isNotEmpty() && it.uid == uid && it.peerUid == peerUid }
+        else emptyList()
+    }
+    var input by remember(uid, peerUid) { mutableStateOf("") }
     val listState = rememberLazyListState()
     val hapticFeedback = LocalHapticFeedback.current
 
-    LaunchedEffect(chatViewModel, peerUid) {
+    LaunchedEffect(chatViewModel, uid, peerUid) {
         chatViewModel.send(ChatUiIntent.Load(peerUid))
     }
-    LaunchedEffect(uiState.messages.size) {
-        if (uiState.messages.isNotEmpty()) {
-            listState.animateScrollToItem(uiState.messages.lastIndex)
+    LaunchedEffect(uid, peerUid, messages.size) {
+        if (messages.isNotEmpty()) {
+            listState.animateScrollToItem(messages.lastIndex)
         }
     }
     LaunchedEffect(chatViewModel) {
@@ -96,19 +109,19 @@ fun ChatPage(
                 is ChatUiEvent.SendFailed -> {
                     // 发送失败把原文退回输入框，避免重打
                     if (input.isEmpty()) input = event.content
-                    Toast.makeText(
+                    AppFeedback.show(
                         context,
-                        context.getString(R.string.toast_chat_send_failed, event.message),
-                        Toast.LENGTH_SHORT,
-                    ).show()
+                        context.getString(R.string.toast_chat_send_failed, event.message)
+                    )
                 }
             }
         }
     }
 
-    val displayName = uiState.session?.peerName?.ifEmpty { peerName }
+    val session = uiState.session?.takeIf { it.uid == uid && it.peerUid == peerUid }
+    val displayName = session?.peerName?.ifEmpty { peerName }
         ?.ifEmpty { "用户$peerUid" } ?: peerName.ifEmpty { "用户$peerUid" }
-    val displayPortrait = uiState.session?.peerPortrait?.ifEmpty { peerPortrait } ?: peerPortrait
+    val displayPortrait = session?.peerPortrait?.ifEmpty { peerPortrait } ?: peerPortrait
 
     MyScaffold(
         backgroundColor = Color.Transparent,
@@ -156,18 +169,24 @@ fun ChatPage(
                 contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                items(uiState.messages, key = { "${it.peerUid}-${it.msgId}" }) { message ->
+                items(messages, key = { "${it.uid}-${it.peerUid}-${it.msgId}" }) { message ->
+                    val richContent = remember(message.msgType, message.content) {
+                        ImRichMessages.decode(message.msgType, message.content)
+                    }
                     ChatMessageItem(
                         message = message,
                         peerName = displayName,
                         peerPortrait = displayPortrait,
+                        richContent = richContent,
+                        filtered = !message.isMine && (rules?.userMatch(peerUid, displayName) != null ||
+                            isFilteredChatText(richContent?.searchable ?: message.content, fromMe = false, rules, chatKeywords.orEmpty())),
                     )
                 }
             }
             ChatInputBar(
                 value = input,
                 onValueChange = { input = it },
-                enabled = !uiState.sending,
+                enabled = uid.isNotEmpty() && !uiState.sending,
                 onSend = {
                     val content = input.trim()
                     if (content.isEmpty() || uiState.sending) return@ChatInputBar
@@ -181,8 +200,15 @@ fun ChatPage(
 }
 
 @Composable
-private fun ChatMessageItem(message: ImMessage, peerName: String, peerPortrait: String) {
+private fun ChatMessageItem(
+    message: ImMessage,
+    peerName: String,
+    peerPortrait: String,
+    richContent: ImRichContent?,
+    filtered: Boolean,
+) {
     val isMine = message.isMine
+    var reveal by remember(message.uid, message.msgId, filtered) { mutableStateOf(false) }
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = if (isMine) Arrangement.End else Arrangement.Start,
@@ -198,11 +224,13 @@ private fun ChatMessageItem(message: ImMessage, peerName: String, peerPortrait: 
                     .clip(CircleShape),
             )
         }
-        Text(
-            text = message.content,
-            fontSize = 15.sp,
-            lineHeight = 21.sp,
-            modifier = Modifier
+        if (filtered && !reveal) {
+            TextButton(onClick = { reveal = true }) {
+                Text(stringResource(R.string.chat_reveal_filtered_message))
+            }
+            return@Row
+        }
+        val bubbleModifier = Modifier
                 .widthIn(max = 260.dp)
                 .clip(
                     RoundedCornerShape(
@@ -213,9 +241,13 @@ private fun ChatMessageItem(message: ImMessage, peerName: String, peerPortrait: 
                     )
                 )
                 .background(if (isMine) ExtendedTheme.colors.primary else ExtendedTheme.colors.chip)
-                .padding(horizontal = 12.dp, vertical = 8.dp),
-            color = if (isMine) ExtendedTheme.colors.onPrimary else ExtendedTheme.colors.text,
-        )
+                .padding(horizontal = 12.dp, vertical = 8.dp)
+        val textColor = if (isMine) ExtendedTheme.colors.onPrimary else ExtendedTheme.colors.text
+        if (richContent == null) {
+            Text(message.content, fontSize = 15.sp, lineHeight = 21.sp, modifier = bubbleModifier, color = textColor)
+        } else {
+            ChatRichBubble(richContent, textColor, bubbleModifier)
+        }
     }
 }
 

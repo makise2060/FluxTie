@@ -17,6 +17,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.CircularProgressIndicator
 import androidx.compose.material.DropdownMenuItem
 import androidx.compose.material.ExperimentalMaterialApi
 import androidx.compose.material.TextButton
@@ -100,6 +101,8 @@ fun ChatListPage(chatListViewModel: ChatListViewModel = viewModel()) {
         }.collectAsState(initial = null)
     }
     val rules by BlockManager.rules.collectAsState()
+    val chatKeywords = rememberChatKeywords(uid)
+    var showKeywordEditor by remember(uid) { mutableStateOf(false) }
     var showBlocked by rememberSaveable(uid) { mutableStateOf(false) }
     var showStrangers by rememberSaveable(uid) { mutableStateOf(false) }
     LaunchedEffect(chatListViewModel, uid) {
@@ -114,8 +117,8 @@ fun ChatListPage(chatListViewModel: ChatListViewModel = viewModel()) {
         }
     }
     val uiState by chatListViewModel.uiState.collectAsState()
-    val groups = remember(uiState.sessions, uid, rules, contacted, collapseStrangers) {
-        groupChatSessions(uiState.sessions, uid, rules, contacted, collapseStrangers)
+    val groups = remember(uiState.sessions, uid, rules, contacted, collapseStrangers, chatKeywords) {
+        groupChatSessions(uiState.sessions, uid, rules, contacted, collapseStrangers, chatKeywords.orEmpty())
     }
     val actionState by chatListViewModel.actionState.collectAsState()
     val imStatus by ImManager.imStatus.collectAsState()
@@ -143,7 +146,10 @@ fun ChatListPage(chatListViewModel: ChatListViewModel = viewModel()) {
                 )
             }
             if (loggedIn) {
-                Row(modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp), horizontalArrangement = Arrangement.End) {
+                Row(modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+                    TextButton(enabled = chatKeywords != null, onClick = { showKeywordEditor = true }) {
+                        Text(stringResource(R.string.chat_keyword_settings))
+                    }
                     TextButton(onClick = {
                         scope.launch { context.dataStore.edit { it[collapseKey] = !collapseStrangers } }
                     }) {
@@ -151,7 +157,9 @@ fun ChatListPage(chatListViewModel: ChatListViewModel = viewModel()) {
                     }
                 }
             }
-            if (groups.visible.isEmpty() && groups.blocked.isEmpty() && groups.strangers.isEmpty()) {
+            if (loggedIn && (chatKeywords == null || rules == null)) {
+                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+            } else if (groups.visible.isEmpty() && groups.blocked.isEmpty() && groups.strangers.isEmpty()) {
                 // 外层 Box 负责居中：EmptyState 内容块宽 0.9 屏宽，直接放进 pager 页会贴左
                 Box(
                     modifier = Modifier
@@ -205,7 +213,7 @@ fun ChatListPage(chatListViewModel: ChatListViewModel = viewModel()) {
                             }
                         }
                         if (showBlocked) items(groups.blocked, key = { it.peerUid }) { session ->
-                            GroupedChatSessionItem(session, chatListViewModel)
+                            GroupedChatSessionItem(session, chatListViewModel, hidePreview = true)
                         }
                     }
                 }
@@ -223,6 +231,9 @@ fun ChatListPage(chatListViewModel: ChatListViewModel = viewModel()) {
         }
     }
 
+    if (loggedIn && showKeywordEditor && chatKeywords != null) {
+        ChatKeywordEditor(uid, chatKeywords) { showKeywordEditor = false }
+    }
     val permissionDialog = actionState.permissionDialog?.takeIf { it.target.accountUid == uid }
     if (permissionDialog != null) {
         val dialogState = rememberDialogState()
@@ -243,10 +254,11 @@ fun ChatListPage(chatListViewModel: ChatListViewModel = viewModel()) {
 }
 
 @Composable
-private fun GroupedChatSessionItem(session: ImSession, viewModel: ChatListViewModel) {
+private fun GroupedChatSessionItem(session: ImSession, viewModel: ChatListViewModel, hidePreview: Boolean = false) {
     val navigator = LocalNavigator.current
     ChatSessionItem(
         session = session,
+        preview = if (hidePreview) stringResource(R.string.chat_filtered_message) else session.lastMsgPreview,
         actionable = ChatActionTarget(session.uid, session.peerUid).isActionable,
         onClick = {
             viewModel.onSessionSelected(session.peerUid)
@@ -290,6 +302,7 @@ private fun ChatStatusBanner(message: String, onRetry: () -> Unit) {
 @Composable
 private fun ChatSessionItem(
     session: ImSession,
+    preview: String,
     actionable: Boolean,
     onClick: () -> Unit,
     onBlockUser: () -> Unit,
@@ -325,18 +338,19 @@ private fun ChatSessionItem(
             menuState = menuState,
             onClick = handleClick,
         ) {
-            ChatSessionContent(session = session)
+            ChatSessionContent(session = session, preview = preview)
         }
     } else {
         ChatSessionContent(
             session = session,
+            preview = preview,
             modifier = Modifier.clickable(onClick = handleClick),
         )
     }
 }
 
 @Composable
-private fun ChatSessionContent(session: ImSession, modifier: Modifier = Modifier) {
+private fun ChatSessionContent(session: ImSession, preview: String, modifier: Modifier = Modifier) {
     Row(
         modifier = modifier
             .fillMaxWidth()
@@ -371,7 +385,7 @@ private fun ChatSessionContent(session: ImSession, modifier: Modifier = Modifier
                 )
             }
             Text(
-                text = session.lastMsgPreview,
+                text = preview,
                 fontSize = 13.sp,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,

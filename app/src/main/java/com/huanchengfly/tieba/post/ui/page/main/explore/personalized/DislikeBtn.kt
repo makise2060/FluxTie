@@ -12,6 +12,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -28,6 +29,8 @@ import androidx.compose.material.Icon
 import androidx.compose.material.IconButton
 import androidx.compose.material.MaterialTheme
 import androidx.compose.material.Text
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material.Surface
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
@@ -44,8 +47,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.compositeOver
-import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.takeOrElse
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
@@ -61,7 +62,6 @@ import com.huanchengfly.tieba.post.arch.ImmutableHolder
 import com.huanchengfly.tieba.post.ui.common.anim.LocalReducedMotion
 import com.huanchengfly.tieba.post.ui.common.anim.MotionTokens
 import com.huanchengfly.tieba.post.ui.common.theme.compose.ExtendedTheme
-import com.huanchengfly.tieba.post.ui.widgets.compose.ClickMenu
 import com.huanchengfly.tieba.post.ui.widgets.compose.VerticalGrid
 import com.huanchengfly.tieba.post.ui.widgets.compose.items
 import com.huanchengfly.tieba.post.ui.widgets.compose.rememberMenuState
@@ -85,10 +85,24 @@ internal fun ThreadFeedbackMenu(
     if (forumName.isBlank() && otherReasons.isEmpty()) return
 
     val menuState = rememberMenuState()
-    ClickMenu(
-        modifier = Modifier.width(272.dp),
-        menuState = menuState,
-        menuContent = {
+    Box {
+        IconButton(
+            onClick = { menuState.expanded = true },
+            modifier = Modifier.size(40.dp)
+        ) {
+            Icon(
+                imageVector = Icons.Rounded.KeyboardArrowDown,
+                contentDescription = stringResource(R.string.block_thread_menu),
+                tint = ExtendedTheme.colors.textSecondary
+            )
+        }
+        DropdownMenu(
+            expanded = menuState.expanded,
+            onDismissRequest = { menuState.dismiss() },
+            modifier = Modifier.width(296.dp),
+            shape = RoundedCornerShape(24.dp),
+            containerColor = ExtendedTheme.colors.card,
+        ) {
             val colors = ExtendedTheme.colors
             val reducedMotion = LocalReducedMotion.current
             val clickTime = remember { System.currentTimeMillis() }
@@ -115,22 +129,22 @@ internal fun ThreadFeedbackMenu(
                         onBack = { showingReasons = false },
                         onSubmit = { reasons ->
                             if (menuState.expanded && showingReasons) {
-                                dismiss()
+                                menuState.dismiss()
                                 onDislike(clickTime, reasons)
                             }
                         },
                     )
                 } else {
-                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         if (forumName.isNotBlank()) {
                             ThreadFeedbackAction(
                                 label = stringResource(R.string.block_forum_named, forumName),
                                 icon = Icons.Rounded.Block,
-                                tint = colors.textSecondary,
+                                tint = colors.onSecondaryContainer,
                                 container = colors.secondaryContainer,
                                 enabled = active,
                             ) {
-                                dismiss()
+                                menuState.dismiss()
                                 val feedbackTime = System.currentTimeMillis()
                                 onBlockForum(forumName, forumReasons.firstOrNull()?.let { reason ->
                                     { onDislike(feedbackTime, persistentListOf(reason)) }
@@ -150,17 +164,7 @@ internal fun ThreadFeedbackMenu(
                     }
                 }
             }
-        },
-    ) {
-        IconButton(
-            onClick = { menuState.expanded = true },
-            modifier = Modifier.size(24.dp)
-        ) {
-            Icon(
-                imageVector = Icons.Rounded.KeyboardArrowDown,
-                contentDescription = stringResource(R.string.block_thread_menu),
-                tint = ExtendedTheme.colors.textSecondary
-            )
+
         }
     }
 }
@@ -176,35 +180,32 @@ private fun ThreadFeedbackAction(
     onClick: () -> Unit,
 ) {
     val colors = ExtendedTheme.colors
-    val surface = MaterialTheme.colors.surface
-    val background = lerp(surface, container.takeOrElse { tint.copy(alpha = 0.18f).compositeOver(surface) }, 0.68f)
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .heightIn(min = 48.dp)
-            .clip(RoundedCornerShape(10.dp))
-            .background(background)
-            .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
-            .padding(horizontal = 12.dp, vertical = 10.dp),
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
-        verticalAlignment = Alignment.CenterVertically,
+    Surface(
+        color = colors.card,
+        shape = RoundedCornerShape(16.dp),
+        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp))
+            .clickable(enabled = enabled, role = Role.Button, onClick = onClick),
     ) {
-        Icon(icon, contentDescription = null, modifier = Modifier.size(20.dp), tint = tint)
-        Text(
-            text = label,
-            modifier = Modifier.weight(1f),
-            style = MaterialTheme.typography.subtitle2,
-            color = colors.text,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
-        )
-        if (opensSubmenu) {
-            Icon(
-                imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
-                contentDescription = null,
-                modifier = Modifier.size(18.dp),
-                tint = colors.textSecondary,
+        Row(
+            modifier = Modifier.heightIn(min = 64.dp).padding(horizontal = 12.dp, vertical = 10.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(
+                Modifier.size(40.dp).background(container.takeOrElse { colors.chip }, RoundedCornerShape(12.dp)),
+                contentAlignment = Alignment.Center,
+            ) { Icon(icon, null, Modifier.size(22.dp), tint = tint.takeOrElse { colors.text }) }
+            Text(
+                text = label,
+                modifier = Modifier.weight(1f),
+                style = MaterialTheme.typography.subtitle2,
+                color = colors.text,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
             )
+            if (opensSubmenu) {
+                Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, Modifier.size(18.dp), tint = colors.textSecondary)
+            }
         }
     }
 }
@@ -288,7 +289,7 @@ private fun ThreadFeedbackReasons(
             modifier = Modifier.align(Alignment.End).heightIn(min = 48.dp),
             enabled = enabled,
             colors = ButtonDefaults.buttonColors(backgroundColor = colors.primary, contentColor = colors.onPrimary),
-            shape = RoundedCornerShape(10.dp),
+            shape = RoundedCornerShape(24.dp),
             elevation = null,
         ) {
             Text(stringResource(R.string.thread_feedback_submit))

@@ -1,16 +1,16 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="block_rule_management_summary">管理内容、用户和吧名规则</string>
+    <string name="block_rule_management_summary">按关键词、用户或贴吧隐藏内容；白名单可保留想看的内容</string>
     <string name="block_forum_named">屏蔽：%1$s吧</string>
     <string name="block_forum_done">已屏蔽「%1$s」吧</string>
     <string name="block_forum_allowlisted">规则已保存，但「%1$s」吧仍受白名单保护</string>
     <string name="block_forum_hint_title">已屏蔽「%1$s」吧</string>
-    <string name="block_forum_hint_body">贴吧服务的屏蔽反馈不一定覆盖所有推荐，FluxTie 已加上本地规则。开启「本地屏蔽增强」后，直接打开链接也会拦截已屏蔽的贴吧及其帖子。白名单仍然优先。</string>
-    <string name="block_forum_hint_enable">开启本地屏蔽增强</string>
-    <string name="block_enhanced_title">本地屏蔽增强</string>
-    <string name="block_enhanced_summary">隐藏屏蔽占位，并拦截链接打开的已屏蔽贴吧及帖子</string>
+    <string name="block_forum_hint_body">贴吧的屏蔽服务可能让这个吧再次出现在推荐中，FluxTie 已为你保存本地屏蔽规则。建议开启「严格本地屏蔽」：列表不再显示屏蔽占位，通过链接也不会打开已屏蔽的贴吧和帖子。白名单中的内容仍会保留。</string>
+    <string name="block_forum_hint_enable">开启严格屏蔽</string>
+    <string name="block_enhanced_title">严格本地屏蔽</string>
+    <string name="block_enhanced_summary">关闭时，命中的内容折叠显示，可临时展开。开启后，从列表彻底隐藏，并阻止通过链接进入已屏蔽贴吧及其帖子；白名单优先。</string>
     <string name="block_forum_hidden_title">此贴吧已被屏蔽</string>
-    <string name="block_forum_hidden_body">本地屏蔽增强已开启。可在屏蔽词管理中调整规则或添加白名单。</string>
+    <string name="block_forum_hidden_body">你已开启严格本地屏蔽。可在屏蔽词管理中移除这条规则，或将这个吧加入白名单。</string>
     <string name="block_thread_menu">帖子操作</string>
     <string name="block_type_forum">吧名关键词</string>
     <string name="block_type_forum_exact">完整吧名</string>

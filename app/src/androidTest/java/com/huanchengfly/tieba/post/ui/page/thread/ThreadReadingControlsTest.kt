@@ -1,9 +1,12 @@
 package com.huanchengfly.tieba.post.ui.page.thread
 
 import android.content.Intent
+import android.content.ContentUris
 import android.graphics.BitmapFactory
 import android.net.Uri
+import android.provider.MediaStore
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsOn
@@ -30,6 +33,8 @@ import com.huanchengfly.tieba.post.ui.widgets.compose.rememberDialogState
 import java.util.concurrent.atomic.AtomicReference
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertTrue
+import org.junit.Assert.assertNull
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -43,6 +48,7 @@ class ThreadReadingControlsTest {
         threadId = 12345678901L,
         title = "用一张图片分享帖子",
         forumName = "示例",
+        forumAvatar = newResourceUri(R.drawable.ic_launcher_new_round),
         threadAuthor = null,
         firstPost = Post(
             id = 100L,
@@ -108,9 +114,14 @@ class ThreadReadingControlsTest {
         val shared = AtomicReference<Intent>()
         compose.setContent { TiebaLiteTheme { ThreadShareDialog(document, onDismiss = {}, onShare = shared::set) } }
         compose.onNodeWithText("深色").performClick()
-        val shareButton = hasText("分享图片") and hasClickAction()
-        compose.waitUntil(10_000) { compose.onAllNodes(shareButton).fetchSemanticsNodes().isNotEmpty() }
+        val shareButton = hasText("系统分享") and hasClickAction()
+        compose.waitUntil(10_000) {
+            compose.onAllNodes(shareButton).fetchSemanticsNodes().let { nodes ->
+                nodes.isNotEmpty() && nodes.none { it.config.contains(SemanticsProperties.Disabled) }
+            }
+        }
         compose.onNodeWithContentDescription("配图加载失败", useUnmergedTree = true).assertDoesNotExist()
+        compose.onNodeWithContentDescription("贴吧头像", useUnmergedTree = true).assertIsDisplayed()
         compose.onNode(shareButton).assertIsEnabled().performClick()
         compose.waitUntil(10_000) { shared.get() != null }
 
@@ -128,6 +139,51 @@ class ThreadReadingControlsTest {
         } finally {
             resolver.delete(uri, null, null)
         }
+    }
+
+    @Test
+    fun savePosterWritesAVisiblePngWithoutTriggeringSystemShare() {
+        val shared = AtomicReference<Intent>()
+        val before = savedPosterUris()
+        compose.setContent { TiebaLiteTheme { ThreadShareDialog(document, onDismiss = {}, onShare = shared::set) } }
+        val saveButton = hasText("保存到本地") and hasClickAction()
+        compose.waitUntil(10_000) {
+            compose.onAllNodes(saveButton).fetchSemanticsNodes().let { nodes ->
+                nodes.isNotEmpty() && nodes.none { it.config.contains(SemanticsProperties.Disabled) }
+            }
+        }
+        compose.onNode(saveButton).performClick()
+        var saved: Uri? = null
+        compose.waitUntil(15_000) {
+            saved = (savedPosterUris() - before).firstOrNull()
+            saved != null
+        }
+        val resolver = InstrumentationRegistry.getInstrumentation().targetContext.contentResolver
+        val uri = checkNotNull(saved)
+        try {
+            assertNull(shared.get())
+            assertEquals("image/png", resolver.getType(uri))
+            val bitmap = checkNotNull(resolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it) })
+            assertTrue(bitmap.width > 0 && bitmap.height > bitmap.width)
+            resolver.query(uri, arrayOf(MediaStore.Images.Media.IS_PENDING, MediaStore.Images.Media.RELATIVE_PATH), null, null, null)?.use { cursor ->
+                assertTrue(cursor.moveToFirst())
+                assertEquals(0, cursor.getInt(0))
+                assertTrue(cursor.getString(1).startsWith("Pictures/FluxTie"))
+            }
+        } finally { resolver.delete(uri, null, null) }
+    }
+
+    private fun savedPosterUris(): Set<Uri> {
+        val resolver = InstrumentationRegistry.getInstrumentation().targetContext.contentResolver
+        return resolver.query(
+            MediaStore.Images.Media.EXTERNAL_CONTENT_URI,
+            arrayOf(MediaStore.Images.Media._ID),
+            MediaStore.Images.Media.DISPLAY_NAME + " LIKE ? AND " + MediaStore.Images.Media.IS_PENDING + " = 0",
+            arrayOf("FluxTie-" + document.threadId + "-%"),
+            null,
+        )?.use { cursor ->
+            buildSet { while (cursor.moveToNext()) add(ContentUris.withAppendedId(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, cursor.getLong(0))) }
+        }.orEmpty()
     }
 
     @Test

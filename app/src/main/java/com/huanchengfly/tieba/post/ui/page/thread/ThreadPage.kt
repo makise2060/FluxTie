@@ -649,11 +649,13 @@ fun ThreadPage(
         forumId ?: forum?.get { id }
     }
     val curForumName = remember(forum) { forum?.get { name } }
+    val curForumAvatar = remember(forum) { forum?.get { avatar }.orEmpty() }
     val curTbs = remember(anti) { anti?.get { tbs } }
     val threadToolDocument = remember(
         threadId,
         threadTitle,
         curForumName,
+        curForumAvatar,
         author,
         firstPost,
         data,
@@ -669,6 +671,7 @@ fun ThreadPage(
             posts = data.map { it.post.get() },
             latestPosts = latestPosts.map { it.post.get() },
             seeLz = isSeeLz,
+            forumAvatar = curForumAvatar,
         )
     }
     var waitLoadSuccessAndScrollToFirstReply by remember { mutableStateOf(scrollToReply) }

@@ -17,6 +17,12 @@
     <string name="thread_share_photo_unavailable">配图加载失败</string>
     <string name="thread_share_image_preparing">正在准备图片…</string>
     <string name="thread_share_image_failed">没能生成分享图片，请重试</string>
+    <string name="thread_share_save_image">保存到本地</string>
+    <string name="thread_share_system_share">系统分享</string>
+    <string name="thread_share_image_saved">已保存到相册 Pictures/FluxTie</string>
+    <string name="thread_share_document_saved">图片已保存</string>
+    <string name="thread_share_image_save_failed">图片保存失败，请检查存储空间后重试</string>
+    <string name="thread_share_forum_avatar">贴吧头像</string>
 
     <string name="thread_tools_scope_loaded">仅处理当前已加载内容；未加载或已删除的内容不会发起网络请求</string>
     <string name="thread_tools_scope_see_lz">当前为「只看楼主」，已加载内容不代表整帖</string>

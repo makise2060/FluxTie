@@ -62,6 +62,7 @@ internal data class ThreadToolDocument(
     val seeLz: Boolean,
     val firstPost: ThreadToolPost?,
     val replies: List<ThreadToolPost>,
+    val forumAvatar: String = "",
 ) {
     val allLoadedPosts: List<ThreadToolPost>
         get() = listOfNotNull(firstPost) + replies
@@ -168,6 +169,7 @@ internal fun buildThreadToolDocument(
     posts: List<Post>,
     latestPosts: List<Post> = emptyList(),
     seeLz: Boolean = false,
+    forumAvatar: String = "",
 ): ThreadToolDocument {
     val first = firstPost?.toThreadToolPost(isFirstPost = true)
     val seenKeys = mutableSetOf<String>()
@@ -196,6 +198,7 @@ internal fun buildThreadToolDocument(
         seeLz = seeLz,
         firstPost = first,
         replies = replies,
+        forumAvatar = forumAvatar,
     )
 }
 

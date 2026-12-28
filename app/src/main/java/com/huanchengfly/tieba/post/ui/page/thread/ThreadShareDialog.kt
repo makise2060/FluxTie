@@ -1,9 +1,17 @@
 package com.huanchengfly.tieba.post.ui.page.thread
 
 import android.content.ClipData
+import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
+import android.net.Uri
+import android.os.Build
+import android.os.Environment
+import android.provider.MediaStore
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -27,11 +35,14 @@ import androidx.compose.material.ButtonDefaults
 import androidx.compose.material.Icon
 import androidx.compose.material.IconButton
 import androidx.compose.material.MaterialTheme
+import androidx.compose.material.OutlinedButton
 import androidx.compose.material.Surface
 import androidx.compose.material.Text
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Forum
 import androidx.compose.material.icons.rounded.ImageNotSupported
+import androidx.compose.material.icons.rounded.SaveAlt
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -133,7 +144,8 @@ internal fun ThreadShareDialog(
         content?.images.orEmpty().map { it.url }.distinct().take(POSTER_PHOTO_LIMIT).toImmutableList()
     }
     var finishedPhotos by remember(photos) { mutableStateOf(persistentSetOf<String>()) }
-    val loadingPhotos = finishedPhotos.size < photos.size
+    var avatarFinished by remember(document.forumAvatar, document.forumName) { mutableStateOf(document.forumAvatar.isBlank() || document.forumName.isBlank()) }
+    val loadingPhotos = finishedPhotos.size < photos.size || !avatarFinished
     var theme by rememberSaveable { mutableStateOf(if (colors.isNightMode) PosterTheme.DARK else PosterTheme.LIGHT) }
     val accent = colors.primary
     val palette = remember(accent, theme) {
@@ -141,6 +153,24 @@ internal fun ThreadShareDialog(
         PosterPalette(scheme.surface, scheme.onSurface, scheme.onSurfaceVariant, scheme.primaryContainer, scheme.onPrimaryContainer, scheme.outlineVariant)
     }
     var sharing by remember { mutableStateOf(false) }
+    var pendingBitmap by remember { mutableStateOf<Bitmap?>(null) }
+    val saveDocument = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("image/png")) { uri ->
+        val bitmap = pendingBitmap
+        pendingBitmap = null
+        if (uri != null && bitmap != null) coroutineScope.launch {
+            sharing = true
+            try {
+                withContext(Dispatchers.IO) { context.writeThreadPoster(uri, bitmap) }
+                context.toastShort(R.string.thread_share_document_saved)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                context.toastShort(R.string.thread_share_image_save_failed)
+            } finally {
+                sharing = false
+            }
+        }
+    }
 
     Dialog(
         onDismissRequest = { if (!sharing) onDismiss() },
@@ -148,6 +178,33 @@ internal fun ThreadShareDialog(
     ) {
         val layer = rememberGraphicsLayer()
         var measured by remember { mutableStateOf(false) }
+        fun exportImage(save: Boolean) {
+            sharing = true
+            coroutineScope.launch {
+                try {
+                    withFrameNanos { }
+                    val bitmap = layer.toImageBitmap().asAndroidBitmap()
+                    if (save) {
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                            withContext(Dispatchers.IO) { context.saveThreadPosterToGallery(document, bitmap) }
+                            context.toastShort(R.string.thread_share_image_saved)
+                        } else {
+                            pendingBitmap = bitmap
+                            saveDocument.launch("FluxTie-${document.threadId}.png")
+                        }
+                    } else {
+                        val intent = withContext(Dispatchers.IO) { context.threadPosterIntent(document, bitmap) }
+                        onShare(intent)
+                    }
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (_: Exception) {
+                    context.toastShort(if (save) R.string.thread_share_image_save_failed else R.string.thread_share_image_failed)
+                } finally {
+                    sharing = false
+                }
+            }
+        }
         Box(Modifier.safeDrawingPadding().padding(horizontal = 16.dp, vertical = 20.dp), contentAlignment = Alignment.Center) {
             Surface(shape = RoundedCornerShape(28.dp), color = colors.card, modifier = Modifier.widthIn(max = 440.dp)) {
                 Column(
@@ -185,6 +242,7 @@ internal fun ThreadShareDialog(
                             palette = palette,
                             photos = photos,
                             onPhotoFinished = { finishedPhotos = finishedPhotos.add(it) },
+                            onAvatarFinished = { avatarFinished = true },
                             modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
                                 .onSizeChanged { measured = it != IntSize.Zero }
                                 .drawWithContent {
@@ -193,33 +251,32 @@ internal fun ThreadShareDialog(
                                 },
                         )
                     }
-                    Button(
-                        enabled = measured && !sharing && !loadingPhotos,
-                        onClick = {
-                            sharing = true
-                            coroutineScope.launch {
-                                try {
-                                    withFrameNanos { }
-                                    val bitmap = layer.toImageBitmap().asAndroidBitmap()
-                                    val intent = withContext(Dispatchers.IO) { context.threadPosterIntent(document, bitmap) }
-                                    onShare(intent)
-                                } catch (cancelled: CancellationException) {
-                                    throw cancelled
-                                } catch (_: Exception) {
-                                    context.toastShort(R.string.thread_share_image_failed)
-                                } finally {
-                                    sharing = false
-                                }
-                            }
-                        },
-                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
-                        shape = RoundedCornerShape(16.dp),
-                        colors = ButtonDefaults.buttonColors(backgroundColor = colors.primary, contentColor = colors.onPrimary),
-                        elevation = null,
-                    ) {
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Icon(Icons.Rounded.Share, contentDescription = null, modifier = Modifier.size(18.dp))
-                            Text(stringResource(if (sharing || loadingPhotos) R.string.thread_share_image_preparing else R.string.title_share_pic))
+                    if (loadingPhotos || sharing) {
+                        Text(stringResource(R.string.thread_share_image_preparing), style = MaterialTheme.typography.caption, color = colors.textSecondary)
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        val enabled = measured && !sharing && !loadingPhotos
+                        OutlinedButton(
+                            enabled = enabled,
+                            onClick = { exportImage(save = true) },
+                            modifier = Modifier.weight(1f).heightIn(min = 50.dp),
+                            shape = RoundedCornerShape(20.dp),
+                            border = BorderStroke(1.dp, colors.primary.copy(alpha = 0.35f)),
+                            colors = ButtonDefaults.outlinedButtonColors(backgroundColor = colors.card, contentColor = colors.primary),
+                        ) {
+                            Icon(Icons.Rounded.SaveAlt, null, Modifier.size(18.dp))
+                            Text(stringResource(R.string.thread_share_save_image), Modifier.padding(start = 6.dp))
+                        }
+                        Button(
+                            enabled = enabled,
+                            onClick = { exportImage(save = false) },
+                            modifier = Modifier.weight(1f).heightIn(min = 50.dp),
+                            shape = RoundedCornerShape(20.dp),
+                            colors = ButtonDefaults.buttonColors(backgroundColor = colors.primary, contentColor = colors.onPrimary),
+                            elevation = null,
+                        ) {
+                            Icon(Icons.Rounded.Share, null, Modifier.size(18.dp))
+                            Text(stringResource(R.string.thread_share_system_share), Modifier.padding(start = 6.dp))
                         }
                     }
                 }
@@ -236,6 +293,7 @@ private fun ThreadSharePoster(
     palette: PosterPalette,
     photos: ImmutableList<String>,
     onPhotoFinished: (String) -> Unit,
+    onAvatarFinished: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val rawText = document.firstPost?.content?.plainText.orEmpty().trim().let { content ->
@@ -255,8 +313,13 @@ private fun ThreadSharePoster(
             Image(painterResource(R.drawable.ic_launcher_new_round), contentDescription = null, modifier = Modifier.size(28.dp).clip(CircleShape))
             Text(stringResource(R.string.app_name), style = MaterialTheme.typography.subtitle2, fontWeight = FontWeight.Bold, color = palette.stampInk)
             if (document.forumName.isNotBlank()) {
-                Box(Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) {
-                    Text(stringResource(R.string.thread_share_forum, document.forumName), color = palette.stampInk, style = MaterialTheme.typography.caption, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Row(
+                    Modifier.weight(1f),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.End),
+                ) {
+                    ThreadPosterForumAvatar(document.forumAvatar, palette, onAvatarFinished)
+                    Text(stringResource(R.string.thread_share_forum, document.forumName), color = palette.stampInk, style = MaterialTheme.typography.caption, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
                 }
             }
         }
@@ -301,6 +364,30 @@ private fun ThreadSharePoster(
 }
 
 @Composable
+private fun ThreadPosterForumAvatar(imageUrl: String, palette: PosterPalette, onFinished: () -> Unit) {
+    val state = rememberAsyncImageState()
+    val result = state.result
+    LaunchedEffect(imageUrl, result) {
+        if (imageUrl.isBlank() || result is DisplayResult.Success || result is DisplayResult.Error) onFinished()
+    }
+    val description = stringResource(R.string.thread_share_forum_avatar)
+    Box(Modifier.size(26.dp).clip(RoundedCornerShape(8.dp)).background(palette.background), contentAlignment = Alignment.Center) {
+        if (imageUrl.isNotBlank()) {
+            AsyncImage(
+                imageUri = normalizedTiebaImageUri(imageUrl),
+                contentDescription = description,
+                state = state,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.matchParentSize(),
+            )
+        }
+        if (imageUrl.isBlank() || result is DisplayResult.Error) {
+            Icon(Icons.Rounded.Forum, description, Modifier.size(18.dp), tint = palette.stampInk)
+        }
+    }
+}
+
+@Composable
 private fun ThreadPosterPhoto(imageUrl: String, palette: PosterPalette, onFinished: () -> Unit) {
     val context = LocalContext.current
     val state = rememberAsyncImageState()
@@ -322,6 +409,31 @@ private fun ThreadPosterPhoto(imageUrl: String, palette: PosterPalette, onFinish
         if (result is DisplayResult.Error) {
             Icon(Icons.Rounded.ImageNotSupported, stringResource(R.string.thread_share_photo_unavailable), tint = palette.secondary)
         }
+    }
+}
+
+private fun Context.writeThreadPoster(uri: Uri, bitmap: Bitmap) {
+    checkNotNull(contentResolver.openOutputStream(uri)).use { output ->
+        check(bitmap.compress(Bitmap.CompressFormat.PNG, 100, output))
+    }
+}
+
+internal fun Context.saveThreadPosterToGallery(document: ThreadToolDocument, bitmap: Bitmap): Uri {
+    check(Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q)
+    val values = ContentValues().apply {
+        put(MediaStore.Images.Media.DISPLAY_NAME, "FluxTie-${document.threadId}-${System.currentTimeMillis()}.png")
+        put(MediaStore.Images.Media.MIME_TYPE, "image/png")
+        put(MediaStore.Images.Media.RELATIVE_PATH, "${Environment.DIRECTORY_PICTURES}/FluxTie")
+        put(MediaStore.Images.Media.IS_PENDING, 1)
+    }
+    val uri = checkNotNull(contentResolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values))
+    try {
+        writeThreadPoster(uri, bitmap)
+        check(contentResolver.update(uri, ContentValues().apply { put(MediaStore.Images.Media.IS_PENDING, 0) }, null, null) > 0)
+        return uri
+    } catch (error: Exception) {
+        contentResolver.delete(uri, null, null)
+        throw error
     }
 }
 

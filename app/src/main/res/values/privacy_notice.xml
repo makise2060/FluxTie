@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="privacy_welcome">欢迎使用 FluxTie</string>
+    <string name="privacy_guide_title">隐私说明与使用指引</string>
+    <string name="privacy_overview">FluxTie 是非官方贴吧客户端。请在继续前了解联网、本地数据及可选功能的用途。</string>
+    <string name="privacy_online_title">连接贴吧服务</string>
+    <string name="privacy_online_body">浏览和搜索会向贴吧服务发送相应请求。登录后，客户端使用账号凭据及设备信息完成认证、同步和你发起的操作。查看外部链接、载入媒体或检查更新时，相关服务也会收到请求。</string>
+    <string name="privacy_local_title">本机数据与权限</string>
+    <string name="privacy_local_body">设置、屏蔽规则、草稿、历史和离线帖子保存在本机；登录凭据及私信不包含在应用导出的本地备份中。识别剪贴板中的贴吧链接会读取剪贴板内容。相册、通知等权限通过系统授权，可在系统设置中撤回。</string>
+    <string name="privacy_optional_title">可选同步与诊断</string>
+    <string name="privacy_optional_body">WebDAV 只连接你设置的服务器，并上传所选同步功能的本地数据。诊断默认关闭、不会自动上传；分享备份或日志前，请检查其中是否含有不希望公开的内容。</string>
+    <string name="privacy_tips_title">从这些操作开始</string>
+    <string name="privacy_tips_body">在动态的帖子菜单本地屏蔽此吧；在帖子右上角搜索楼层、导出文字或保存离线内容；在「我」中打开离线帖子；在设置中导出本地备份或调整屏蔽规则。</string>
+    <string name="privacy_accept">同意并继续</string>
+    <string name="privacy_exit">暂不使用</string>
+    <string name="privacy_save_failed">无法保存确认状态，请重试。</string>
+    <string name="privacy_before_sign">请先打开应用，阅读隐私说明后再使用签到。</string>
+</resources>

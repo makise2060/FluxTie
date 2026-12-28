@@ -1,176 +1,73 @@
 package com.huanchengfly.tieba.post.utils
 
 import android.content.Context
-import android.os.Looper
-import android.text.TextUtils
+import com.bumptech.glide.Glide
 import com.github.panpf.sketch.sketch
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import java.io.File
-import java.math.BigDecimal
-import kotlin.concurrent.thread
+import java.io.IOException
+import java.util.Locale
 
-/**
- * 图片缓存工具类
- * Created by Trojx on 2016/10/10 0010.
- */
 object ImageCacheUtil {
     const val DEFAULT_DISK_CACHE_DIR = "image_manager_disk_cache"
+    private val clearing = Mutex()
 
-    /**
-     * 清除图片磁盘缓存
-     */
-    fun clearImageDiskCache(context: Context) {
-        try {
-            if (Looper.myLooper() == Looper.getMainLooper()) {
-                thread {
-                    context.sketch
-                        .downloadCache
-                        .clear()
-                    context.sketch
-                        .resultCache
-                        .clear()
+    private fun imageCacheDirectories(context: Context): List<File> = buildList {
+        add(File(context.cacheDir, DEFAULT_DISK_CACHE_DIR))
+        context.externalCacheDir?.let { add(File(it, DEFAULT_DISK_CACHE_DIR)) }
+        add(File(context.cacheDir, ".shareTemp"))
+    }.distinctBy { it.absolutePath }
+
+    suspend fun clearImageDiskCache(context: Context) = withContext(Dispatchers.IO) {
+        context.sketch.downloadCache.clear()
+        context.sketch.resultCache.clear()
+        Glide.get(context).clearDiskCache()
+        imageCacheDirectories(context).forEach { directory ->
+            if (directory.exists()) {
+                val children = directory.listFiles() ?: throw IOException("无法读取图片缓存目录")
+                children.forEach { child ->
+                    if (!child.deleteRecursively()) throw IOException("图片缓存文件删除失败")
                 }
-            } else {
-                context.sketch
-                    .downloadCache
-                    .clear()
-                context.sketch
-                    .resultCache
-                    .clear()
             }
-        } catch (e: Exception) {
-            e.printStackTrace()
         }
     }
 
-    /**
-     * 清除图片内存缓存
-     */
     fun clearImageMemoryCache(context: Context) {
-        try {
-            if (Looper.myLooper() == Looper.getMainLooper()) { //只能在主线程执行
-                context.sketch
-                    .memoryCache
-                    .clear()
-            }
-        } catch (e: Exception) {
-            e.printStackTrace()
-        }
+        context.sketch.memoryCache.clear()
+        Glide.get(context).clearMemory()
     }
 
-    /**
-     * 清除图片所有缓存
-     */
-    fun clearImageAllCache(context: Context) {
-        clearImageDiskCache(context)
-        clearImageMemoryCache(context)
-        val imageExternalCacheDir =
-            context.externalCacheDir.toString() + File.separator + DEFAULT_DISK_CACHE_DIR
-        deleteFolderFile(imageExternalCacheDir, false)
-        deleteFolderFile(context.cacheDir.toString() + File.separator + ".shareTemp", false)
+    suspend fun clearImageAllCache(context: Context): Long = clearing.withLock {
+        val appContext = context.applicationContext
+        withContext(Dispatchers.Main) { clearImageMemoryCache(appContext) }
+        clearImageDiskCache(appContext)
+        withContext(Dispatchers.IO) { getCacheBytes(appContext) }
     }
 
-    /**
-     * 获取缓存大小
-     *
-     * @return CacheSize
-     */
-    fun getCacheSize(context: Context): String {
-        try {
-            val glideCacheSize = getFolderSize(
-                File(
-                    context.cacheDir,
-                    DEFAULT_DISK_CACHE_DIR
-                )
-            ).toDouble()
-            val shareCacheSize = getFolderSize(File(context.cacheDir, ".shareTemp")).toDouble()
-            val sketchCacheSize = context.sketch.run { downloadCache.size + resultCache.size }
-            return getFormatSize(glideCacheSize + shareCacheSize + sketchCacheSize)
-        } catch (e: Exception) {
-            e.printStackTrace()
-        }
-        return ""
-    }
+    fun getCacheBytes(context: Context): Long =
+        context.sketch.run { downloadCache.size + resultCache.size } +
+            imageCacheDirectories(context).sumOf(::getFolderSize)
 
-    /**
-     * 获取指定文件夹内所有文件大小的和
-     *
-     * @param file file
-     * @return size
-     */
+    fun getCacheSize(context: Context): String = getFormatSize(getCacheBytes(context).toDouble())
+
     private fun getFolderSize(file: File): Long {
-        var size: Long = 0
-        try {
-            val fileList = file.listFiles() ?: return 0
-            for (aFileList in fileList) {
-                size = if (aFileList.isDirectory) {
-                    size + getFolderSize(aFileList)
-                } else {
-                    size + aFileList.length()
-                }
-            }
-        } catch (e: Exception) {
-            e.printStackTrace()
-        }
-        return size
+        if (!file.exists()) return 0L
+        if (file.isFile) return file.length()
+        val children = file.listFiles() ?: throw IOException("无法读取图片缓存目录")
+        return children.sumOf(::getFolderSize)
     }
 
-    /**
-     * 删除指定目录下的文件，这里用于缓存的删除
-     *
-     * @param filePath       filePath
-     * @param deleteThisPath deleteThisPath
-     */
-    private fun deleteFolderFile(filePath: String, deleteThisPath: Boolean) {
-        if (!TextUtils.isEmpty(filePath)) {
-            try {
-                val file = File(filePath)
-                if (file.isDirectory) {
-                    file.listFiles()?.forEach {
-                        deleteFolderFile(it.absolutePath, true)
-                    }
-                }
-                if (deleteThisPath) {
-                    if (!file.isDirectory) {
-                        file.delete()
-                    } else {
-                        if (file.listFiles().isNullOrEmpty()) {
-                            file.delete()
-                        }
-                    }
-                }
-            } catch (e: Exception) {
-                e.printStackTrace()
-            }
-        }
-    }
-
-    /**
-     * 格式化单位
-     *
-     * @param size size
-     * @return size
-     */
     fun getFormatSize(size: Double): String {
-        val kiloByte = size / 1024
-        if (kiloByte < 1) {
-            return size.toString() + "B"
+        val units = listOf("B", "KB", "MB", "GB", "TB")
+        var amount = size.coerceAtLeast(0.0)
+        var unitIndex = 0
+        while (amount >= 1024 && unitIndex < units.lastIndex) {
+            amount /= 1024
+            unitIndex++
         }
-        val megaByte = kiloByte / 1024
-        if (megaByte < 1) {
-            val result1 = BigDecimal(java.lang.Double.toString(kiloByte))
-            return result1.setScale(2, BigDecimal.ROUND_HALF_UP).toPlainString() + "KB"
-        }
-        val gigaByte = megaByte / 1024
-        if (gigaByte < 1) {
-            val result2 = BigDecimal(java.lang.Double.toString(megaByte))
-            return result2.setScale(2, BigDecimal.ROUND_HALF_UP).toPlainString() + "MB"
-        }
-        val teraBytes = gigaByte / 1024
-        if (teraBytes < 1) {
-            val result3 = BigDecimal(java.lang.Double.toString(gigaByte))
-            return result3.setScale(2, BigDecimal.ROUND_HALF_UP).toPlainString() + "GB"
-        }
-        val result4 = BigDecimal(teraBytes)
-        return result4.setScale(2, BigDecimal.ROUND_HALF_UP).toPlainString() + "TB"
+        return if (unitIndex == 0) "${amount.toLong()}B" else String.format(Locale.ROOT, "%.2f%s", amount, units[unitIndex])
     }
 }

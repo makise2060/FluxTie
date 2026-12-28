@@ -1,0 +1,5 @@
+<resources>
+    <string name="image_cache_summary">缓存 %1$s · 清理临时图片，不会删除相册、离线帖子或本地表情；正在显示的图片可能重新缓存</string>
+    <string name="image_cache_clearing">正在删除图片缓存…</string>
+    <string name="image_cache_clear_failed">部分图片缓存未能删除，请稍后重试</string>
+</resources>

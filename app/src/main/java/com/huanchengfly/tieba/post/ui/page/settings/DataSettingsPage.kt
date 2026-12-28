@@ -29,6 +29,7 @@ import com.huanchengfly.tieba.post.utils.ImageCacheUtil
 import com.ramcosta.composedestinations.annotation.Destination
 import com.ramcosta.composedestinations.navigation.DestinationsNavigator
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -73,23 +74,25 @@ private fun CacheSettings() {
     var size by remember { mutableStateOf<String?>(null) }
     var clearing by remember { mutableStateOf(false) }
     LaunchedEffect(context) {
-        size = withContext(Dispatchers.IO) { ImageCacheUtil.getCacheSize(context) }
+        size = withContext(Dispatchers.IO) { runCatching { ImageCacheUtil.getCacheSize(context) }.getOrDefault("") }
     }
     SettingRow(
         icon = Icons.Rounded.CleaningServices,
         title = stringResource(R.string.title_clear_picture_cache),
-        summary = size?.takeIf(String::isNotBlank)?.let { stringResource(R.string.tip_cache, it) },
+        summary = if (clearing) stringResource(R.string.image_cache_clearing)
+            else size?.takeIf(String::isNotBlank)?.let { stringResource(R.string.image_cache_summary, it) },
         enabled = size != null && !clearing,
         onClick = {
             clearing = true
             scope.launch {
                 try {
-                    size = withContext(Dispatchers.IO) {
-                        ImageCacheUtil.clearImageAllCache(context)
-                        ImageCacheUtil.getCacheSize(context)
-                    }
-                    ImageCacheUtil.clearImageMemoryCache(context)
+                    size = ImageCacheUtil.getFormatSize(ImageCacheUtil.clearImageAllCache(context).toDouble())
                     context.toastShort(R.string.toast_clear_picture_cache_success)
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (_: Exception) {
+                    size = withContext(Dispatchers.IO) { runCatching { ImageCacheUtil.getCacheSize(context) }.getOrDefault("") }
+                    context.toastShort(R.string.image_cache_clear_failed)
                 } finally {
                     clearing = false
                 }

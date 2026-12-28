@@ -79,6 +79,7 @@ internal object SettingsSearchIndex {
         SettingsSearchEntry(R.string.title_scheme_style, SettingsDestination.CUSTOM, keywords = listOf("柔和", "中性", "鲜明", "monet"), anchor = "palette_style"),
         SettingsSearchEntry(R.string.settings_app_icon, SettingsDestination.CUSTOM, keywords = listOf("图标", "桌面图标"), anchor = "app_icon"),
         SettingsSearchEntry(R.string.title_settings_status_bar_darker, SettingsDestination.CUSTOM, keywords = listOf("状态栏"), anchor = "more"),
+        SettingsSearchEntry(R.string.title_reduced_motion, SettingsDestination.CUSTOM, summaryRes = R.string.summary_reduced_motion, keywords = listOf("动画", "动效"), anchor = "more"),
         SettingsSearchEntry(R.string.tip_toolbar_primary_color, SettingsDestination.CUSTOM, keywords = listOf("顶栏", "工具栏颜色"), anchor = "more"),
         SettingsSearchEntry(R.string.settings_forum_single, SettingsDestination.CUSTOM, keywords = listOf("单列", "双列"), anchor = "more"),
         SettingsSearchEntry(R.string.title_hide_explore, SettingsDestination.CUSTOM, keywords = listOf("动态", "首页"), anchor = "more"),

@@ -23,6 +23,10 @@ import com.huanchengfly.tieba.post.App
 import com.huanchengfly.tieba.post.R
 import com.huanchengfly.tieba.post.collectPreferenceAsState
 import com.huanchengfly.tieba.post.dataStore
+import com.huanchengfly.tieba.post.ui.common.anim.KEY_REDUCED_MOTION
+import com.huanchengfly.tieba.post.ui.common.anim.LocalReducedMotion
+import com.huanchengfly.tieba.post.ui.common.anim.ReducedMotionPolicy
+import com.huanchengfly.tieba.post.ui.common.anim.rememberSystemAnimationsEnabled
 import com.huanchengfly.tieba.post.utils.DEFAULT_SEED_COLOR
 import com.huanchengfly.tieba.post.utils.ThemeUtil
 import com.huanchengfly.tieba.post.utils.appPreferences
@@ -555,6 +559,15 @@ fun TiebaLiteTheme(
         key = stringPreferencesKey("translucent_theme_background_path"),
         defaultValue = ""
     )
+    val reducedMotionPreference by context.dataStore.collectPreferenceAsState(
+        key = booleanPreferencesKey(KEY_REDUCED_MOTION),
+        defaultValue = false
+    )
+    val systemAnimationsEnabled = rememberSystemAnimationsEnabled()
+    val reducedMotion = ReducedMotionPolicy.shouldReduceMotion(
+        userEnabled = reducedMotionPreference,
+        systemAnimationsEnabled = systemAnimationsEnabled
+    )
 
     val baseColors = when {
         ThemeUtil.isTranslucentTheme(theme) -> getThemeColorForTheme(theme)
@@ -577,7 +590,10 @@ fun TiebaLiteTheme(
 
     val colors = getColorPalette(isDarkColorPalette, extendedColors)
 
-    CompositionLocalProvider(LocalExtendedColors provides extendedColors) {
+    CompositionLocalProvider(
+        LocalExtendedColors provides extendedColors,
+        LocalReducedMotion provides reducedMotion
+    ) {
         MaterialTheme(
             colors = colors,
             typography = Typography,

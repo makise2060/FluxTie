@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="diagnostics_title">结构化诊断</string>
+    <string name="diagnostics_toggle_title">启用结构化诊断</string>
+    <string name="diagnostics_toggle_summary_off">默认关闭；开启后记录白名单事件，关闭时不收集</string>
+    <string name="diagnostics_toggle_summary_on">正在记录：%1$s档 · 最多 %2$d 条</string>
+    <string name="diagnostics_level_title">记录档位</string>
+    <string name="diagnostics_level_standard">标准</string>
+    <string name="diagnostics_level_detailed">详细</string>
+    <string name="diagnostics_level_hint">标准最多 4000 条；详细最多 20000 条，并按秒聚合低采样帧耗时</string>
+    <string name="diagnostics_stats">已记录 %1$d / %2$d 条 · 已丢弃 %3$d 条</string>
+    <string name="diagnostics_privacy">仅导出白名单字段，不含令牌、Cookie、账号/私信、URL 或设备标识。</string>
+    <string name="diagnostics_system_exit_supported">系统级异常退出检测可用（Android 11+）</string>
+    <string name="diagnostics_system_exit_unsupported">当前 Android 版本不支持系统级异常退出检测；仅记录 Java 未捕获异常</string>
+    <string name="diagnostics_pending_exit">检测到上次异常退出（%1$s），建议先导出诊断日志。</string>
+    <string name="diagnostics_pending_exit_no_snapshot">未保留上次现场事件，仅记录退出类型。</string>
+    <string name="diagnostics_pending_system_detected">来源：系统退出记录</string>
+    <string name="diagnostics_pending_crash_detected">来源：未捕获异常</string>
+    <string name="diagnostics_action_export">导出 JSONL</string>
+    <string name="diagnostics_action_clear">清空诊断</string>
+    <string name="diagnostics_export_empty">暂无可导出的诊断事件</string>
+    <string name="diagnostics_export_success">诊断日志已导出，本地缓冲区已清空</string>
+    <string name="diagnostics_export_failed">导出失败，诊断缓冲区已保留</string>
+    <string name="diagnostics_cleared">已清空结构化诊断</string>
+    <string name="diagnostics_feedback_title">GitHub 反馈</string>
+    <string name="diagnostics_feedback_desc">复制模板或打开新建 Issue；请自行导出并在 Issue 中手动附加 JSONL，应用不会自动上传。</string>
+    <string name="diagnostics_device_summary_title">设备概要（不含型号与设备标识）</string>
+    <string name="diagnostics_copy_template">复制反馈模板</string>
+    <string name="diagnostics_open_issue">打开 GitHub Issue</string>
+    <string name="diagnostics_logcat_title">Logcat</string>
+    <string name="diagnostics_filter_all">全部</string>
+    <string name="diagnostics_filter_error">错误</string>
+    <string name="diagnostics_filter_warning">警告</string>
+    <string name="diagnostics_exit_reason_crash">应用崩溃</string>
+    <string name="diagnostics_exit_reason_anr">无响应（ANR）</string>
+    <string name="diagnostics_exit_reason_native_crash">Native 崩溃</string>
+    <string name="diagnostics_exit_reason_low_memory">内存不足</string>
+    <string name="diagnostics_exit_reason_signaled">被系统终止</string>
+    <string name="diagnostics_exit_reason_initialization_failure">初始化失败</string>
+    <string name="diagnostics_exit_reason_unknown">未知异常</string>
+</resources>

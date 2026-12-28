@@ -4,6 +4,8 @@
 package com.huanchengfly.tieba.post.ui.widgets.compose.dock
 
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.AnimationSpec
+import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.MutatorMutex
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -38,13 +40,15 @@ internal class DampedDragAnimation(
     val visibilityThreshold: Float,
     val initialScale: Float,
     val pressedScale: Float,
+    val reducedMotion: Boolean = false,
     val canDrag: (Offset) -> Boolean = { true },
     val onDragStarted: DampedDragAnimation.(position: Offset) -> Unit,
     val onDragStopped: DampedDragAnimation.() -> Unit,
     val onDragCancelled: DampedDragAnimation.() -> Unit = onDragStopped,
     val onDrag: DampedDragAnimation.(size: IntSize, dragAmount: Offset) -> Unit,
 ) {
-    private val valueAnimationSpec = spring(1f, 1000f, visibilityThreshold)
+    private val valueAnimationSpec: AnimationSpec<Float> =
+        if (reducedMotion) snap() else spring(1f, 1000f, visibilityThreshold)
     private val velocityAnimationSpec = spring(0.5f, 300f, visibilityThreshold * 10f)
     private val pressProgressAnimationSpec = spring(1f, 1000f, 0.001f)
     private val scaleXAnimationSpec = spring(0.6f, 250f, 0.001f)
@@ -113,14 +117,25 @@ internal class DampedDragAnimation(
 
     fun updateValue(value: Float) {
         val target = value.coerceIn(valueRange)
-        animationScope.launch { valueAnimation.animateTo(target, valueAnimationSpec) { updateVelocity() } }
+        animationScope.launch {
+            if (reducedMotion) {
+                valueAnimation.snapTo(target)
+                velocityAnimation.snapTo(0f)
+            } else {
+                valueAnimation.animateTo(target, valueAnimationSpec) { updateVelocity() }
+            }
+        }
     }
 
     fun animateToValue(value: Float) {
         animationScope.launch {
             mutatorMutex.mutate {
                 press()
-                launch { valueAnimation.animateTo(value.coerceIn(valueRange), valueAnimationSpec) }
+                if (reducedMotion) {
+                    launch { valueAnimation.snapTo(value.coerceIn(valueRange)) }
+                } else {
+                    launch { valueAnimation.animateTo(value.coerceIn(valueRange), valueAnimationSpec) }
+                }
                 if (velocity != 0f) launch { velocityAnimation.animateTo(0f, velocityAnimationSpec) }
                 release()
             }

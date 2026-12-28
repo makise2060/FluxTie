@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="title_reduced_motion">减弱动态效果</string>
+    <string name="summary_reduced_motion">减少页面过渡、选项卡淡化与空态循环等非必要动效；系统关闭动画时自动遵循系统设置，底栏与点赞、回复等交互不受影响</string>
+</resources>

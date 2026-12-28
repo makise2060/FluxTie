@@ -12,6 +12,7 @@ import com.airbnb.lottie.compose.LottieCompositionSpec
 import com.airbnb.lottie.compose.LottieConstants
 import com.airbnb.lottie.compose.rememberLottieComposition
 import com.huanchengfly.tieba.post.R
+import com.huanchengfly.tieba.post.ui.common.anim.LocalReducedMotion
 
 /** 空态插画口径：内置三套 Lottie，新增空态从中取用，不再各自拼装。 */
 enum class EmptyIllustration(val rawRes: Int, val aspectRatio: Float, val defaultSpeed: Float = 1f) {
@@ -43,18 +44,29 @@ fun EmptyState(
     val composition by rememberLottieComposition(
         LottieCompositionSpec.RawRes(illustration.rawRes)
     )
+    val reducedMotion = LocalReducedMotion.current
     TipScreen(
         title = { Text(text = title) },
         modifier = modifier,
         image = {
-            LottieAnimation(
-                composition = composition,
-                iterations = LottieConstants.IterateForever,
-                speed = illustration.defaultSpeed,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .aspectRatio(illustration.aspectRatio)
-            )
+            if (reducedMotion) {
+                LottieAnimation(
+                    composition = composition,
+                    progress = { 0f },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .aspectRatio(illustration.aspectRatio)
+                )
+            } else {
+                LottieAnimation(
+                    composition = composition,
+                    iterations = LottieConstants.IterateForever,
+                    speed = illustration.defaultSpeed,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .aspectRatio(illustration.aspectRatio)
+                )
+            }
         },
         message = {
             if (subtitle != null) {

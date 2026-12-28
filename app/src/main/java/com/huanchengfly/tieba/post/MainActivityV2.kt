@@ -15,12 +15,15 @@ import android.os.Handler
 import android.os.Looper
 import androidx.compose.animation.AnimatedContentTransitionScope
 import androidx.compose.animation.ExperimentalAnimationApi
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.AnimationSpec
 import androidx.compose.animation.core.FastOutLinearInEasing
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearOutSlowInEasing
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.VisibilityThreshold
+import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -55,6 +58,7 @@ import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.compose.ui.Alignment
@@ -97,8 +101,10 @@ import com.huanchengfly.tieba.post.components.ClipBoardForumLink
 import com.huanchengfly.tieba.post.components.ClipBoardLink
 import com.huanchengfly.tieba.post.components.ClipBoardLinkDetector
 import com.huanchengfly.tieba.post.components.ClipBoardThreadLink
+import com.huanchengfly.tieba.post.diagnostics.DiagnosticsRuntime
 import com.huanchengfly.tieba.post.services.NotifyJobService
 import com.huanchengfly.tieba.post.rememberPreferenceAsState
+import com.huanchengfly.tieba.post.ui.common.anim.LocalReducedMotion
 import com.huanchengfly.tieba.post.ui.common.theme.compose.ExtendedTheme
 import com.huanchengfly.tieba.post.ui.page.NavGraphs
 import com.huanchengfly.tieba.post.ui.page.destinations.ForumPageDestination
@@ -142,6 +148,7 @@ import com.ramcosta.composedestinations.animations.defaults.RootNavGraphDefaultA
 import com.ramcosta.composedestinations.animations.rememberAnimatedNavHostEngine
 import com.ramcosta.composedestinations.spec.DestinationSpec
 import com.ramcosta.composedestinations.spec.Direction
+import com.ramcosta.composedestinations.spec.NavHostEngine
 import com.ramcosta.composedestinations.utils.currentDestinationAsState
 import com.ramcosta.composedestinations.utils.currentDestinationFlow
 import com.ramcosta.composedestinations.utils.toDestinationsNavigator
@@ -440,6 +447,7 @@ class MainActivityV2 : BaseComposeActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         installSplashScreen()
         super.onCreate(savedInstanceState)
+        DiagnosticsRuntime.attachFrameMonitor(this)
         StartupMetrics.mark("activity_created")
         window.decorView.setBackgroundColor(0)
         window.setBackgroundDrawable(ColorDrawable(0))
@@ -618,7 +626,7 @@ class MainActivityV2 : BaseComposeActivity() {
         TiebaLiteLocalProvider {
             TranslucentThemeBackground {
                 val navController = rememberNavController()
-                val engine = TiebaNavHostDefaults.rememberNavHostEngine()
+                val engine = TiebaNavHostDefaults.rememberNavHostEngine(LocalReducedMotion.current)
                 val navigator = TiebaNavHostDefaults.rememberBottomSheetNavigator()
                 val currentDestination by navController.currentDestinationAsState()
 
@@ -764,28 +772,38 @@ private object TiebaNavHostDefaults {
 
     @Composable
     @OptIn(ExperimentalMaterialApi::class, ExperimentalAnimationApi::class)
-    fun rememberNavHostEngine() = rememberAnimatedNavHostEngine(
-        navHostContentAlignment = Alignment.TopStart,
-        rootDefaultAnimations = RootNavGraphDefaultAnimations(
-            enterTransition = {
-                slideInHorizontally(SlideSpec) { it / 4 } + fadeIn(FadeInSpec)
-            },
-            exitTransition = {
-                slideOutHorizontally(SlideSpec) { -it / 6 } + fadeOut(FadeOutSpec)
-            },
-            popEnterTransition = {
-                slideInHorizontally(SlideSpec) { -it / 6 } + fadeIn(FadeInSpec)
-            },
-            popExitTransition = {
-                slideOutHorizontally(SlideSpec) { it / 4 } + fadeOut(FadeOutSpec)
-            },
-        ),
-    )
+    fun rememberNavHostEngine(reducedMotion: Boolean): NavHostEngine {
+        val reducedMotionState = rememberUpdatedState(reducedMotion)
+        return rememberAnimatedNavHostEngine(
+            navHostContentAlignment = Alignment.TopStart,
+            rootDefaultAnimations = RootNavGraphDefaultAnimations(
+                enterTransition = {
+                    if (reducedMotionState.value) EnterTransition.None
+                    else slideInHorizontally(SlideSpec) { it / 4 } + fadeIn(FadeInSpec)
+                },
+                exitTransition = {
+                    if (reducedMotionState.value) ExitTransition.None
+                    else slideOutHorizontally(SlideSpec) { -it / 6 } + fadeOut(FadeOutSpec)
+                },
+                popEnterTransition = {
+                    if (reducedMotionState.value) EnterTransition.None
+                    else slideInHorizontally(SlideSpec) { -it / 6 } + fadeIn(FadeInSpec)
+                },
+                popExitTransition = {
+                    if (reducedMotionState.value) ExitTransition.None
+                    else slideOutHorizontally(SlideSpec) { it / 4 } + fadeOut(FadeOutSpec)
+                },
+            ),
+        )
+    }
 
     @OptIn(ExperimentalMaterialApi::class)
     @Composable
-    fun rememberBottomSheetNavigator(): BottomSheetNavigator = rememberBottomSheetNavigator(
-        animationSpec = spring(dampingRatio = 1f, stiffness = 500f),
-        skipHalfExpanded = true
-    )
+    fun rememberBottomSheetNavigator(): BottomSheetNavigator {
+        val reducedMotion = LocalReducedMotion.current
+        return rememberBottomSheetNavigator(
+            animationSpec = if (reducedMotion) snap() else spring(dampingRatio = 1f, stiffness = 500f),
+            skipHalfExpanded = true
+        )
+    }
 }

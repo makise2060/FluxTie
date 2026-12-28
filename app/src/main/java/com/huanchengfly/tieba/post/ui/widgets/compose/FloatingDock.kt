@@ -71,6 +71,7 @@ import androidx.compose.ui.util.fastCoerceIn
 import androidx.compose.ui.util.lerp
 import com.huanchengfly.tieba.post.ui.common.theme.compose.ExtendedColors
 import com.huanchengfly.tieba.post.R
+import com.huanchengfly.tieba.post.ui.common.anim.LocalReducedMotion
 import com.huanchengfly.tieba.post.ui.common.theme.compose.ExtendedTheme
 import com.huanchengfly.tieba.post.ui.page.main.NavigationItem
 import com.huanchengfly.tieba.post.ui.widgets.compose.dock.DampedDragAnimation
@@ -198,7 +199,7 @@ private fun ExtendedColors.dockShellColor(isBlurEnabled: Boolean): Color =
     if (isBlurEnabled) bottomBarSurface.copy(alpha = 0.4f) else bottomBarSurface
 
 @Composable
-private fun Modifier.dockShell(
+internal fun Modifier.dockShell(
     backdrop: Backdrop,
     themeColors: ExtendedColors,
     isBlurEnabled: Boolean,
@@ -291,6 +292,7 @@ private fun FloatingDockImpl(
     val density = LocalDensity.current
     val isLtr = LocalLayoutDirection.current == LayoutDirection.Ltr
     val animationScope = rememberCoroutineScope()
+    val reducedMotion = LocalReducedMotion.current
     var tabWidthPx by remember { mutableFloatStateOf(0f) }
     var totalWidthPx by remember { mutableFloatStateOf(0f) }
     val offsetAnimation = remember { Animatable(0f) }
@@ -330,7 +332,7 @@ private fun FloatingDockImpl(
             .coerceIn(0, navigationItems.size - 1)
     }
 
-    val dampedDragAnimation = remember(animationScope, navigationItems.size, density, isLtr) {
+    val dampedDragAnimation = remember(animationScope, navigationItems.size, density, isLtr, reducedMotion) {
         DampedDragAnimation(
             animationScope = animationScope,
             initialValue = currentPosition.toFloat(),
@@ -338,6 +340,7 @@ private fun FloatingDockImpl(
             visibilityThreshold = 0.001f,
             initialScale = 1f,
             pressedScale = 78f / 56f,
+            reducedMotion = reducedMotion,
             canDrag = { position -> position.x in 0f..totalWidthPx },
             onDragStarted = { position ->
                 updateValue(indexAt(position.x).toFloat())

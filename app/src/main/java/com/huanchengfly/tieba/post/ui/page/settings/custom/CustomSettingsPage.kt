@@ -41,6 +41,7 @@ import androidx.compose.material.icons.rounded.LightMode
 import androidx.compose.material.icons.rounded.NightsStay
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.PhotoSizeSelectActual
+import androidx.compose.material.icons.rounded.SlowMotionVideo
 import androidx.compose.material.icons.rounded.Upcoming
 import androidx.compose.material.icons.rounded.ViewAgenda
 import androidx.compose.material.icons.rounded.ViewCompact
@@ -80,6 +81,7 @@ import com.huanchengfly.tieba.post.dataStore
 import com.huanchengfly.tieba.post.goToActivity
 import com.huanchengfly.tieba.post.rememberPreferenceAsMutableState
 import com.huanchengfly.tieba.post.rememberPreferenceAsState
+import com.huanchengfly.tieba.post.ui.common.anim.KEY_REDUCED_MOTION
 import com.huanchengfly.tieba.post.ui.common.anim.MotionTokens
 import com.huanchengfly.tieba.post.ui.common.theme.compose.ExtendedTheme
 import com.huanchengfly.tieba.post.ui.page.settings.components.AppearanceCard
@@ -554,6 +556,14 @@ fun CustomSettingsPage(
                         title = stringResource(id = R.string.title_compact_feed_card),
                         summary = stringResource(id = R.string.tip_compact_feed_card_summary),
                         key = "compact_feed_card",
+                        defaultValue = false,
+                    )
+                    CardDivider()
+                    SwitchSettingRow(
+                        icon = Icons.Rounded.SlowMotionVideo,
+                        title = stringResource(id = R.string.title_reduced_motion),
+                        summary = stringResource(id = R.string.summary_reduced_motion),
+                        key = KEY_REDUCED_MOTION,
                         defaultValue = false,
                     )
                 }

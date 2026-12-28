@@ -41,6 +41,7 @@ import com.github.panpf.sketch.request.internal.RequestContext
 import com.huanchengfly.tieba.post.components.ClipBoardLinkDetector
 import com.huanchengfly.tieba.post.components.OAIDGetter
 
+import com.huanchengfly.tieba.post.diagnostics.DiagnosticsRuntime
 import com.huanchengfly.tieba.post.im.ImManager
 import com.huanchengfly.tieba.post.ui.common.theme.compose.dynamicTonalPalette
 import com.huanchengfly.tieba.post.ui.common.theme.interfaces.ThemeSwitcher
@@ -93,6 +94,7 @@ class App : Application(), SketchFactory {
         INSTANCE = this
         super.onCreate()
         StartupMetrics.mark("application_created")
+        DiagnosticsRuntime.initialize(this)
         ClientUtils.init(this)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
             setWebViewPath(this)

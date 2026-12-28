@@ -3,6 +3,8 @@ package com.huanchengfly.tieba.post.ui.page.main
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.EaseInCubic
 import androidx.compose.animation.core.EaseOutCubic
 import androidx.compose.animation.core.animateFloatAsState
@@ -69,7 +71,9 @@ import com.huanchengfly.tieba.post.arch.emitGlobalEvent
 import com.huanchengfly.tieba.post.arch.onGlobalEvent
 import com.huanchengfly.tieba.post.arch.pageViewModel
 import com.huanchengfly.tieba.post.rememberPreferenceAsState
+import com.huanchengfly.tieba.post.ui.common.anim.LocalReducedMotion
 import com.huanchengfly.tieba.post.ui.common.anim.MotionTokens
+import com.huanchengfly.tieba.post.ui.common.anim.ReducedMotionPolicy
 import com.huanchengfly.tieba.post.ui.common.theme.compose.ExtendedTheme
 import com.huanchengfly.tieba.post.ui.common.windowsizeclass.WindowHeightSizeClass
 import com.huanchengfly.tieba.post.ui.common.windowsizeclass.WindowWidthSizeClass
@@ -215,6 +219,8 @@ fun MainPage(
 
     val coroutineScope = rememberCoroutineScope()
     val themeColors = ExtendedTheme.colors
+    val reducedMotion = LocalReducedMotion.current
+    val reducedMotionState = rememberUpdatedState(reducedMotion)
     val navigationItems by remember {
         derivedStateOf {
             listOfNotNull(
@@ -392,7 +398,13 @@ fun MainPage(
     val dockHideTranslatePx = with(density) { (DockAutoHideTranslate + navigationBarsInset).toPx() }
     val dockHideProgress by animateFloatAsState(
         targetValue = if (dockHiddenByScroll) 1f else 0f,
-        animationSpec = tween(durationMillis = 220, easing = EaseOutCubic),
+        animationSpec = tween(
+            durationMillis = ReducedMotionPolicy.reducedDurationMillis(
+                baseMillis = 220,
+                reducedMotion = reducedMotion
+            ),
+            easing = EaseOutCubic
+        ),
         label = "dockHideProgress"
     )
     ProvideNavigator(navigator = navigator) {
@@ -440,8 +452,12 @@ fun MainPage(
                         AnimatedContent(
                             targetState = safeCurrentPosition,
                             transitionSpec = {
-                                (fadeIn(tween(durationMillis = MotionTokens.DurationNormal, delayMillis = 60, easing = MotionTokens.EasingEnter)) togetherWith
-                                        fadeOut(tween(durationMillis = MotionTokens.DurationExit, easing = MotionTokens.EasingExit)))
+                                if (reducedMotionState.value) {
+                                    EnterTransition.None togetherWith ExitTransition.None
+                                } else {
+                                    (fadeIn(tween(durationMillis = MotionTokens.DurationNormal, delayMillis = 60, easing = MotionTokens.EasingEnter)) togetherWith
+                                            fadeOut(tween(durationMillis = MotionTokens.DurationExit, easing = MotionTokens.EasingExit)))
+                                }
                             },
                             label = "mainPageContent",
                             modifier = Modifier

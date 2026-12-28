@@ -1,6 +1,10 @@
 package com.huanchengfly.tieba.post.ui.page.threadstore
 
+import android.net.Uri
 import androidx.compose.runtime.Stable
+import androidx.lifecycle.viewModelScope
+import com.huanchengfly.tieba.post.App
+import com.huanchengfly.tieba.post.R
 import com.huanchengfly.tieba.post.api.TiebaApi
 import com.huanchengfly.tieba.post.api.models.CommonResponse
 import com.huanchengfly.tieba.post.api.models.ThreadStoreBean
@@ -16,13 +20,24 @@ import com.huanchengfly.tieba.post.arch.UiState
 import com.huanchengfly.tieba.post.arch.wrapImmutable
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asSharedFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.filterIsInstance
 import kotlinx.coroutines.flow.flatMapConcat
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.onStart
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import java.util.UUID
 import javax.inject.Inject
 
 @Stable
@@ -30,6 +45,8 @@ import javax.inject.Inject
 class ThreadStoreViewModel @Inject constructor() :
     BaseViewModel<ThreadStoreUiIntent, ThreadStorePartialChange, ThreadStoreUiState, ThreadStoreUiEvent>() {
     override fun createInitialState(): ThreadStoreUiState = ThreadStoreUiState()
+
+    private val folderRepository = FavoriteFolderRepository(App.INSTANCE)
 
     override fun createPartialChangeProducer(): PartialChangeProducer<ThreadStoreUiIntent, ThreadStorePartialChange, ThreadStoreUiState> =
         ThreadStorePartialChangeProducer
@@ -44,6 +61,153 @@ class ThreadStoreViewModel @Inject constructor() :
 
             else -> null
         }
+    }
+
+    private val _folderState = MutableStateFlow(FavoriteFolderUiState())
+    val folderState: StateFlow<FavoriteFolderUiState> = _folderState.asStateFlow()
+
+    private val _folderMessages = MutableSharedFlow<FavoriteFolderMessage>(extraBufferCapacity = 4)
+    val folderMessages: SharedFlow<FavoriteFolderMessage> = _folderMessages.asSharedFlow()
+
+    private var boundAccountUid: String? = null
+    private var hasBoundAccount = false
+    private var folderCollectionJob: Job? = null
+
+    fun bindAccount(uid: String?) {
+        if (hasBoundAccount && boundAccountUid == uid) return
+        hasBoundAccount = true
+        boundAccountUid = uid
+        folderCollectionJob?.cancel()
+        _folderState.value = FavoriteFolderUiState(accountUid = uid)
+        folderCollectionJob = viewModelScope.launch {
+            folderRepository.dataFlow(uid).collect { data ->
+                _folderState.update { state ->
+                    if (state.accountUid != uid) state
+                    else state.copy(
+                        data = data,
+                        selectedFolderId = state.selectedFolderId?.takeIf { selected ->
+                            data.folders.any { it.id == selected }
+                        },
+                        loaded = true,
+                    )
+                }
+            }
+        }
+    }
+
+    fun selectFolder(folderId: String?) {
+        _folderState.update { it.copy(selectedFolderId = folderId) }
+    }
+
+    fun setQuery(query: String) {
+        _folderState.update { it.copy(query = query) }
+    }
+
+    fun createFolder(rawName: String) {
+        mutateFolders({ data, now ->
+            FavoriteFolders.createFolder(data, rawName, now, id = UUID.randomUUID().toString())
+        })
+    }
+
+    fun renameFolder(folderId: String, rawName: String) {
+        mutateFolders({ data, now ->
+            FavoriteFolders.renameFolder(data, folderId, rawName, now)
+        })
+    }
+
+    fun deleteFolder(folderId: String) {
+        mutateFolders({ data, _ ->
+            FavoriteFolders.deleteFolder(data, folderId)
+        })
+    }
+
+    fun setFolderPinned(folderId: String, pinned: Boolean) {
+        mutateFolders({ data, now ->
+            FavoriteFolders.setFolderPinned(data, folderId, pinned, now)
+        })
+    }
+
+    fun moveFolder(folderId: String, targetIndex: Int) {
+        mutateFolders({ data, now ->
+            FavoriteFolders.moveFolder(data, folderId, targetIndex, now)
+        })
+    }
+
+    fun assignThread(threadId: String, folderId: String?) {
+        mutateFolders(
+            transform = { data, now ->
+                FavoriteFolders.assignThread(data, threadId, folderId, now, entryId = UUID.randomUUID().toString())
+            },
+            onSuccess = { data ->
+                if (folderId == null) {
+                    FavoriteFolderMessage(R.string.favorite_folders_unassigned)
+                } else {
+                    val name = data.folders.firstOrNull { it.id == folderId }?.name.orEmpty()
+                    FavoriteFolderMessage(R.string.favorite_folders_assigned, listOf(name))
+                }
+            },
+        )
+    }
+
+    fun importFolders(incoming: FavoriteFolderData) {
+        val uid = _folderState.value.accountUid ?: return
+        viewModelScope.launch {
+            var message: FavoriteFolderMessage? = null
+            folderRepository.edit(uid) { current ->
+                val merged = FavoriteFolders.merge(current, incoming, System.currentTimeMillis())
+                message = if (merged.addedFolders == 0 && merged.addedEntries == 0) {
+                    FavoriteFolderMessage(R.string.favorite_folders_import_empty)
+                } else {
+                    FavoriteFolderMessage(
+                        R.string.favorite_folders_imported,
+                        listOf(merged.addedFolders, merged.addedEntries),
+                    )
+                }
+                merged.data
+            }
+            message?.let { _folderMessages.emit(it) }
+        }
+    }
+
+    suspend fun exportBackup(uri: Uri): Boolean =
+        folderRepository.writeBackup(uri, _folderState.value.data)
+
+    suspend fun readImportBackup(uri: Uri): FavoriteFolders.FolderResult =
+        folderRepository.readBackup(uri)
+
+    private fun mutateFolders(
+        transform: (FavoriteFolderData, Long) -> FavoriteFolders.FolderResult,
+        onSuccess: ((FavoriteFolderData) -> FavoriteFolderMessage?)? = null,
+    ) {
+        val uid = _folderState.value.accountUid ?: return
+        viewModelScope.launch {
+            var message: FavoriteFolderMessage? = null
+            folderRepository.edit(uid) { current ->
+                val now = System.currentTimeMillis()
+                when (val result = transform(current, now)) {
+                    is FavoriteFolders.FolderResult.Success -> {
+                        message = onSuccess?.invoke(result.data)
+                        result.data
+                    }
+                    is FavoriteFolders.FolderResult.Failure -> {
+                        message = folderErrorMessage(result.error)
+                        null
+                    }
+                }
+            }
+            message?.let { _folderMessages.emit(it) }
+        }
+    }
+
+    private fun folderErrorMessage(error: FavoriteFolders.Error): FavoriteFolderMessage = when (error) {
+        FavoriteFolders.Error.EMPTY_NAME -> FavoriteFolderMessage(R.string.favorite_folders_error_empty_name)
+        FavoriteFolders.Error.NAME_TOO_LONG -> FavoriteFolderMessage(R.string.favorite_folders_error_name_too_long)
+        FavoriteFolders.Error.DUPLICATE_NAME -> FavoriteFolderMessage(R.string.favorite_folders_error_duplicate_name)
+        FavoriteFolders.Error.FOLDER_NOT_FOUND -> FavoriteFolderMessage(R.string.favorite_folders_error_folder_not_found)
+        FavoriteFolders.Error.FOLDER_LIMIT -> FavoriteFolderMessage(R.string.favorite_folders_error_folder_limit)
+        FavoriteFolders.Error.ENTRY_LIMIT -> FavoriteFolderMessage(R.string.favorite_folders_error_entry_limit)
+        FavoriteFolders.Error.INVALID_THREAD_ID -> FavoriteFolderMessage(R.string.favorite_folders_error_invalid_thread)
+        FavoriteFolders.Error.INVALID_BACKUP -> FavoriteFolderMessage(R.string.favorite_folders_error_invalid_backup)
     }
 
     private object ThreadStorePartialChangeProducer :
@@ -190,3 +354,16 @@ sealed interface ThreadStoreUiEvent : UiEvent {
         ) : Delete
     }
 }
+
+data class FavoriteFolderUiState(
+    val accountUid: String? = null,
+    val data: FavoriteFolderData = FavoriteFolderData(),
+    val selectedFolderId: String? = null,
+    val query: String = "",
+    val loaded: Boolean = false,
+)
+
+data class FavoriteFolderMessage(
+    val resId: Int,
+    val args: List<Any> = emptyList(),
+)

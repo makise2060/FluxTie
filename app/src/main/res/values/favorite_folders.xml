@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="favorite_folders_manage">管理分类</string>
+    <string name="favorite_folders_create">新建分类</string>
+    <string name="favorite_folders_rename">重命名分类</string>
+    <string name="favorite_folders_assign">设置分类</string>
+    <string name="favorite_folders_none">不分类</string>
+    <string name="favorite_folders_pin">置顶</string>
+    <string name="favorite_folders_unpin">取消置顶</string>
+    <string name="favorite_folders_move_up">上移</string>
+    <string name="favorite_folders_move_down">下移</string>
+    <string name="favorite_folders_export">导出分类 JSON</string>
+    <string name="favorite_folders_import">导入分类 JSON</string>
+    <string name="favorite_folders_local_only">本地分类只保存在本机，不影响贴吧官方收藏</string>
+    <string name="favorite_folders_count">%1$d 条归类</string>
+    <string name="favorite_folders_search_hint">按标题或吧名搜索已加载的收藏</string>
+    <string name="favorite_folders_name_hint">输入分类名称（最多 24 个字）</string>
+    <string name="favorite_folders_in_folder">分类：%1$s</string>
+    <string name="favorite_folders_no_folders">还没有本地分类，可点「新建分类」创建</string>
+    <string name="favorite_folders_empty">当前筛选下没有匹配的收藏</string>
+    <string name="favorite_folders_empty_loading">当前筛选下暂无已加载的收藏，可继续加载更多收藏</string>
+    <string name="favorite_folders_load_more">加载更多收藏</string>
+    <string name="favorite_folders_delete_confirm">删除分类「%1$s」？只删除本地分类，不会取消贴吧官方收藏</string>
+    <string name="favorite_folders_import_confirm">将把 %1$d 个分类、%2$d 条归类合并到当前账号的本地分类（重复项自动跳过，不取消官方收藏）</string>
+    <string name="favorite_folders_export_success">已导出分类 JSON</string>
+    <string name="favorite_folders_export_failed">导出分类失败</string>
+    <string name="favorite_folders_import_invalid">导入文件无效或不兼容</string>
+    <string name="favorite_folders_import_empty">没有可导入的新分类或归类</string>
+    <string name="favorite_folders_imported">已导入 %1$d 个分类、%2$d 条归类</string>
+    <string name="favorite_folders_assigned">已归入「%1$s」</string>
+    <string name="favorite_folders_unassigned">已移出分类</string>
+    <string name="favorite_folders_error_empty_name">分类名称不能为空</string>
+    <string name="favorite_folders_error_name_too_long">分类名称过长</string>
+    <string name="favorite_folders_error_duplicate_name">已存在同名分类</string>
+    <string name="favorite_folders_error_folder_not_found">分类不存在</string>
+    <string name="favorite_folders_error_folder_limit">分类数量已达上限</string>
+    <string name="favorite_folders_error_entry_limit">归类的收藏已达上限</string>
+    <string name="favorite_folders_error_invalid_thread">帖子 ID 无效</string>
+    <string name="favorite_folders_error_invalid_backup">分类文件无效或不兼容</string>
+</resources>

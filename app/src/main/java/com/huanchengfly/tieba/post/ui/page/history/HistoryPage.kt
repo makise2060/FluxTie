@@ -88,6 +88,7 @@ fun HistoryPage(navigator: DestinationsNavigator) {
                     labels = persistentListOf(stringResource(R.string.title_history_thread), stringResource(R.string.title_history_forum)),
                     selectedIndex = pagerState.currentPage,
                     onSelect = { index -> scope.launch { pagerState.selectPage(index, reducedMotion) } },
+                    pagerState = pagerState,
                     modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 12.dp),
                 )
             }

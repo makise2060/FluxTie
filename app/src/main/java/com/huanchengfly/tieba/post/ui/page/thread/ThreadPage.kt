@@ -245,7 +245,7 @@ fun PostAgreeBtn(
             }
             onClick()
         },
-        shape = RoundedCornerShape(4.dp),
+        shape = RoundedCornerShape(100),
         contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
         colors = ButtonDefaults.buttonColors(
             // 透明背景：按钮出现在楼中楼扁平行 / 主楼卡片（换色主题下为 tint 色）等多种容器上，
@@ -298,8 +298,8 @@ private fun BottomBarAgreeBtn(
             }
             onClick()
         },
-        shape = RoundedCornerShape(0),
-        contentPadding = PaddingValues(horizontal = 4.dp),
+        shape = RoundedCornerShape(12.dp),
+        contentPadding = PaddingValues(horizontal = 6.dp),
         colors = ButtonDefaults.buttonColors(
             backgroundColor = ExtendedTheme.colors.bottomBar,
             contentColor = animatedColor
@@ -1641,7 +1641,9 @@ fun ThreadPage(
             isError = isError,
             isLoading = isRefreshing,
             loadingScreen = {
-                if (entryPreview == null) ThreadPageSkeleton() else ThreadEntryPreviewContent(
+                if (entryPreview == null) ThreadLoadingSkeletonScreen(
+                    onBack = { navigator.navigateUp() },
+                ) else ThreadEntryPreviewContent(
                     preview = entryPreview,
                     onBack = { navigator.navigateUp() },
                 )
@@ -1686,10 +1688,15 @@ fun ThreadPage(
                     },
                 topBar = {
                     CollapsibleThreadToolbar(chrome.visible) {
+                        val fallbackForumName = entryPreview?.forum?.takeIf { it.isNotBlank() }
+                        val fallbackForumAvatar = entryPreview?.forumAvatar?.takeIf { it.isNotBlank() }
+                        val displayForumName = forum?.get { name }?.takeIf { it.isNotBlank() } ?: fallbackForumName
+                        val displayForumAvatar = forum?.get { avatar }?.takeIf { it.isNotBlank() } ?: fallbackForumAvatar
                         TopBar(
-                            forum = forum,
+                            forumName = displayForumName,
+                            forumAvatar = displayForumAvatar,
                             onBack = { navigator.navigateUp() },
-                            onForumClick = { curForumName?.let { navigator.navigate(ForumPageDestination(it)) } },
+                            onForumClick = { displayForumName?.let { navigator.navigate(ForumPageDestination(it)) } },
                             actions = {
                                 if (replyHeaderPassed) ThreadReplyControls(
                                     curSortType, isSeeLz, !isRefreshing, sortMenuOpen,
@@ -1931,7 +1938,7 @@ fun ThreadPage(
                                                             modifier = Modifier
                                                                 .padding(horizontal = 16.dp)
                                                                 .padding(bottom = 16.dp)
-                                                                .clip(RoundedCornerShape(6.dp))
+                                                                .clip(RoundedCornerShape(12.dp))
                                                                 .background(ExtendedTheme.colors.floorCard)
                                                                 .debounceClickable(onClick = {
                                                                     navigator.navigate(
@@ -1941,7 +1948,7 @@ fun ThreadPage(
                                                                         )
                                                                     )
                                                                 })
-                                                                .padding(16.dp)
+                                                                .padding(12.dp)
                                                         )
                                                     }
 
@@ -2141,48 +2148,19 @@ private data class FilterAnchor(val sort: Int, val onlyAuthor: Boolean, val post
 
 @Composable
 private fun TopBar(
-    forum: ImmutableHolder<SimpleForum>?,
+    forumName: String?,
+    forumAvatar: String?,
     onBack: () -> Unit,
     onForumClick: () -> Unit,
     actions: @Composable () -> Unit,
 ) {
-    Row(
-        Modifier.fillMaxWidth().height(56.dp).background(ExtendedTheme.colors.topBar),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        BackNavigationIcon(onBack)
-        Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
-            forum?.takeIf { it.get { name }.isNotBlank() }?.let {
-                    Row(
-                        modifier = Modifier
-                            .height(IntrinsicSize.Min)
-                            .clip(RoundedCornerShape(100))
-                            .background(ExtendedTheme.colors.chip)
-                            .debounceClickable(onClick = onForumClick)
-                            .padding(4.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Avatar(
-                            data = forum.get { avatar },
-                            contentDescription = it.get { name },
-                            modifier = Modifier
-                                .fillMaxHeight()
-                                .aspectRatio(1f)
-                        )
-
-                        Text(
-                            text = stringResource(id = R.string.title_forum, it.get { name }),
-                            fontSize = 14.sp,
-                            color = ExtendedTheme.colors.text,
-                            modifier = Modifier.padding(horizontal = 8.dp),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
-            }
-        }
-        actions()
-    }
+    ThreadTopBarRow(
+        forumName = forumName,
+        forumAvatar = forumAvatar,
+        onBack = onBack,
+        onForumClick = onForumClick,
+        actions = actions,
+    )
 }
 
 @Composable
@@ -2219,10 +2197,10 @@ private fun BottomBar(
                     modifier = Modifier
                         .padding(vertical = 8.dp)
                         .weight(1f)
-                        .clip(RoundedCornerShape(6.dp))
+                        .clip(RoundedCornerShape(100))
                         .background(ExtendedTheme.colors.bottomBarSurface)
                         .debounceClickable(onClick = onClickReply)
-                        .padding(8.dp),
+                        .padding(horizontal = 14.dp, vertical = 9.dp),
                 ) {
                     Text(
                         text = stringResource(id = R.string.tip_reply_thread),
@@ -2519,9 +2497,9 @@ fun PostCard(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .then(paddingModifier)
-                                .clip(RoundedCornerShape(6.dp))
+                                .clip(RoundedCornerShape(12.dp))
                                 .background(ExtendedTheme.colors.floorCard)
-                                .padding(vertical = 12.dp),
+                                .padding(vertical = 10.dp),
                             verticalArrangement = Arrangement.spacedBy(2.dp)
                         ) {
                             subPosts.fastForEach { item ->

@@ -262,12 +262,13 @@ private fun ForumHeader(
         ) {
             Avatar(
                 data = forum.avatar,
-                size = Sizes.Large,
+                size = 56.dp,
+                shape = RoundedCornerShape(16.dp),
                 contentDescription = null
             )
             Column(
                 modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(4.dp)
+                verticalArrangement = Arrangement.spacedBy(5.dp)
             ) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
@@ -280,18 +281,15 @@ private fun ForumHeader(
                 ) {
                     Text(
                         text = stringResource(id = R.string.title_forum, forum.name),
-                        style = MaterialTheme.typography.h6,
+                        fontSize = 18.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = ExtendedTheme.colors.text,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
-//                    Icon(
-//                        imageVector = Icons.Rounded.KeyboardArrowRight,
-//                        contentDescription = null,
-//                        modifier = Modifier.size(16.dp)
-//                    )
                 }
                 AnimatedVisibility(visible = forum.is_like == 1) {
-                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
                         LinearProgressIndicator(
                             progress = max(
                                 0F,
@@ -302,9 +300,9 @@ private fun ForumHeader(
                             ),
                             modifier = Modifier
                                 .clip(RoundedCornerShape(100))
-                                .height(8.dp),
+                                .height(6.dp),
                             color = ExtendedTheme.colors.primary,
-                            backgroundColor = ExtendedTheme.colors.primary.copy(alpha = 0.25f)
+                            backgroundColor = ExtendedTheme.colors.primaryContainer
                         )
                         Text(
                             text = stringResource(
@@ -314,7 +312,7 @@ private fun ForumHeader(
                             ),
                             style = MaterialTheme.typography.caption,
                             color = ExtendedTheme.colors.textSecondary,
-                            fontSize = 10.sp,
+                            fontSize = 11.sp,
                         )
                     }
                 }
@@ -328,9 +326,11 @@ private fun ForumHeader(
                     shape = RoundedCornerShape(100),
                     colors = ButtonDefaults.buttonColors(
                         backgroundColor = ExtendedTheme.colors.primary,
-                        contentColor = ExtendedTheme.colors.onPrimary
+                        contentColor = ExtendedTheme.colors.onPrimary,
+                        disabledBackgroundColor = ExtendedTheme.colors.primaryContainer,
+                        disabledContentColor = ExtendedTheme.colors.onPrimaryContainer,
                     ),
-                    contentPadding = PaddingValues(horizontal = 18.dp, vertical = 6.dp),
+                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 6.dp),
                     enabled = btnEnabled
                 ) {
                     val text = when {
@@ -790,8 +790,9 @@ fun ForumPage(
                                     }
                                 }
                             },
-                            backgroundColor = ExtendedTheme.colors.windowBackground,
-                            contentColor = ExtendedTheme.colors.primary,
+                            backgroundColor = ExtendedTheme.colors.primaryContainer,
+                            contentColor = ExtendedTheme.colors.onPrimaryContainer,
+                            shape = RoundedCornerShape(18.dp),
                             modifier = Modifier.navigationBarsPadding()
                         ) {
                             Icon(

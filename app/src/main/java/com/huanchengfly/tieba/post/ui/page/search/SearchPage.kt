@@ -39,6 +39,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.ExpandLess
 import androidx.compose.material.icons.rounded.ExpandMore
+import androidx.compose.material.icons.rounded.PersonSearch
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
@@ -86,6 +87,8 @@ import com.huanchengfly.tieba.post.ui.page.search.user.SearchUserPage
 import com.huanchengfly.tieba.post.ui.page.search.user.UserIdLookupDialog
 import com.huanchengfly.tieba.post.ui.widgets.compose.Button
 import com.huanchengfly.tieba.post.ui.widgets.compose.Container
+import com.huanchengfly.tieba.post.ui.widgets.compose.EmptyIllustration
+import com.huanchengfly.tieba.post.ui.widgets.compose.EmptyState
 import com.huanchengfly.tieba.post.ui.widgets.compose.LazyLoadHorizontalPager
 import com.huanchengfly.tieba.post.ui.widgets.compose.MyBackHandler
 import com.huanchengfly.tieba.post.ui.widgets.compose.MyScaffold
@@ -332,8 +335,28 @@ fun SearchPage(
                             .fillMaxSize()
                             .verticalScroll(rememberScrollState())
                     ) {
-                        TextButton(onClick = { showUserLookup = true }, modifier = Modifier.padding(horizontal = 12.dp)) {
-                            Text(stringResource(R.string.lookup_tieba_user))
+                        Row(
+                            modifier = Modifier
+                                .padding(horizontal = 16.dp, vertical = 10.dp)
+                                .clip(RoundedCornerShape(100))
+                                .background(ExtendedTheme.colors.primaryContainer)
+                                .debounceClickable(onClick = { showUserLookup = true })
+                                .padding(horizontal = 14.dp, vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.PersonSearch,
+                                contentDescription = null,
+                                tint = ExtendedTheme.colors.onPrimaryContainer,
+                                modifier = Modifier.size(16.dp),
+                            )
+                            Text(
+                                text = stringResource(R.string.lookup_tieba_user),
+                                color = ExtendedTheme.colors.onPrimaryContainer,
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.Medium,
+                            )
                         }
                         Container {
                             SearchHistoryList(
@@ -508,22 +531,30 @@ private fun SearchHistoryList(
     ) {
         Row(
             modifier = Modifier
-                .padding(horizontal = 16.dp, vertical = 16.dp),
+                .padding(horizontal = 16.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
                 text = stringResource(id = R.string.title_search_history),
-                modifier = Modifier
-                    .weight(1f),
-                style = MaterialTheme.typography.subtitle1
+                modifier = Modifier.weight(1f),
+                color = ExtendedTheme.colors.textSecondary,
+                fontSize = 13.sp,
+                fontWeight = FontWeight.SemiBold,
             )
             if (hasItem) {
                 Text(
                     text = stringResource(id = R.string.button_clear_all),
                     modifier = Modifier.debounceClickable(onClick = onClear),
-                    style = MaterialTheme.typography.button
+                    color = ExtendedTheme.colors.primary,
+                    fontSize = 12.5.sp,
+                    fontWeight = FontWeight.Medium,
                 )
             }
+        }
+        val historyPillBg = if (ExtendedTheme.colors.card == ExtendedTheme.colors.background) {
+            ExtendedTheme.colors.floorCard
+        } else {
+            ExtendedTheme.colors.card
         }
         FlowRow(
             modifier = Modifier
@@ -540,11 +571,13 @@ private fun SearchHistoryList(
                             onClick = { onSearchHistoryClick(searchHistory) },
                             onLongClick = { onDelete(searchHistory) }
                         )
-                        .background(ExtendedTheme.colors.chip)
-                        .padding(horizontal = 16.dp, vertical = 8.dp)
+                        .background(historyPillBg)
+                        .padding(horizontal = 14.dp, vertical = 7.dp)
                 ) {
                     Text(
-                        text = searchHistory.content
+                        text = searchHistory.content,
+                        fontSize = 13.sp,
+                        color = ExtendedTheme.colors.text,
                     )
                 }
             }
@@ -578,18 +611,14 @@ private fun SearchHistoryList(
             }
         }
         if (!hasItem) {
-            Box(
+            EmptyState(
+                title = stringResource(id = R.string.tip_empty),
+                illustration = EmptyIllustration.Box,
+                scrollable = false,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(16.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                Text(
-                    text = stringResource(id = R.string.tip_empty),
-                    color = ExtendedTheme.colors.textDisabled,
-                    fontSize = 16.sp
-                )
-            }
+                    .padding(top = 24.dp),
+            )
         }
     }
 }
@@ -630,7 +659,7 @@ private fun SearchTopBar(
                 )
             }
         },
-        shape = RoundedCornerShape(6.dp)
+        shape = RoundedCornerShape(100)
     )
 }
 

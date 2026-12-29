@@ -373,7 +373,7 @@ fun ForumSearchPostPage(
                                 }
                             },
                             focusRequester = focusRequester,
-                            shape = RoundedCornerShape(6.dp)
+                            shape = RoundedCornerShape(100)
                         )
                     }
                 }

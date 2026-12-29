@@ -1,6 +1,7 @@
 package com.huanchengfly.tieba.post.ui.page.forum.threadlist
 
 import android.content.Context
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -38,8 +39,10 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -171,24 +174,31 @@ private fun TopThreadItem(
     modifier: Modifier = Modifier,
     type: String = stringResource(id = R.string.content_top),
 ) {
+    val colors = ExtendedTheme.colors
+    val cardBg = if (colors.card == colors.background) colors.floorCard else colors.card
     Row(
         modifier = modifier
+            .padding(horizontal = 10.dp)
+            .clip(RoundedCornerShape(14.dp))
+            .background(cardBg)
             .debounceClickable(onClick = onClick)
-            .padding(horizontal = 16.dp, vertical = 8.dp),
+            .padding(horizontal = 12.dp, vertical = 9.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(16.dp)
+        horizontalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         Chip(
             text = type,
-            shape = RoundedCornerShape(3.dp)
+            invertColor = true,
+            shape = RoundedCornerShape(100)
         )
         Text(
             text = title,
-            style = MaterialTheme.typography.subtitle2,
+            color = colors.text,
+            fontWeight = FontWeight.Medium,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f),
-            fontSize = 15.sp
+            fontSize = 14.sp
         )
     }
 }
@@ -361,12 +371,13 @@ private fun PinnedSectionHeader(
     ) {
         Chip(
             text = stringResource(id = R.string.content_top),
-            shape = RoundedCornerShape(3.dp)
+            shape = RoundedCornerShape(100)
         )
         Text(
             text = stringResource(id = R.string.title_forum_pinned_section),
-            style = MaterialTheme.typography.subtitle2,
-            fontSize = 15.sp,
+            color = ExtendedTheme.colors.text,
+            fontWeight = FontWeight.Medium,
+            fontSize = 13.5.sp,
             maxLines = 1
         )
         Text(

@@ -436,6 +436,8 @@ fun ThreadStorePage(
     pendingImport?.let { incoming ->
         AlertDialog(
             onDismissRequest = { pendingImport = null },
+            shape = RoundedCornerShape(28.dp),
+            backgroundColor = ExtendedTheme.colors.card,
             title = { Text(text = stringResource(R.string.favorite_folders_import)) },
             text = {
                 Text(

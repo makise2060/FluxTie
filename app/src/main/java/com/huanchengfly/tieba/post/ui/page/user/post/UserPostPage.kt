@@ -381,12 +381,12 @@ fun UserPostItem(
                     modifier = Modifier
                         .padding(horizontal = 16.dp)
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(6.dp))
+                        .clip(RoundedCornerShape(12.dp))
                         .background(ExtendedTheme.colors.floorCard)
                         .clickable {
                             onClickOriginThread(item.get { thread_id })
                         }
-                        .padding(horizontal = 16.dp, vertical = 8.dp),
+                        .padding(horizontal = 12.dp, vertical = 9.dp),
                     style = MaterialTheme.typography.body2,
                 )
             },

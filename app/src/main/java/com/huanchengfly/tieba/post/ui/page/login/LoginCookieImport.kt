@@ -1,9 +1,12 @@
 package com.huanchengfly.tieba.post.ui.page.login
 
+import com.huanchengfly.tieba.post.ui.common.theme.compose.ExtendedTheme
 import com.huanchengfly.tieba.post.ui.feedback.AppFeedback
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.AlertDialog
 import androidx.compose.material.MaterialTheme
@@ -62,12 +65,15 @@ internal fun LoginCookieImportDialog(onDismiss: () -> Unit, onLoggedIn: () -> Un
     var text by remember { mutableStateOf("") }
     var working by remember { mutableStateOf(false) }
     val credentials = remember(text) { parseLoginCookie(text) }
+    val colors = ExtendedTheme.colors
     AlertDialog(
         onDismissRequest = { if (!working) onDismiss() },
-        title = { Text(stringResource(R.string.login_cookie_import)) },
+        shape = RoundedCornerShape(28.dp),
+        backgroundColor = colors.card,
+        title = { Text(stringResource(R.string.login_cookie_import), color = colors.text) },
         text = {
-            Column {
-                Text(stringResource(R.string.login_cookie_description))
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(stringResource(R.string.login_cookie_description), color = colors.textSecondary)
                 OutlinedTextField(
                     value = text,
                     onValueChange = { if (it.length <= MAX_COOKIE_INPUT) text = it },
@@ -76,7 +82,8 @@ internal fun LoginCookieImportDialog(onDismiss: () -> Unit, onLoggedIn: () -> Un
                     visualTransformation = PasswordVisualTransformation(),
                     label = { Text(stringResource(R.string.login_cookie_input)) },
                     singleLine = true,
-                    modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+                    shape = RoundedCornerShape(14.dp),
+                    modifier = Modifier.fillMaxWidth(),
                 )
                 if (text.isNotBlank()) {
                     Text(

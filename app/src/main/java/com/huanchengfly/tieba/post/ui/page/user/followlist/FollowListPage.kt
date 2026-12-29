@@ -15,6 +15,9 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.PagerState
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.ExperimentalMaterialApi
 import androidx.compose.material.MaterialTheme
@@ -24,10 +27,8 @@ import androidx.compose.material.pullrefresh.rememberPullRefreshState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -42,6 +43,7 @@ import com.huanchengfly.tieba.post.api.models.FollowListBean
 import com.huanchengfly.tieba.post.arch.collectPartialAsState
 import com.huanchengfly.tieba.post.arch.getOrNull
 import com.huanchengfly.tieba.post.arch.pageViewModel
+import com.huanchengfly.tieba.post.ui.common.anim.LocalReducedMotion
 import com.huanchengfly.tieba.post.ui.common.theme.compose.ExtendedTheme
 import com.huanchengfly.tieba.post.ui.common.theme.compose.pullRefreshIndicator
 import com.huanchengfly.tieba.post.ui.page.destinations.UserProfilePageDestination
@@ -58,12 +60,14 @@ import com.huanchengfly.tieba.post.ui.widgets.compose.PageSegments
 import com.huanchengfly.tieba.post.ui.widgets.compose.PullRefreshLogoIndicator
 import com.huanchengfly.tieba.post.ui.widgets.compose.Sizes
 import com.huanchengfly.tieba.post.ui.widgets.compose.TitleCentredToolbar
+import com.huanchengfly.tieba.post.ui.widgets.compose.selectPage
 import com.huanchengfly.tieba.post.ui.widgets.compose.states.StateScreen
 import com.huanchengfly.tieba.post.utils.AccountUtil
 import com.huanchengfly.tieba.post.utils.StringUtil
 import com.ramcosta.composedestinations.annotation.Destination
 import com.ramcosta.composedestinations.navigation.DestinationsNavigator
 import kotlinx.collections.immutable.persistentListOf
+import kotlinx.coroutines.launch
 
 private enum class FollowListFilter { All, Mutual }
 
@@ -126,20 +130,13 @@ fun FollowListPage(
         initial = emptySet()
     )
 
-    var filter by rememberSaveable { mutableStateOf(FollowListFilter.All) }
+    val pagerState = rememberPagerState { if (showActions) 2 else 1 }
+    val coroutineScope = rememberCoroutineScope()
+    val reducedMotion = LocalReducedMotion.current
+    val filter = if (showActions && pagerState.currentPage == 1) FollowListFilter.Mutual else FollowListFilter.All
 
-    val isEmpty by remember {
-        derivedStateOf { users.isEmpty() }
-    }
     val isError by remember {
         derivedStateOf { error != null }
-    }
-
-    val displayUsers = remember(users, filter) {
-        when (filter) {
-            FollowListFilter.All -> users
-            FollowListFilter.Mutual -> users.filter { it.hasConcerned == 2 }
-        }
     }
 
     MyScaffold(
@@ -165,27 +162,42 @@ fun FollowListPage(
         ) {
             FollowListHeader(
                 filter = filter,
-                onFilterChange = { filter = it },
+                pagerState = pagerState,
+                onFilterChange = { target ->
+                    val index = if (target == FollowListFilter.Mutual) 1 else 0
+                    coroutineScope.launch { pagerState.selectPage(index, reducedMotion) }
+                },
                 totalFollowNum = totalFollowNum,
                 tipsText = tipsText,
                 showFilter = showActions,
             )
-            Box(
+            HorizontalPager(
+                state = pagerState,
+                key = { it },
                 modifier = Modifier
                     .fillMaxWidth()
-                    .weight(1f)
-            ) {
+                    .weight(1f),
+                verticalAlignment = Alignment.Top,
+                userScrollEnabled = showActions,
+            ) { page ->
+                val pageFilter = if (page == 1) FollowListFilter.Mutual else FollowListFilter.All
+                val pageUsers = remember(users, pageFilter) {
+                    when (pageFilter) {
+                        FollowListFilter.All -> users
+                        FollowListFilter.Mutual -> users.filter { it.hasConcerned == 2 }
+                    }
+                }
                 StateScreen(
                     modifier = Modifier.fillMaxSize(),
-                    isEmpty = displayUsers.isEmpty(),
+                    isEmpty = pageUsers.isEmpty(),
                     isError = isError,
                     isLoading = isRefreshing,
                     onReload = ::refresh,
                     errorScreen = { ErrorScreen(error = error.getOrNull()) },
                     emptyScreen = {
                         EmptyState(
-                            title = stringResource(if (filter == FollowListFilter.Mutual) R.string.personal_follow_mutual_empty else R.string.title_empty),
-                            subtitle = if (filter == FollowListFilter.Mutual) stringResource(R.string.personal_follow_mutual_summary) else null,
+                            title = stringResource(if (pageFilter == FollowListFilter.Mutual) R.string.personal_follow_mutual_empty else R.string.title_empty),
+                            subtitle = if (pageFilter == FollowListFilter.Mutual) stringResource(R.string.personal_follow_mutual_summary) else null,
                             illustration = EmptyIllustration.Box,
                             modifier = Modifier.fillMaxSize(),
                         )
@@ -216,7 +228,7 @@ fun FollowListPage(
                             lazyListState = lazyListState
                         ) {
                             FollowList(
-                                data = displayUsers,
+                                data = pageUsers,
                                 unfollowedIds = unfollowedIds,
                                 showButton = showActions,
                                 onUnfollow = { item ->
@@ -267,13 +279,21 @@ fun FollowListPage(
 }
 
 @Composable
-private fun FollowListHeader(filter: FollowListFilter, onFilterChange: (FollowListFilter) -> Unit, totalFollowNum: Int, tipsText: String?, showFilter: Boolean = true) {
+private fun FollowListHeader(
+    filter: FollowListFilter,
+    pagerState: PagerState,
+    onFilterChange: (FollowListFilter) -> Unit,
+    totalFollowNum: Int,
+    tipsText: String?,
+    showFilter: Boolean = true,
+) {
     Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Text(stringResource(R.string.text_follow_list_count, totalFollowNum), color = ExtendedTheme.colors.textSecondary, style = MaterialTheme.typography.body2)
         if (showFilter) PageSegments(
             labels = persistentListOf(stringResource(R.string.filter_follow_all), stringResource(R.string.filter_follow_mutual)),
             selectedIndex = if (filter == FollowListFilter.All) 0 else 1,
             onSelect = { onFilterChange(if (it == 0) FollowListFilter.All else FollowListFilter.Mutual) },
+            pagerState = pagerState,
         )
         tipsText?.takeIf(String::isNotBlank)?.let { Text(it, color = ExtendedTheme.colors.textSecondary, style = MaterialTheme.typography.caption) }
     }

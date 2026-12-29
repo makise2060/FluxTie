@@ -170,8 +170,8 @@ fun ReplyDialog(
     ) {
         Surface(
             modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(topStart = 12.dp, topEnd = 12.dp),
-            color = ExtendedTheme.colors.windowBackground,
+            shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+            color = ExtendedTheme.colors.card,
             elevation = 0.dp,
         ) {
             ReplyPageContent(

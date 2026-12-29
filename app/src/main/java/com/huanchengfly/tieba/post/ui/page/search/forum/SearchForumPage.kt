@@ -6,12 +6,14 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.ExperimentalMaterialApi
 import androidx.compose.material.Icon
 import androidx.compose.material.MaterialTheme
@@ -28,9 +30,13 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.huanchengfly.tieba.post.R
 import com.huanchengfly.tieba.post.api.models.SearchForumBean
 import com.huanchengfly.tieba.post.arch.collectPartialAsState
@@ -134,20 +140,23 @@ fun SearchForumPage(
                 .fillMaxSize()
                 .pullRefresh(pullRefreshState)
         ) {
-            MyLazyColumn(modifier = Modifier.fillMaxSize()) {
+            MyLazyColumn(
+                modifier = Modifier.fillMaxSize(),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+            ) {
                 if (showExactMatchResult) {
                     stickyHeader(key = "ExactMatchHeader") {
-                        Column(
+                        Text(
+                            text = stringResource(id = R.string.title_exact_match),
+                            color = ExtendedTheme.colors.primary,
+                            fontSize = 12.5.sp,
+                            fontWeight = FontWeight.SemiBold,
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .background(ExtendedTheme.colors.background)
-                                .padding(horizontal = 16.dp, vertical = 8.dp)
-                        ) {
-                            Chip(
-                                text = stringResource(id = R.string.title_exact_match),
-                                invertColor = true
-                            )
-                        }
+                                .padding(horizontal = 4.dp, vertical = 6.dp),
+                        )
                     }
                     item(key = "ExactMatch") {
                         SearchForumItem(
@@ -161,17 +170,16 @@ fun SearchForumPage(
                 }
                 if (showFuzzyMatchResult) {
                     stickyHeader(key = "FuzzyMatchHeader") {
-                        Column(
+                        Text(
+                            text = stringResource(id = R.string.title_fuzzy_match),
+                            color = ExtendedTheme.colors.textSecondary,
+                            fontSize = 12.5.sp,
+                            fontWeight = FontWeight.Medium,
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .background(ExtendedTheme.colors.background)
-                                .padding(horizontal = 16.dp, vertical = 8.dp)
-                        ) {
-                            Chip(
-                                text = stringResource(id = R.string.title_fuzzy_match),
-                                invertColor = false
-                            )
-                        }
+                                .padding(horizontal = 4.dp, vertical = 6.dp),
+                        )
                     }
                     items(fuzzyMatchForumList) {
                         SearchForumItem(
@@ -203,73 +211,71 @@ private fun SearchForumItem(
     iconColor: Color = ExtendedTheme.colors.primary,
     onClick: () -> Unit,
 ) {
+    val colors = ExtendedTheme.colors
+    val cardBg = if (colors.card == colors.background) colors.floorCard else colors.card
     val postNumSting = stringResource(id = R.string.forum_concern_num, item.postNum)
     val concernNumString = stringResource(id = R.string.forum_concern_num, item.concernNum)
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .clip(RoundedCornerShape(14.dp))
+            .background(cardBg)
             .debounceClickable(onClick = onClick)
-            .padding(16.dp),
+            .padding(horizontal = 12.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(16.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Avatar(
             data = item.avatar,
-            size = Sizes.Medium,
-            contentDescription = item.forumNameShow
+            size = 42.dp,
+            contentDescription = item.forumNameShow,
+            shape = RoundedCornerShape(12.dp),
         )
         Column(
-            modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Min),
-            verticalArrangement = Arrangement.SpaceBetween
+            modifier = Modifier.weight(1f),
+            verticalArrangement = Arrangement.spacedBy(4.dp)
         ) {
             Text(
                 text = stringResource(id = R.string.title_forum, item.forumNameShow.orEmpty()),
-                style = MaterialTheme.typography.subtitle1,
+                fontSize = 14.5.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = colors.text,
                 maxLines = 1,
-                modifier = Modifier
-                    .weight(1f)
-                    .fillMaxWidth()
+                overflow = TextOverflow.Ellipsis,
             )
 
             Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .weight(1f),
-                horizontalArrangement = Arrangement.Start,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Chip(
                     text = item.concernNum,
-                    //invertColor = true,
-                    modifier = Modifier
-                        .padding(end = 4.dp),
                     prefixIcon = {
                         Icon(
                             imageVector = Icons.Default.PersonOutline,
                             contentDescription = concernNumString
                         )
                     },
-                    shape = MaterialTheme.shapes.small
+                    shape = RoundedCornerShape(100)
                 )
                 Chip(
                     text = item.postNum,
-                    //invertColor = true,
-                    modifier = Modifier
-                        .padding(start = 4.dp),
                     prefixIcon = {
                         Icon(
                             imageVector = Icons.Default.MarkUnreadChatAlt,
                             postNumSting
                         )
                     },
-                    shape = MaterialTheme.shapes.small
+                    shape = RoundedCornerShape(100)
                 )
             }
-            if (!item.intro.isNullOrEmpty()) {
+            if (!item.intro.isNullOrEmpty() && !item.slogan.isNullOrEmpty()) {
                 Text(
-                    text = item.slogan.orEmpty(),
-                    style = MaterialTheme.typography.body2,
-                    maxLines = 1
+                    text = item.slogan,
+                    fontSize = 12.sp,
+                    color = colors.textSecondary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
             }
         }

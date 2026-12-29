@@ -853,6 +853,7 @@ private fun UserProfileTabRow(user: ImmutableHolder<User>, pages: ImmutableList<
         labels = pages.map { it.title(user) }.toImmutableList(),
         selectedIndex = pagerState.currentPage,
         onSelect = { index -> scope.launch { pagerState.selectPage(index, reducedMotion) } },
+        pagerState = pagerState,
         modifier = modifier.padding(horizontal = 16.dp, vertical = 8.dp),
     )
 }
@@ -986,8 +987,7 @@ private fun UserProfileDetail(
         ProvideTextStyle(value = MaterialTheme.typography.body2) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                modifier = Modifier.height(IntrinsicSize.Min)
+                horizontalArrangement = Arrangement.spacedBy(18.dp),
             ) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
@@ -1003,10 +1003,9 @@ private fun UserProfileDetail(
                     Text(
                         text = user.get { concern_num }.getShortNumString(),
                         color = ExtendedTheme.colors.text,
-                        fontWeight = FontWeight.Bold
+                        fontWeight = FontWeight.SemiBold
                     )
                 }
-                HorizontalDivider(modifier = Modifier.fillMaxHeight())
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(4.dp)
@@ -1018,10 +1017,9 @@ private fun UserProfileDetail(
                     Text(
                         text = user.get { fans_num }.getShortNumString(),
                         color = ExtendedTheme.colors.text,
-                        fontWeight = FontWeight.Bold
+                        fontWeight = FontWeight.SemiBold
                     )
                 }
-                HorizontalDivider(modifier = Modifier.fillMaxHeight())
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(4.dp)
@@ -1033,7 +1031,7 @@ private fun UserProfileDetail(
                     Text(
                         text = user.get { total_agree_num }.getShortNumString(),
                         color = ExtendedTheme.colors.text,
-                        fontWeight = FontWeight.Bold
+                        fontWeight = FontWeight.SemiBold
                     )
                 }
             }

@@ -366,7 +366,7 @@ internal fun SubPostsContent(
                                 modifier = Modifier
                                     .padding(vertical = 8.dp)
                                     .weight(1f)
-                                    .clip(RoundedCornerShape(6.dp))
+                                    .clip(RoundedCornerShape(100))
                                     .background(ExtendedTheme.colors.bottomBarSurface)
 //                                    .clickable {
 //                                        val fid = forum?.get { id } ?: forumId

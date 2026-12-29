@@ -247,9 +247,10 @@ sealed interface TopicDetailPartialChange : PartialChange<TopicDetailUiState> {
 
     sealed class Refresh : TopicDetailPartialChange {
         override fun reduce(oldState: TopicDetailUiState): TopicDetailUiState = when (this) {
-            Start -> oldState.copy(isRefreshing = true)
+            Start -> oldState.copy(isRefreshing = true, isError = false)
             is Success -> oldState.copy(
                 isRefreshing = false,
+                isError = false,
                 currentPage = 1,
                 hasMore = hasMore,
                 topicInfo = topicInfo,
@@ -257,7 +258,7 @@ sealed interface TopicDetailPartialChange : PartialChange<TopicDetailUiState> {
                 relateThread = relateThread.distinctBy { it.feedId }.toImmutableList(),
             )
 
-            is Failure -> oldState.copy(isRefreshing = false)
+            is Failure -> oldState.copy(isRefreshing = false, isError = true)
         }
 
         object Start : Refresh()

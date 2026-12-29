@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -49,7 +50,9 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.huanchengfly.tieba.post.R
@@ -280,19 +283,20 @@ fun PersonalizedPage(
 private fun BoxScope.RefreshTip(refreshCount: Int) {
     Box(
         modifier = Modifier
-            .padding(top = 72.dp)
-            .shadow(2.dp, RoundedCornerShape(100))
+            .padding(top = 12.dp)
             .clip(RoundedCornerShape(100))
             .background(
-                color = ExtendedTheme.colors.primary,
+                color = ExtendedTheme.colors.primaryContainer,
                 shape = RoundedCornerShape(100)
             )
-            .padding(horizontal = 16.dp, vertical = 8.dp)
+            .padding(horizontal = 16.dp, vertical = 7.dp)
             .align(Alignment.TopCenter)
     ) {
         Text(
             text = stringResource(id = R.string.toast_feed_refresh, refreshCount),
-            color = ExtendedTheme.colors.onAccent
+            color = ExtendedTheme.colors.onPrimaryContainer,
+            fontSize = 13.sp,
+            fontWeight = FontWeight.Medium,
         )
     }
 }
@@ -415,22 +419,34 @@ private fun FeedList(
 private fun RefreshTip(
     onRefresh: () -> Unit
 ) {
-    Row(
-        horizontalArrangement = Arrangement.Center,
-        verticalAlignment = Alignment.CenterVertically,
+    val colors = ExtendedTheme.colors
+    Box(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable(onClick = onRefresh)
-            .padding(8.dp),
+            .padding(vertical = 8.dp),
+        contentAlignment = Alignment.Center,
     ) {
-        Icon(
-            imageVector = Icons.Rounded.Refresh,
-            contentDescription = null
-        )
-        Spacer(modifier = Modifier.width(16.dp))
-        Text(
-            text = stringResource(id = R.string.tip_refresh),
-            style = MaterialTheme.typography.subtitle1
-        )
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier
+                .clip(RoundedCornerShape(100))
+                .background(colors.primaryContainer.copy(alpha = if (colors.isNightMode) 0.65f else 0.78f))
+                .clickable(onClick = onRefresh)
+                .padding(horizontal = 16.dp, vertical = 8.dp),
+        ) {
+            Icon(
+                imageVector = Icons.Rounded.Refresh,
+                contentDescription = null,
+                tint = colors.onPrimaryContainer,
+                modifier = Modifier.size(16.dp),
+            )
+            Text(
+                text = stringResource(id = R.string.tip_refresh),
+                color = colors.onPrimaryContainer,
+                fontSize = 13.sp,
+                fontWeight = FontWeight.Medium,
+            )
+        }
     }
 }

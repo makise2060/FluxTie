@@ -8,6 +8,7 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -171,16 +172,15 @@ fun SearchThreadList(
     }
     MyLazyColumn(
         state = lazyListState,
+        verticalArrangement = Arrangement.spacedBy(feedCardListSpacing()),
+        contentPadding = PaddingValues(vertical = 8.dp),
         modifier = modifier
     ) {
         header()
         if (rules != null && items.isEmpty() && data.isNotEmpty()) {
             item { ForumFilteredEmpty() }
         }
-        itemsIndexed(items) { index, item ->
-            if (index > 0) {
-                VerticalDivider(modifier = Modifier.padding(horizontal = 16.dp))
-            }
+        itemsIndexed(items) { _, item ->
             val reason = remember(rules, item) {
                 rules?.keywordMatch(item.title, item.content)
                     ?: rules?.userMatch(item.user.userId.toLongOrNull() ?: 0L, item.user.userName)

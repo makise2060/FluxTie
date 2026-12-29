@@ -52,22 +52,22 @@ fun Chip(
                 .clickable(enabled = onClick != null) {
                     onClick?.invoke()
                 }
-                .padding(horizontal = 16.dp, vertical = 4.dp),
+                .padding(horizontal = 11.dp, vertical = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
+            horizontalArrangement = Arrangement.spacedBy(5.dp)
         ) {
             prefixIcon?.let {
-                Box(modifier = Modifier.size(16.dp)) {
+                Box(modifier = Modifier.size(14.dp)) {
                     it()
                 }
             }
             Text(
-                fontSize = 12.sp,
-                fontWeight = FontWeight.Bold,
+                fontSize = 11.5.sp,
+                fontWeight = FontWeight.Medium,
                 text = text
             )
             appendIcon?.let {
-                Box(modifier = Modifier.size(16.dp)) {
+                Box(modifier = Modifier.size(14.dp)) {
                     it()
                 }
             }

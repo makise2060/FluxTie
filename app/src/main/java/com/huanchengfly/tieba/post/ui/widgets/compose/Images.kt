@@ -337,6 +337,7 @@ fun NetworkImage(
     modifier: Modifier = Modifier,
     photoViewData: PhotoViewData? = null,
     contentScale: ContentScale = ContentScale.Fit,
+    alignment: Alignment = Alignment.Center,
     skipNetworkCheck: Boolean = false,
     enablePreview: Boolean = false,
     aspectRatioHint: Float? = null,
@@ -479,6 +480,7 @@ fun NetworkImage(
                 },
             contentDescription = contentDescription,
             contentScale = contentScale,
+            alignment = alignment,
             state = state,
         )
         val animated = when (val result = state.result) {

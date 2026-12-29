@@ -28,6 +28,7 @@ object MotionTokens {
     /** 交接位移/缩放（启动屏 Logo 收束）。 */
     const val DurationHandover = 260
     const val DurationSignMarquee = 3200
+    const val DurationSignWave = 1000
     val EasingLinear = androidx.compose.animation.core.LinearEasing
 
     /** 进入：强调减速（快起步、缓收尾）。 */

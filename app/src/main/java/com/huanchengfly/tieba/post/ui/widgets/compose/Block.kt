@@ -1,6 +1,8 @@
 package com.huanchengfly.tieba.post.ui.widgets.compose
 
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
@@ -52,9 +54,10 @@ fun BlockTip(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(6.dp))
-            .background(ExtendedTheme.colors.textSecondary.copy(alpha = 0.1f))
-            .padding(vertical = 8.dp, horizontal = 16.dp)
+            .clip(RoundedCornerShape(14.dp))
+            .background(ExtendedTheme.colors.floorCard)
+            .padding(vertical = 10.dp, horizontal = 14.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         ProvideTextStyle(value = MaterialTheme.typography.caption) {
             ProvideContentColor(color = ExtendedTheme.colors.textSecondary) {
@@ -100,8 +103,10 @@ fun BlockableContent(
                 })
                 BlockTip {
                     Text(stringResource(R.string.block_rule_hit, type, reason.expression))
-                    TextButton(onClick = { temporarilyExpanded = true }) { Text(stringResource(R.string.block_rule_show_once)) }
-                    TextButton(onClick = { navigator.navigate(BlockListPageDestination) }) { Text(stringResource(R.string.title_block_list)) }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        TextButton(onClick = { temporarilyExpanded = true }) { Text(stringResource(R.string.block_rule_show_once)) }
+                        TextButton(onClick = { navigator.navigate(BlockListPageDestination) }) { Text(stringResource(R.string.title_block_list)) }
+                    }
                 }
             }
         }

@@ -53,6 +53,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.huanchengfly.tieba.post.R
 import com.huanchengfly.tieba.post.arch.BaseComposeActivity.Companion.LocalWindowSizeClass
 import com.huanchengfly.tieba.post.arch.GlobalEvent
@@ -264,7 +265,12 @@ fun TitleCentredToolbar(
         topBar = {
             CenterAlignedTopAppBar(
                 title = {
-                    ProvideTextStyle(MaterialTheme.typography.h6.copy(fontWeight = FontWeight.SemiBold)) {
+                    ProvideTextStyle(
+                        MaterialTheme.typography.h6.copy(
+                            fontSize = 18.5.sp,
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                    ) {
                         ProvideContentColor(ExtendedTheme.colors.onTopBar, content = title)
                     }
                 },
@@ -318,7 +324,12 @@ fun Toolbar(
         topBar = {
             TopAppBar(
                 title = {
-                    ProvideTextStyle(value = MaterialTheme.typography.h6.copy(fontWeight = FontWeight.Bold)) {
+                    ProvideTextStyle(
+                        value = MaterialTheme.typography.h6.copy(
+                            fontSize = 18.5.sp,
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                    ) {
                         ProvideContentColor(color = contentColor, content = title)
                     }
                 },
@@ -334,7 +345,7 @@ fun Toolbar(
                 }).takeIf { navigationIcon != null },
                 backgroundColor = backgroundColor,
                 contentColor = contentColor,
-                modifier = Modifier.height(64.dp),
+                modifier = Modifier.height(56.dp),
                 elevation = 0.dp
             )
         },

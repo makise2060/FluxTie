@@ -1,20 +1,29 @@
 package com.huanchengfly.tieba.post.ui.widgets.compose
 
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
@@ -32,8 +41,10 @@ import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.AlertDialog
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -42,6 +53,10 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -50,12 +65,14 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import com.huanchengfly.tieba.post.R
 import com.huanchengfly.tieba.post.ui.common.anim.LocalReducedMotion
 import com.huanchengfly.tieba.post.ui.common.anim.MotionTokens
 import com.huanchengfly.tieba.post.ui.common.theme.compose.ExtendedTheme
 import kotlinx.collections.immutable.ImmutableList
+import kotlin.math.roundToInt
 
 suspend fun PagerState.selectPage(index: Int, reducedMotion: Boolean) {
     if (reducedMotion) scrollToPage(index)
@@ -80,8 +97,8 @@ fun PageActionIcon(icon: ImageVector, description: String, onClick: () -> Unit, 
     IconButton(
         onClick = onClick,
         enabled = enabled,
-        modifier = modifier.size(48.dp).clip(RoundedCornerShape(16.dp)).background(colors.card),
-    ) { Icon(icon, description, Modifier.size(22.dp), tint = if (enabled) colors.text else colors.textDisabled) }
+        modifier = modifier.size(40.dp).clip(CircleShape).background(colors.floorCard.copy(alpha = 0.72f)),
+    ) { Icon(icon, description, Modifier.size(20.dp), tint = if (enabled) colors.text.copy(alpha = 0.85f) else colors.textDisabled) }
 }
 
 @Composable
@@ -97,7 +114,7 @@ fun PageSearchField(
     var focused by remember { mutableStateOf(false) }
     Surface(
         modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(28.dp),
+        shape = RoundedCornerShape(24.dp),
         color = colors.card,
         border = if (focused) BorderStroke(1.dp, colors.primary) else null,
     ) {
@@ -112,17 +129,17 @@ fun PageSearchField(
             modifier = Modifier.onFocusChanged { focused = it.isFocused },
         ) { innerTextField ->
             Row(
-                Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(start = 16.dp, end = 4.dp),
+                Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(start = 16.dp, end = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                Icon(Icons.Rounded.Search, null, Modifier.size(22.dp), tint = colors.textSecondary)
-                Box(Modifier.weight(1f).padding(vertical = 12.dp), contentAlignment = Alignment.CenterStart) {
+                Icon(Icons.Rounded.Search, null, Modifier.size(20.dp), tint = colors.textSecondary)
+                Box(Modifier.weight(1f).padding(vertical = 10.dp), contentAlignment = Alignment.CenterStart) {
                     if (value.isEmpty()) Text(placeholder, color = colors.textSecondary, style = MaterialTheme.typography.body2, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     innerTextField()
                 }
                 if (value.isNotEmpty()) IconButton(onClick = { onValueChange("") }) {
-                    Icon(Icons.Rounded.Close, stringResource(R.string.button_clear), Modifier.size(20.dp), tint = colors.textSecondary)
+                    Icon(Icons.Rounded.Close, stringResource(R.string.button_clear), Modifier.size(18.dp), tint = colors.textSecondary)
                 }
             }
         }
@@ -130,26 +147,137 @@ fun PageSearchField(
 }
 
 @Composable
-fun PageSegments(labels: ImmutableList<String>, selectedIndex: Int, onSelect: (Int) -> Unit, modifier: Modifier = Modifier) {
+fun PageSegments(
+    labels: ImmutableList<String>,
+    selectedIndex: Int,
+    onSelect: (Int) -> Unit,
+    modifier: Modifier = Modifier,
+    pagerState: PagerState? = null,
+) {
+    if (labels.isEmpty()) return
     val colors = ExtendedTheme.colors
     val reducedMotion = LocalReducedMotion.current
-    Row(
-        modifier.fillMaxWidth().selectableGroup().clip(RoundedCornerShape(28.dp)).background(colors.card).padding(4.dp),
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
+    val haptic = LocalHapticFeedback.current
+    val density = LocalDensity.current
+    val surface = if (colors.card == colors.background) colors.floorCard else colors.card
+    val lastIndex = (labels.size - 1).coerceAtLeast(0)
+    val safeSelected = selectedIndex.coerceIn(0, lastIndex)
+
+    var isDragging by remember { mutableStateOf(false) }
+    var dragPos by remember { mutableFloatStateOf(safeSelected.toFloat()) }
+    var lastHapticIndex by remember { mutableStateOf(safeSelected) }
+    val latestOnSelect by rememberUpdatedState(onSelect)
+    val latestSelected by rememberUpdatedState(safeSelected)
+    val latestPagerState by rememberUpdatedState(pagerState)
+
+    val animatedIndex by animateFloatAsState(
+        targetValue = safeSelected.toFloat(),
+        animationSpec = if (reducedMotion) snap() else spring(dampingRatio = 0.85f, stiffness = 520f),
+        label = "PageSegmentSlide",
+    )
+
+    val indicatorPosition = when {
+        isDragging -> dragPos
+        pagerState != null -> (pagerState.currentPage + pagerState.currentPageOffsetFraction)
+            .coerceIn(0f, lastIndex.toFloat())
+        else -> animatedIndex
+    }
+    val visualActiveIndex = indicatorPosition.roundToInt().coerceIn(0, lastIndex)
+
+    BoxWithConstraints(
+        modifier = modifier
+            .fillMaxWidth()
+            .height(42.dp)
+            .selectableGroup()
+            .clip(RoundedCornerShape(100))
+            .background(surface)
+            .padding(3.dp),
     ) {
-        labels.forEachIndexed { index, label ->
-            val selected = selectedIndex == index
-            val background by animateColorAsState(
-                if (selected) colors.primaryContainer else Color.Transparent,
-                animationSpec = if (reducedMotion) snap() else tween(MotionTokens.DurationFast, easing = MotionTokens.EasingStandard),
-                label = "PageSegmentColor",
-            )
+        val segmentWidth = maxWidth / labels.size
+        val segmentWidthPx = with(density) { segmentWidth.toPx() }.coerceAtLeast(1f)
+
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .fillMaxHeight()
+                .pointerInput(labels.size, segmentWidthPx) {
+                    detectHorizontalDragGestures(
+                        onDragStart = { offset ->
+                            val current = latestPagerState?.let {
+                                (it.currentPage + it.currentPageOffsetFraction).coerceIn(0f, lastIndex.toFloat())
+                            } ?: latestSelected.toFloat()
+                            val hit = (offset.x / segmentWidthPx).toInt().coerceIn(0, lastIndex)
+                            dragPos = if (kotlin.math.abs(hit - current) <= 0.6f) current else hit.toFloat()
+                            lastHapticIndex = dragPos.roundToInt().coerceIn(0, lastIndex)
+                            isDragging = true
+                        },
+                        onHorizontalDrag = { change, dragAmount ->
+                            change.consume()
+                            dragPos = (dragPos + dragAmount / segmentWidthPx).coerceIn(0f, lastIndex.toFloat())
+                            val rounded = dragPos.roundToInt().coerceIn(0, lastIndex)
+                            if (rounded != lastHapticIndex) {
+                                lastHapticIndex = rounded
+                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            }
+                        },
+                        onDragEnd = {
+                            val target = dragPos.roundToInt().coerceIn(0, lastIndex)
+                            isDragging = false
+                            latestOnSelect(target)
+                        },
+                        onDragCancel = {
+                            isDragging = false
+                        },
+                    )
+                },
+        ) {
+            // Sliding pill indicator
             Box(
-                Modifier.weight(1f).heightIn(min = 44.dp).clip(RoundedCornerShape(24.dp)).background(background)
-                    .selectable(selected, role = Role.Tab, onClick = { onSelect(index) }).padding(horizontal = 8.dp, vertical = 10.dp),
-                contentAlignment = Alignment.Center,
+                modifier = Modifier
+                    .offset { IntOffset((indicatorPosition * segmentWidthPx).roundToInt(), 0) }
+                    .width(segmentWidth)
+                    .fillMaxHeight()
+                    .clip(RoundedCornerShape(100))
+                    .background(colors.primaryContainer),
+            )
+            // Interactive labels
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .fillMaxHeight(),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text(label, color = if (selected) colors.onPrimaryContainer else colors.textSecondary, style = MaterialTheme.typography.body2, fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium, textAlign = TextAlign.Center)
+                labels.forEachIndexed { index, label ->
+                    val selected = visualActiveIndex == index
+                    val textColor by animateColorAsState(
+                        targetValue = if (selected) colors.onPrimaryContainer else colors.textSecondary,
+                        animationSpec = if (reducedMotion) snap() else tween(MotionTokens.DurationFast, easing = MotionTokens.EasingStandard),
+                        label = "PageSegmentTextColor",
+                    )
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxHeight()
+                            .clip(RoundedCornerShape(100))
+                            .selectable(
+                                selected = safeSelected == index,
+                                role = Role.Tab,
+                                onClick = { onSelect(index) },
+                            )
+                            .padding(horizontal = 6.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            text = label,
+                            color = textColor,
+                            style = MaterialTheme.typography.body2,
+                            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                            textAlign = TextAlign.Center,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                }
             }
         }
     }

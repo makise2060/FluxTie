@@ -78,7 +78,8 @@ fun DialogScope.DialogPositiveButton(
     ) {
         Text(
             text = text,
-            fontSize = 16.sp,
+            fontSize = 15.sp,
+            fontWeight = FontWeight.SemiBold,
             modifier = Modifier.padding(vertical = 4.dp),
         )
     }
@@ -97,15 +98,14 @@ fun DialogScope.DialogNegativeButton(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(100),
         colors = ButtonDefaults.textButtonColors(
-            backgroundColor = ExtendedTheme.colors.text.copy(
-                alpha = 0.1f
-            ),
+            backgroundColor = ExtendedTheme.colors.floorCard,
             contentColor = ExtendedTheme.colors.text
         ),
     ) {
         Text(
             text = text,
-            fontSize = 16.sp,
+            fontSize = 15.sp,
+            fontWeight = FontWeight.Medium,
             modifier = Modifier.padding(vertical = 4.dp),
         )
     }
@@ -411,10 +411,10 @@ fun Dialog(
                 .navigationBarsPadding()
                 .padding(16.dp)
                 .background(
-                    color = ExtendedTheme.colors.windowBackground,
-                    shape = RoundedCornerShape(24.dp)
+                    color = ExtendedTheme.colors.card,
+                    shape = RoundedCornerShape(28.dp)
                 )
-                .padding(vertical = 24.dp),
+                .padding(vertical = 22.dp),
         ) {
             val (titleRef, contentRef, buttonsRef) = createRefs()
             Column(
@@ -437,7 +437,12 @@ fun Dialog(
                             .padding(horizontal = 24.dp)
                             .align(Alignment.CenterHorizontally)
                     ) {
-                        ProvideTextStyle(value = MaterialTheme.typography.h6.copy(fontWeight = FontWeight.Bold)) {
+                        ProvideTextStyle(
+                            value = MaterialTheme.typography.h6.copy(
+                                fontSize = 18.sp,
+                                fontWeight = FontWeight.SemiBold,
+                            )
+                        ) {
                             title()
                         }
                     }

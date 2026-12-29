@@ -41,12 +41,11 @@ import com.huanchengfly.tieba.post.ui.common.theme.compose.ExtendedTheme
 import com.huanchengfly.tieba.post.ui.widgets.compose.debounceClickable
 import com.huanchengfly.tieba.post.utils.StringUtil.getShortNumString
 
-private val RankBadgeShape = RoundedCornerShape(10.dp)
+private val RankBadgeShape = RoundedCornerShape(8.dp)
 
 /**
  * 名次徽章（热榜/话题榜统一口径）：
- * No.1 强调色实心 + 轻投影，No.2/3 用 MaterialKolor 容器色对（对比度由色板生成保证，
- * 任意种子色/深浅色安全），4+ 中性 chip。数字等宽（tnum），不支持时退化为普通数字。
+ * No.1 强调色实心，No.2/3 用 MaterialKolor 容器色对，4+ 柔和中性底。
  */
 @Composable
 fun RankBadge(
@@ -54,38 +53,30 @@ fun RankBadge(
     modifier: Modifier = Modifier,
 ) {
     val colors = ExtendedTheme.colors
-    val (bg, fg, elevated) = when (rank) {
-        1 -> Triple(
-            colors.accent takeUnlessSpecified colors.chip,
-            colors.onAccent takeUnlessSpecified colors.onChip,
-            true
-        )
+    val (bg, fg) = when (rank) {
+        1 -> (colors.accent takeUnlessSpecified colors.primary) to
+            (colors.onAccent takeUnlessSpecified colors.onPrimary)
 
-        2 -> Triple(
-            colors.primaryContainer takeUnlessSpecified colors.chip,
-            colors.onPrimaryContainer takeUnlessSpecified colors.onChip,
-            false
-        )
+        2 -> (colors.primaryContainer takeUnlessSpecified colors.chip) to
+            (colors.onPrimaryContainer takeUnlessSpecified colors.onChip)
 
-        3 -> Triple(
-            colors.secondaryContainer takeUnlessSpecified colors.chip,
-            colors.onSecondaryContainer takeUnlessSpecified colors.onChip,
-            false
-        )
+        3 -> (colors.secondaryContainer takeUnlessSpecified colors.chip) to
+            (colors.onSecondaryContainer takeUnlessSpecified colors.onChip)
 
-        else -> Triple(colors.divider.copy(alpha = 0.12f), colors.textSecondary, false)
+        else -> colors.floorCard to colors.textSecondary
     }
     Text(
         text = rank.toString(),
         style = MaterialTheme.typography.caption.copy(fontFeatureSettings = "tnum"),
+        fontSize = 11.5.sp,
         fontWeight = FontWeight.Bold,
         color = fg,
         textAlign = TextAlign.Center,
         modifier = modifier
-            .then(if (elevated) Modifier.shadow(elevation = 2.dp, shape = RankBadgeShape) else Modifier)
+            .widthIn(min = 24.dp)
             .clip(RankBadgeShape)
             .background(bg)
-            .padding(horizontal = 8.dp, vertical = 3.dp)
+            .padding(horizontal = 6.dp, vertical = 2.dp)
     )
 }
 
@@ -111,10 +102,12 @@ fun TopicCard(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val colors = ExtendedTheme.colors
     val compact = LocalContext.current.appPreferences.compactFeedCard
-    val corner = if (compact) 16.dp else 20.dp
-    val outerPadding = if (compact) 6.dp else 8.dp
+    val corner = if (compact) 14.dp else 16.dp
+    val outerPadding = if (compact) 10.dp else 12.dp
     val rowSpacing = if (compact) 8.dp else 10.dp
+    val cardBg = if (colors.card == colors.background) colors.floorCard else colors.card
 
     Row(
         verticalAlignment = Alignment.CenterVertically,
@@ -122,17 +115,17 @@ fun TopicCard(
         modifier = modifier
             .padding(horizontal = outerPadding)
             .clip(RoundedCornerShape(corner))
-            .background(ExtendedTheme.colors.card)
+            .background(cardBg)
             .border(
                 width = 0.5.dp,
-                color = ExtendedTheme.colors.divider.copy(alpha = 0.6f),
+                color = colors.divider.copy(alpha = if (colors.isNightMode) 0.35f else 0.4f),
                 shape = RoundedCornerShape(corner)
             )
             .debounceClickable(onClick = onClick)
-            .padding(horizontal = 12.dp, vertical = 12.dp)
+            .padding(horizontal = 12.dp, vertical = 10.dp)
     ) {
         Box(
-            modifier = Modifier.widthIn(min = 40.dp),
+            modifier = Modifier.widthIn(min = 28.dp),
             contentAlignment = Alignment.TopCenter
         ) {
             RankBadge(rank = rank)
@@ -283,15 +276,16 @@ fun TopicHorizontalCard(
     modifier: Modifier = Modifier,
 ) {
     val colors = ExtendedTheme.colors
+    val cardBg = if (colors.card == colors.background) colors.floorCard else colors.card
     Column(
         modifier = modifier
-            .width(150.dp)
-            .clip(RoundedCornerShape(16.dp))
-            .background(colors.card)
+            .width(146.dp)
+            .clip(RoundedCornerShape(14.dp))
+            .background(cardBg)
             .border(
                 width = 0.5.dp,
-                color = colors.divider.copy(alpha = 0.6f),
-                shape = RoundedCornerShape(16.dp)
+                color = colors.divider.copy(alpha = if (colors.isNightMode) 0.35f else 0.4f),
+                shape = RoundedCornerShape(14.dp)
             )
             .debounceClickable(onClick = onClick)
     ) {

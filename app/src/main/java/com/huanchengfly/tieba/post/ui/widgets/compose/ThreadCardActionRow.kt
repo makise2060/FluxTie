@@ -55,17 +55,17 @@ internal fun ThreadCardActionRow(
         Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
                 if (forumName.isNotBlank()) {
-                    val shape = RoundedCornerShape(10.dp)
+                    val shape = RoundedCornerShape(100)
                     Row(
                         modifier = Modifier.clip(shape)
                             .then(if (onForumClick == null) Modifier else Modifier.debounceClickable(onClick = onForumClick))
-                            .defaultMinSize(minHeight = 48.dp),
+                            .defaultMinSize(minHeight = 40.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Row(
                             modifier = Modifier.padding(end = 4.dp)
-                                .background(ExtendedTheme.colors.chip, shape)
-                                .padding(start = 4.dp, end = 8.dp, top = 3.dp, bottom = 3.dp),
+                                .background(ExtendedTheme.colors.floorCard, shape)
+                                .padding(start = 4.dp, end = 9.dp, top = 3.dp, bottom = 3.dp),
                             horizontalArrangement = Arrangement.spacedBy(5.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
@@ -73,13 +73,13 @@ internal fun ThreadCardActionRow(
                                 data = forumAvatar?.takeIf(String::isNotBlank)
                                     ?: FollowedForumsCache.getForumAvatar(forumName),
                                 contentDescription = null,
-                                modifier = Modifier.size(18.dp),
+                                modifier = Modifier.size(17.dp),
                                 placeholderIcon = Icons.Rounded.Forum,
                             )
                             Text(
                                 text = stringResource(R.string.title_forum_name, forumName),
                                 style = MaterialTheme.typography.caption,
-                                color = ExtendedTheme.colors.onChip,
+                                color = ExtendedTheme.colors.textSecondary,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                             )
@@ -116,15 +116,15 @@ internal fun ThreadCardActionRow(
 @Composable
 private fun SmallThreadAction(icon: ImageVector, label: String, count: Long?, showCount: Boolean, onClick: (() -> Unit)? = null) {
     Row(
-        modifier = Modifier.clip(RoundedCornerShape(12.dp))
+        modifier = Modifier.clip(RoundedCornerShape(100))
             .then(if (onClick == null) Modifier else Modifier.debounceClickable(onClick = onClick))
-            .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
+            .defaultMinSize(minWidth = 42.dp, minHeight = 40.dp)
             .semantics { contentDescription = count?.let { "$label $it" } ?: label }
             .padding(horizontal = 6.dp),
         horizontalArrangement = Arrangement.spacedBy(3.dp, Alignment.CenterHorizontally),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(icon, contentDescription = null, tint = ExtendedTheme.colors.textSecondary, modifier = Modifier.size(18.dp))
+        Icon(icon, contentDescription = null, tint = ExtendedTheme.colors.textSecondary, modifier = Modifier.size(17.dp))
         if (showCount && count != null && count > 0) {
             Text(count.getShortNumString(), style = MaterialTheme.typography.caption, color = ExtendedTheme.colors.textSecondary, maxLines = 1)
         }

@@ -3,6 +3,8 @@ package com.huanchengfly.tieba.post.ui
 import android.graphics.Bitmap
 import androidx.compose.animation.graphics.res.animatedVectorResource
 import androidx.compose.animation.graphics.vector.AnimatedImageVector
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -19,6 +21,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
@@ -30,11 +36,15 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -56,6 +66,7 @@ import com.huanchengfly.tieba.post.ui.page.history.list.HistoryEmptyState
 import com.huanchengfly.tieba.post.ui.page.main.NavigationItem
 import com.huanchengfly.tieba.post.ui.page.main.NavigationItemIcon
 import com.huanchengfly.tieba.post.ui.page.main.user.PersonalIdentityCard
+import com.huanchengfly.tieba.post.ui.page.main.user.PersonalIdentityPlaceholder
 import com.huanchengfly.tieba.post.ui.page.settings.custom.FontSizeSettings
 import com.huanchengfly.tieba.post.ui.page.settings.meme.MemeSignedOut
 import com.huanchengfly.tieba.post.ui.page.threadstore.FavoriteFolder
@@ -143,6 +154,66 @@ class PageModernizationUiTest {
         compose.onNodeWithText("去登录").assertDoesNotExist()
         compose.runOnIdle { assertTrue(opened) }
         capture("account-identity-light")
+    }
+
+    @Test fun guestExplanationWrapsBesideTheAvatarOnANarrowScreenWithLargeText() {
+        var expectedTextWidth = 0
+        var loggedIn = false
+        compose.setContent {
+            AuditTheme {
+                val density = LocalDensity.current
+                expectedTextWidth = with(density) {
+                    320.dp.roundToPx() - 2 * 16.dp.roundToPx() - 2 * 20.dp.roundToPx() - 64.dp.roundToPx() - 16.dp.roundToPx()
+                }
+                CompositionLocalProvider(LocalDensity provides Density(density.density, 1.3f)) {
+                    Column(Modifier.width(320.dp)) { PersonalIdentityCard(null, { loggedIn = true }, {}) }
+                }
+            }
+        }
+        val layouts = mutableListOf<TextLayoutResult>()
+        compose.onNodeWithText("登录后同步收藏、自动签到与账号偏好").assertIsDisplayed()
+            .performSemanticsAction(SemanticsActions.GetTextLayoutResult) { action -> action(layouts) }
+        compose.runOnIdle {
+            val layout = layouts.single()
+            assertEquals(expectedTextWidth, layout.layoutInput.constraints.maxWidth)
+            assertFalse(layout.hasVisualOverflow)
+            assertTrue(layout.lineCount > 1)
+        }
+        compose.onNodeWithText("去登录").performClick()
+        compose.runOnIdle { assertTrue(loggedIn) }
+        capture("guest-avatar-narrow")
+    }
+
+    @Test fun guestAvatarHasNoGreyTileInLightMode() { assertGuestAvatarHasNoTile(dark = false) }
+
+    @Test fun guestAvatarHasNoGreyTileInDarkMode() { assertGuestAvatarHasNoTile(dark = true) }
+
+    private fun assertGuestAvatarHasNoTile(dark: Boolean) {
+        var background = 0
+        compose.setContent {
+            AuditTheme(dark) {
+                background = ExtendedTheme.colors.primaryContainer.toArgb()
+                Box(Modifier.size(64.dp).background(ExtendedTheme.colors.primaryContainer).testTag("guest-avatar")) {
+                    PersonalIdentityPlaceholder()
+                }
+            }
+        }
+        val bitmap = compose.onNodeWithTag("guest-avatar").captureToImage().asAndroidBitmap()
+        val width = bitmap.width
+        val height = bitmap.height
+        val samples = listOf(1 to 1, width - 2 to 1, 1 to height - 2, width - 2 to height - 2, width / 2 to 1, width / 2 to height - 2, 1 to height / 2, width - 2 to height / 2)
+        samples.forEach { (horizontal, vertical) -> assertEquals("头像周围应与身份卡底色一致", background, bitmap.getPixel(horizontal, vertical)) }
+        val pixels = IntArray(width * height)
+        bitmap.getPixels(pixels, 0, width, 0, 0, width, height)
+        assertTrue("修复底色不能移除头像图标", pixels.count { it != background } > pixels.size / 25)
+        val drawn = pixels.indices.filter { pixels[it] != background }
+        val left = drawn.minOf { it % width }
+        val right = drawn.maxOf { it % width }
+        val top = drawn.minOf { it / width }
+        val bottom = drawn.maxOf { it / width }
+        assertTrue("头像四周必须保留安全像素边距", left > width / 10 && right < width * 9 / 10 && top > height / 10 && bottom < height * 9 / 10)
+        assertTrue("圆形头像左右不应被不对称裁切", kotlin.math.abs(left - (width - 1 - right)) <= 1)
+        assertTrue("圆形头像上下不应被不对称裁切", kotlin.math.abs(top - (height - 1 - bottom)) <= 1)
     }
 
     @Test fun historyShowsDifferentEmptyStatesForThreadsAndForums() {

@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.Divider
 import androidx.compose.material.ExperimentalMaterialApi
@@ -27,7 +28,7 @@ import androidx.compose.material.MaterialTheme
 import androidx.compose.material.Text
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
-import androidx.compose.material.icons.rounded.AccountCircle
+import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.CollectionsBookmark
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.Info
@@ -169,9 +170,18 @@ internal fun PersonalIdentityCard(account: Account?, onLogin: () -> Unit, onProf
             }
             if (account != null) {
                 Avatar(StringUtil.getAvatarUrl(account.portrait), 64.dp, stringResource(R.string.desc_user_avatar), shape = RoundedCornerShape(20.dp))
-            } else PageIconBadge(Icons.Rounded.AccountCircle, size = 64.dp, secondary = true)
+            } else PersonalIdentityPlaceholder()
         }
         if (!loggedIn) Button(onClick = onLogin) { Text(stringResource(R.string.button_login)) }
+    }
+}
+
+@Composable
+internal fun PersonalIdentityPlaceholder(modifier: Modifier = Modifier) {
+    Box(modifier.size(64.dp), contentAlignment = Alignment.Center) {
+        Box(Modifier.size(38.dp).clip(CircleShape).background(ExtendedTheme.colors.onPrimaryContainer), contentAlignment = Alignment.Center) {
+            Icon(Icons.Rounded.Person, null, Modifier.size(26.dp), tint = ExtendedTheme.colors.primaryContainer)
+        }
     }
 }
 

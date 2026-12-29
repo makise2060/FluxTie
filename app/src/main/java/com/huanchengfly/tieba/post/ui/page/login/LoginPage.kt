@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material.DropdownMenuItem
 import androidx.compose.material.Icon
 import androidx.compose.material.LinearProgressIndicator
 import androidx.compose.material.MaterialTheme
@@ -19,7 +18,9 @@ import androidx.compose.material.SnackbarDuration
 import androidx.compose.material.SnackbarHostState
 import androidx.compose.material.Text
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.Login
 import androidx.compose.material.icons.rounded.MoreVert
+import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.derivedStateOf
@@ -49,6 +50,7 @@ import com.huanchengfly.tieba.post.ui.widgets.compose.LazyLoad
 import com.huanchengfly.tieba.post.ui.widgets.compose.LoadingState
 import com.huanchengfly.tieba.post.ui.widgets.compose.LocalSnackbarHostState
 import com.huanchengfly.tieba.post.ui.widgets.compose.MyScaffold
+import com.huanchengfly.tieba.post.ui.widgets.compose.PageMenuItem
 import com.huanchengfly.tieba.post.ui.widgets.compose.Toolbar
 import com.huanchengfly.tieba.post.ui.widgets.compose.WebView
 import com.huanchengfly.tieba.post.ui.widgets.compose.rememberMenuState
@@ -179,18 +181,16 @@ fun LoginPage(
                     val menuState = rememberMenuState()
                     ClickMenu(
                         menuContent = {
-                            DropdownMenuItem(
+                            PageMenuItem(Icons.Rounded.Refresh, stringResource(R.string.title_refresh),
                                 onClick = {
                                     webViewNavigator.reload()
                                     dismiss()
                                 }
-                            ) {
-                                Text(text = stringResource(id = R.string.title_refresh))
-                            }
-                            DropdownMenuItem(onClick = {
+                            )
+                            PageMenuItem(Icons.AutoMirrored.Rounded.Login, stringResource(R.string.login_cookie_import), onClick = {
                                 dismiss()
                                 showCookieImport = true
-                            }) { Text(stringResource(R.string.login_cookie_import)) }
+                            })
                         },
                         menuState = menuState,
                         triggerShape = CircleShape

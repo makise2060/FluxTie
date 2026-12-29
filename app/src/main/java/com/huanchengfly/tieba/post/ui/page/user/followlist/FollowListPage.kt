@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
@@ -15,14 +16,9 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.DropdownMenu
-import androidx.compose.material.DropdownMenuItem
 import androidx.compose.material.ExperimentalMaterialApi
-import androidx.compose.material.Icon
 import androidx.compose.material.MaterialTheme
 import androidx.compose.material.Text
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.ArrowDropDown
 import androidx.compose.material.pullrefresh.pullRefresh
 import androidx.compose.material.pullrefresh.rememberPullRefreshState
 import androidx.compose.runtime.Composable
@@ -50,13 +46,16 @@ import com.huanchengfly.tieba.post.ui.common.theme.compose.ExtendedTheme
 import com.huanchengfly.tieba.post.ui.common.theme.compose.pullRefreshIndicator
 import com.huanchengfly.tieba.post.ui.page.destinations.UserProfilePageDestination
 import com.huanchengfly.tieba.post.ui.widgets.compose.Avatar
-import com.huanchengfly.tieba.post.ui.widgets.compose.PullRefreshLogoIndicator
 import com.huanchengfly.tieba.post.ui.widgets.compose.BackNavigationIcon
+import com.huanchengfly.tieba.post.ui.widgets.compose.EmptyIllustration
+import com.huanchengfly.tieba.post.ui.widgets.compose.EmptyState
 import com.huanchengfly.tieba.post.ui.widgets.compose.ErrorScreen
 import com.huanchengfly.tieba.post.ui.widgets.compose.LazyLoad
 import com.huanchengfly.tieba.post.ui.widgets.compose.LoadMoreLayout
 import com.huanchengfly.tieba.post.ui.widgets.compose.MyLazyColumn
 import com.huanchengfly.tieba.post.ui.widgets.compose.MyScaffold
+import com.huanchengfly.tieba.post.ui.widgets.compose.PageSegments
+import com.huanchengfly.tieba.post.ui.widgets.compose.PullRefreshLogoIndicator
 import com.huanchengfly.tieba.post.ui.widgets.compose.Sizes
 import com.huanchengfly.tieba.post.ui.widgets.compose.TitleCentredToolbar
 import com.huanchengfly.tieba.post.ui.widgets.compose.states.StateScreen
@@ -74,7 +73,7 @@ private enum class FollowListFilter { All, Mutual }
 fun FollowListPage(
     uid: Long = 0,
     navigator: DestinationsNavigator,
-    viewModel: FollowListViewModel = pageViewModel(),
+    viewModel: FollowListViewModel = pageViewModel(key = "follow_list_" + if (uid == 0L) AccountUtil.LocalAccount.current?.uid.orEmpty() else uid.toString()),
 ) {
     val showActions = (uid == 0L || uid == AccountUtil.LocalAccount.current?.uid?.toLong())
 
@@ -178,11 +177,19 @@ fun FollowListPage(
             ) {
                 StateScreen(
                     modifier = Modifier.fillMaxSize(),
-                    isEmpty = isEmpty,
+                    isEmpty = displayUsers.isEmpty(),
                     isError = isError,
                     isLoading = isRefreshing,
                     onReload = ::refresh,
                     errorScreen = { ErrorScreen(error = error.getOrNull()) },
+                    emptyScreen = {
+                        EmptyState(
+                            title = stringResource(if (filter == FollowListFilter.Mutual) R.string.personal_follow_mutual_empty else R.string.title_empty),
+                            subtitle = if (filter == FollowListFilter.Mutual) stringResource(R.string.personal_follow_mutual_summary) else null,
+                            illustration = EmptyIllustration.Box,
+                            modifier = Modifier.fillMaxSize(),
+                        )
+                    },
                 ) {
                     val pullRefreshState = rememberPullRefreshState(
                         refreshing = isRefreshing,
@@ -260,88 +267,15 @@ fun FollowListPage(
 }
 
 @Composable
-private fun FollowListHeader(
-    filter: FollowListFilter,
-    onFilterChange: (FollowListFilter) -> Unit,
-    totalFollowNum: Int,
-    tipsText: String?,
-    showFilter: Boolean = true,
-) {
-    var expanded by rememberSaveable { mutableStateOf(false) }
-    Column(modifier = Modifier.padding(horizontal = 16.dp)) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(top = 12.dp, bottom = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween,
-        ) {
-            Text(
-                text = stringResource(id = R.string.text_follow_list_count, totalFollowNum),
-                style = MaterialTheme.typography.body2,
-                color = ExtendedTheme.colors.textSecondary
-            )
-            if (showFilter) {
-                Box {
-                    Row(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(50))
-                            .background(color = ExtendedTheme.colors.chip)
-                            .clickable { expanded = true }
-                            .padding(horizontal = 10.dp, vertical = 5.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(2.dp)
-                    ) {
-                        Text(
-                            text = stringResource(
-                                id = if (filter == FollowListFilter.All) {
-                                    R.string.filter_follow_all
-                                } else {
-                                    R.string.filter_follow_mutual
-                                }
-                            ),
-                            fontSize = 13.sp,
-                            color = ExtendedTheme.colors.text
-                        )
-                        Icon(
-                            imageVector = Icons.Rounded.ArrowDropDown,
-                            contentDescription = null,
-                            tint = ExtendedTheme.colors.textSecondary,
-                            modifier = Modifier.size(18.dp)
-                        )
-                    }
-                    DropdownMenu(
-                        expanded = expanded,
-                        onDismissRequest = { expanded = false }
-                    ) {
-                        DropdownMenuItem(
-                            onClick = {
-                                onFilterChange(FollowListFilter.All)
-                                expanded = false
-                            }
-                        ) {
-                            Text(text = stringResource(id = R.string.filter_follow_all))
-                        }
-                        DropdownMenuItem(
-                            onClick = {
-                                onFilterChange(FollowListFilter.Mutual)
-                                expanded = false
-                            }
-                        ) {
-                            Text(text = stringResource(id = R.string.filter_follow_mutual))
-                        }
-                    }
-                }
-            }
-        }
-        tipsText?.let {
-            Text(
-                text = it,
-                fontSize = 12.sp,
-                color = ExtendedTheme.colors.textSecondary,
-                modifier = Modifier.padding(bottom = 4.dp)
-            )
-        }
+private fun FollowListHeader(filter: FollowListFilter, onFilterChange: (FollowListFilter) -> Unit, totalFollowNum: Int, tipsText: String?, showFilter: Boolean = true) {
+    Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Text(stringResource(R.string.text_follow_list_count, totalFollowNum), color = ExtendedTheme.colors.textSecondary, style = MaterialTheme.typography.body2)
+        if (showFilter) PageSegments(
+            labels = persistentListOf(stringResource(R.string.filter_follow_all), stringResource(R.string.filter_follow_mutual)),
+            selectedIndex = if (filter == FollowListFilter.All) 0 else 1,
+            onSelect = { onFilterChange(if (it == 0) FollowListFilter.All else FollowListFilter.Mutual) },
+        )
+        tipsText?.takeIf(String::isNotBlank)?.let { Text(it, color = ExtendedTheme.colors.textSecondary, style = MaterialTheme.typography.caption) }
     }
 }
 
@@ -355,7 +289,7 @@ private fun FollowList(
     onClick: (FollowListBean.FollowUserBean) -> Unit,
     lazyListState: LazyListState = rememberLazyListState(),
 ) {
-    MyLazyColumn(state = lazyListState) {
+    MyLazyColumn(state = lazyListState, contentPadding = androidx.compose.foundation.layout.PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         items(
             items = data,
             key = { it.id }
@@ -389,8 +323,10 @@ private fun FollowListItem(
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .clip(RoundedCornerShape(24.dp))
+            .background(ExtendedTheme.colors.card)
             .clickable(onClick = onClick)
-            .padding(horizontal = 16.dp, vertical = 8.dp),
+            .padding(horizontal = 16.dp, vertical = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
@@ -455,7 +391,8 @@ private fun FollowListFollowButton(
             .background(color = background)
             .clickable(onClick = onClick)
             .widthIn(min = 72.dp)
-            .padding(horizontal = 12.dp, vertical = 4.dp),
+            .heightIn(min = 48.dp)
+            .padding(horizontal = 12.dp, vertical = 8.dp),
         contentAlignment = Alignment.Center
     ) {
         Text(

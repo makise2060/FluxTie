@@ -1,5 +1,6 @@
 package com.huanchengfly.tieba.post.ui.page.webview
 
+import android.Manifest
 import android.annotation.SuppressLint
 import android.content.Context
 import android.content.Intent
@@ -22,13 +23,15 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material.DropdownMenuItem
 import androidx.compose.material.Icon
 import androidx.compose.material.LinearProgressIndicator
 import androidx.compose.material.MaterialTheme
 import androidx.compose.material.Text
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.MoreVert
+import androidx.compose.material.icons.rounded.OpenInBrowser
+import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.derivedStateOf
@@ -48,7 +51,6 @@ import androidx.compose.ui.unit.dp
 import androidx.core.content.getSystemService
 import androidx.core.location.LocationManagerCompat
 import androidx.core.net.toUri
-import android.Manifest
 import com.huanchengfly.tieba.post.App
 import com.huanchengfly.tieba.post.R
 import com.huanchengfly.tieba.post.arch.GlobalEvent
@@ -66,6 +68,7 @@ import com.huanchengfly.tieba.post.ui.widgets.compose.ClickMenu
 import com.huanchengfly.tieba.post.ui.widgets.compose.LazyLoad
 import com.huanchengfly.tieba.post.ui.widgets.compose.LoadingState
 import com.huanchengfly.tieba.post.ui.widgets.compose.MyScaffold
+import com.huanchengfly.tieba.post.ui.widgets.compose.PageMenuItem
 import com.huanchengfly.tieba.post.ui.widgets.compose.Toolbar
 import com.huanchengfly.tieba.post.ui.widgets.compose.WebView
 import com.huanchengfly.tieba.post.ui.widgets.compose.rememberMenuState
@@ -80,13 +83,13 @@ import com.huanchengfly.tieba.post.utils.appPreferences
 import com.huanchengfly.tieba.post.utils.compose.launchActivityForResult
 import com.ramcosta.composedestinations.annotation.Destination
 import com.ramcosta.composedestinations.navigation.DestinationsNavigator
+import java.lang.ref.WeakReference
+import java.util.UUID
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.cancellable
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.launch
-import java.lang.ref.WeakReference
-import java.util.UUID
 
 @SuppressLint("SetJavaScriptEnabled")
 @Destination
@@ -189,16 +192,14 @@ fun WebViewPage(
                     val menuState = rememberMenuState()
                     ClickMenu(
                         menuContent = {
-                            DropdownMenuItem(
+                            PageMenuItem(Icons.Rounded.ContentCopy, stringResource(R.string.title_copy_link),
                                 onClick = {
                                     val url = webViewState.webView?.url ?: initialUrl
                                     TiebaUtil.copyText(context, url)
                                     dismiss()
                                 }
-                            ) {
-                                Text(text = stringResource(id = R.string.title_copy_link))
-                            }
-                            DropdownMenuItem(
+                            )
+                            PageMenuItem(Icons.Rounded.OpenInBrowser, stringResource(R.string.title_open_in_browser),
                                 onClick = {
                                     val uri = (webViewState.webView?.url ?: initialUrl).toUri()
                                     context.startActivity(
@@ -209,17 +210,13 @@ fun WebViewPage(
                                     )
                                     dismiss()
                                 }
-                            ) {
-                                Text(text = stringResource(id = R.string.title_open_in_browser))
-                            }
-                            DropdownMenuItem(
+                            )
+                            PageMenuItem(Icons.Rounded.Refresh, stringResource(R.string.title_refresh),
                                 onClick = {
                                     webViewNavigator.reload()
                                     dismiss()
                                 }
-                            ) {
-                                Text(text = stringResource(id = R.string.title_refresh))
-                            }
+                            )
                         },
                         menuState = menuState,
                         triggerShape = CircleShape
@@ -414,7 +411,7 @@ open class MyWebViewClient(
                 PermissionDialog.CustomPermission.PERMISSION_START_APP,
                 "${host}_${scheme}",
                 context.getString(R.string.title_start_app_permission, host, appName),
-                R.drawable.ic_round_exit_to_app
+                R.mipmap.ic_launcher_new_round
             )
         )
             .setOnGrantedCallback { context.startActivity(intent) }
@@ -504,7 +501,7 @@ class MyWebChromeClient(
                     origin,
                     context.getString(R.string.common_permission_location)
                 ),
-                R.drawable.ic_round_location_on
+                R.mipmap.ic_launcher_new_round
             )
         )
             .setOnGrantedCallback { isForever: Boolean ->
@@ -587,7 +584,7 @@ class MyWebChromeClient(
                             R.string.title_ask_permission_clipboard_copy,
                             uri.host
                         ),
-                        R.drawable.ic_round_file_copy
+                        R.mipmap.ic_launcher_new_round
                     )
                 )
                     .setOnGrantedCallback { result.confirm() }

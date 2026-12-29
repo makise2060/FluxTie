@@ -13,7 +13,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -21,22 +21,23 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.Card
 import androidx.compose.material.Icon
-import androidx.compose.material.IconButton
 import androidx.compose.material.MaterialTheme
+import androidx.compose.material.OutlinedTextField
 import androidx.compose.material.Scaffold
 import androidx.compose.material.Text
+import androidx.compose.material.TextFieldDefaults
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.PhotoCamera
-import androidx.compose.material.icons.rounded.Save
+import androidx.compose.material.icons.rounded.Wc
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
@@ -56,17 +57,12 @@ import androidx.compose.ui.res.dimensionResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import androidx.constraintlayout.compose.ConstraintLayout
-import androidx.constraintlayout.compose.Dimension
 import androidx.core.view.WindowCompat
 import androidx.lifecycle.lifecycleScope
 import com.bumptech.glide.Glide
 import com.bumptech.glide.request.target.CustomTarget
 import com.bumptech.glide.request.transition.Transition
-import com.github.panpf.sketch.compose.AsyncImage
 import com.eygraber.compose.placeholder.material.placeholder
-import com.stoyanvuchev.systemuibarstweaker.SystemBarStyle
-import com.stoyanvuchev.systemuibarstweaker.rememberSystemUIBarsTweaker
 import com.huanchengfly.tieba.post.R
 import com.huanchengfly.tieba.post.activities.BaseActivity
 import com.huanchengfly.tieba.post.arch.collectIn
@@ -75,17 +71,17 @@ import com.huanchengfly.tieba.post.toastShort
 import com.huanchengfly.tieba.post.ui.common.theme.compose.ExtendedTheme
 import com.huanchengfly.tieba.post.ui.common.theme.compose.TiebaLiteTheme
 import com.huanchengfly.tieba.post.ui.common.theme.utils.ThemeUtils
-import com.huanchengfly.tieba.post.ui.widgets.compose.ActionItem
+import com.huanchengfly.tieba.post.ui.widgets.compose.Avatar
 import com.huanchengfly.tieba.post.ui.widgets.compose.BackNavigationIcon
-import com.huanchengfly.tieba.post.ui.widgets.compose.BaseTextField
 import com.huanchengfly.tieba.post.ui.widgets.compose.CounterTextField
 import com.huanchengfly.tieba.post.ui.widgets.compose.Dialog
 import com.huanchengfly.tieba.post.ui.widgets.compose.DialogNegativeButton
+import com.huanchengfly.tieba.post.ui.widgets.compose.PageActionIcon
+import com.huanchengfly.tieba.post.ui.widgets.compose.PageIconBadge
 import com.huanchengfly.tieba.post.ui.widgets.compose.Toolbar
 import com.huanchengfly.tieba.post.ui.widgets.compose.picker.ListSinglePicker
 import com.huanchengfly.tieba.post.ui.widgets.compose.rememberDialogState
 import com.huanchengfly.tieba.post.utils.AccountUtil
-import com.huanchengfly.tieba.post.utils.ColorUtils
 import com.huanchengfly.tieba.post.utils.PermissionUtils
 import com.huanchengfly.tieba.post.utils.PickMediasRequest
 import com.huanchengfly.tieba.post.utils.StringUtil
@@ -93,15 +89,17 @@ import com.huanchengfly.tieba.post.utils.ThemeUtil
 import com.huanchengfly.tieba.post.utils.registerPickMediasLauncher
 import com.huanchengfly.tieba.post.utils.requestPermission
 import com.huanchengfly.tieba.post.utils.shouldUsePhotoPicker
+import com.stoyanvuchev.systemuibarstweaker.SystemBarStyle
+import com.stoyanvuchev.systemuibarstweaker.rememberSystemUIBarsTweaker
 import com.yalantis.ucrop.UCrop
 import dagger.hilt.android.AndroidEntryPoint
+import java.io.File
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.coroutines.flow.filterIsInstance
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.onEach
-import java.io.File
 
 @AndroidEntryPoint
 class EditProfileActivity : BaseActivity<Nothing>() {
@@ -266,200 +264,48 @@ class EditProfileActivity : BaseActivity<Nothing>() {
 
 @Composable
 fun EditProfileCard(
-    portrait: String,
-    name: String,
-    nickName: String,
-    sex: Int,
-    intro: String,
-    //birthdayShowStatus: Boolean,
-    //birthdayTime: Long,
-    loading: Boolean,
-    onNickNameChange: ((String) -> Unit)? = null,
-    onIntroChange: ((String) -> Unit)? = null,
-    onUploadPortrait: (() -> Unit)? = null,
-    onModifySex: (() -> Unit)? = null,
-    color: Color = ExtendedTheme.colors.background,
+    portrait: String, name: String, nickName: String, sex: Int, intro: String, loading: Boolean,
+    onNickNameChange: ((String) -> Unit)? = null, onIntroChange: ((String) -> Unit)? = null,
+    onUploadPortrait: (() -> Unit)? = null, onModifySex: (() -> Unit)? = null,
+    color: Color = ExtendedTheme.colors.card,
 ) {
+    val colors = ExtendedTheme.colors
     val context = LocalContext.current
-    Card(elevation = 0.dp, backgroundColor = color) {
-        Column(
-            modifier = Modifier
-                .padding(dimensionResource(id = R.dimen.card_margin))
-                .fillMaxWidth()
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp)).background(color).padding(20.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
+        Box(Modifier.size(96.dp).align(Alignment.CenterHorizontally).placeholder(loading, color = colors.chip)) {
+            Avatar(StringUtil.getAvatarUrl(portrait), 96.dp, stringResource(R.string.desc_user_avatar), shape = RoundedCornerShape(24.dp))
+            PageActionIcon(Icons.Rounded.PhotoCamera, stringResource(R.string.upload_portrait), { onUploadPortrait?.invoke() }, Modifier.align(Alignment.BottomEnd), enabled = !loading && onUploadPortrait != null)
+        }
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text(stringResource(R.string.title_username), color = colors.textSecondary, style = MaterialTheme.typography.body2)
+            Text(name, color = colors.text, style = MaterialTheme.typography.subtitle1, modifier = Modifier.fillMaxWidth().placeholder(loading, color = colors.chip))
+        }
+        OutlinedTextField(
+            value = nickName, onValueChange = { onNickNameChange?.invoke(it) }, singleLine = true,
+            label = { Text(stringResource(R.string.title_nickname)) }, enabled = !loading && onNickNameChange != null,
+            shape = RoundedCornerShape(20.dp), modifier = Modifier.fillMaxWidth().placeholder(loading, color = colors.chip),
+            colors = TextFieldDefaults.outlinedTextFieldColors(textColor = colors.text, backgroundColor = colors.card, focusedBorderColor = colors.primary, cursorColor = colors.primary, focusedLabelColor = colors.primary, unfocusedLabelColor = colors.textSecondary, unfocusedBorderColor = colors.divider),
+        )
+        Row(
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(colors.floorCard).clickable(enabled = !loading && onModifySex != null) { onModifySex?.invoke() }.padding(16.dp),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Box(
-                modifier = Modifier
-                    .size(64.dp)
-                    .clip(CircleShape)
-                    .align(Alignment.CenterHorizontally)
-                    .placeholder(visible = loading, color = MaterialTheme.colors.onSurface.copy(alpha = 0.08f))
-            ) {
-                AsyncImage(
-                    imageUri = StringUtil.getAvatarUrl(portrait),
-                    contentDescription = null,
-                    modifier = Modifier.fillMaxSize()
-                )
-                IconButton(
-                    modifier = Modifier
-                        .background(color = Color(0x77000000))
-                        .fillMaxSize(),
-                    onClick = {
-                        onUploadPortrait?.invoke()
-                    }
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.PhotoCamera,
-                        contentDescription = stringResource(id = R.string.upload_portrait),
-                        modifier = Modifier
-                            .size(24.dp)
-                            .align(Alignment.Center),
-                        tint = Color.White
-                    )
-                }
+            PageIconBadge(Icons.Rounded.Wc)
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(stringResource(R.string.profile_sex), color = colors.textSecondary, style = MaterialTheme.typography.body2)
+                Text(stringResource(when (sex) { 1 -> R.string.profile_sex_male; 2 -> R.string.profile_sex_female; else -> R.string.profile_sex_unset }), color = colors.text)
             }
-            Spacer(modifier = Modifier.height(24.dp))
-            ConstraintLayout(
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                val (
-                    nameTitle,
-                    nameContent,
-                    nickNameTitle,
-                    nickNameContent,
-                    sexTitle,
-                    sexContent,
-                    introTitle,
-                    introContent,
-                ) = createRefs()
-
-                val titleEndBarrier = createEndBarrier(
-                    nameTitle,
-                    nickNameTitle,
-                    sexTitle,
-                    introTitle,
-                    margin = 24.dp
-                )
-
-                Text(
-                    text = stringResource(id = R.string.title_username),
-                    color = ExtendedTheme.colors.textDisabled,
-                    modifier = Modifier.constrainAs(nameTitle) {
-                        top.linkTo(parent.top)
-                        bottom.linkTo(nameContent.bottom)
-                        start.linkTo(parent.start)
-                    }
-                )
-                Text(
-                    text = name,
-                    color = ExtendedTheme.colors.textDisabled,
-                    modifier = Modifier
-                        .constrainAs(nameContent) {
-                            top.linkTo(nameTitle.top)
-                            bottom.linkTo(nameTitle.bottom)
-                            start.linkTo(titleEndBarrier)
-                            end.linkTo(parent.end)
-                            width = Dimension.fillToConstraints
-                        }
-                        .placeholder(visible = loading, color = MaterialTheme.colors.onSurface.copy(alpha = 0.08f))
-                )
-
-                Text(
-                    text = stringResource(id = R.string.title_nickname),
-                    color = ExtendedTheme.colors.textDisabled,
-                    modifier = Modifier.constrainAs(nickNameTitle) {
-                        top.linkTo(nameTitle.bottom, margin = 16.dp)
-                        start.linkTo(parent.start)
-                    }
-                )
-                Row(
-                    modifier = Modifier
-                        .constrainAs(nickNameContent) {
-                            top.linkTo(nickNameTitle.top)
-                            bottom.linkTo(nickNameTitle.bottom)
-                            start.linkTo(titleEndBarrier)
-                            end.linkTo(parent.end)
-                            width = Dimension.fillToConstraints
-                        }
-                        .placeholder(visible = loading, color = MaterialTheme.colors.onSurface.copy(alpha = 0.08f))
-                ) {
-                    BaseTextField(
-                        value = nickName,
-                        onValueChange = { onNickNameChange?.invoke(it) },
-                        modifier = Modifier.weight(1f),
-                        singleLine = true,
-                        maxLines = 1,
-                    )
-                }
-
-                Text(
-                    text = stringResource(id = R.string.profile_sex),
-                    color = ExtendedTheme.colors.textDisabled,
-                    modifier = Modifier.constrainAs(sexTitle) {
-                        top.linkTo(nickNameTitle.bottom, margin = 16.dp)
-                        start.linkTo(parent.start)
-                    }
-                )
-                Row(
-                    modifier = Modifier
-                        .constrainAs(sexContent) {
-                            top.linkTo(sexTitle.top)
-                            bottom.linkTo(sexTitle.bottom)
-                            start.linkTo(titleEndBarrier)
-                            end.linkTo(parent.end)
-                            width = Dimension.fillToConstraints
-                        }
-                        .clickable(
-                            interactionSource = remember { MutableInteractionSource() },
-                            indication = null
-                        ) { onModifySex?.invoke() }
-                        .placeholder(visible = loading, color = MaterialTheme.colors.onSurface.copy(alpha = 0.08f))
-                ) {
-                    Text(
-                        text = stringResource(
-                            id = when (sex) {
-                                1 -> R.string.profile_sex_male
-                                2 -> R.string.profile_sex_female
-                                else -> R.string.profile_sex_unset
-                            }
-                        ),
-                        color = ExtendedTheme.colors.text,
-                        modifier = Modifier.weight(1f)
-                    )
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
-                        contentDescription = null,
-                        tint = ExtendedTheme.colors.textSecondary,
-                        modifier = Modifier
-                            .size(16.dp)
-                            .align(Alignment.CenterVertically)
-                    )
-                }
-
-                Text(
-                    text = stringResource(id = R.string.title_intro),
-                    color = ExtendedTheme.colors.textDisabled,
-                    modifier = Modifier.constrainAs(introTitle) {
-                        top.linkTo(sexTitle.bottom, margin = 16.dp)
-                        start.linkTo(parent.start)
-                    }
-                )
-                CounterTextField(
-                    value = intro,
-                    onValueChange = { onIntroChange?.invoke(it) },
-                    maxLength = 500,
-                    countWhitespace = false,
-                    onLengthBeyondRestrict = { context.toastShort(R.string.toast_intro_length_beyond_restrict) },
-                    placeholder = { Text(text = stringResource(id = R.string.tip_no_intro)) },
-                    modifier = Modifier
-                        .constrainAs(introContent) {
-                            top.linkTo(introTitle.top)
-                            start.linkTo(titleEndBarrier)
-                            end.linkTo(parent.end)
-                            width = Dimension.fillToConstraints
-                        }
-                        .placeholder(visible = loading, color = MaterialTheme.colors.onSurface.copy(alpha = 0.08f)),
-                )
-            }
+            Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, tint = colors.textSecondary)
+        }
+        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(colors.floorCard).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text(stringResource(R.string.title_intro), color = colors.textSecondary, style = MaterialTheme.typography.body2)
+            CounterTextField(
+                value = intro, onValueChange = { onIntroChange?.invoke(it) }, maxLength = 500, countWhitespace = false,
+                enabled = !loading && onIntroChange != null,
+                onLengthBeyondRestrict = { context.toastShort(R.string.toast_intro_length_beyond_restrict) },
+                placeholder = { Text(stringResource(R.string.tip_no_intro)) },
+                modifier = Modifier.fillMaxWidth().heightIn(min = 96.dp).placeholder(loading, color = colors.chip),
+            )
         }
     }
 }
@@ -487,10 +333,9 @@ fun PageEditProfile(
                     title = stringResource(id = R.string.title_activity_edit_profile),
                     navigationIcon = { BackNavigationIcon { onBackPressed() } },
                     actions = {
-                        ActionItem(
-                            icon = Icons.Rounded.Save,
-                            contentDescription = stringResource(id = R.string.button_save_profile)
-                        ) {
+                        com.huanchengfly.tieba.post.ui.widgets.compose.Button(
+                            enabled = !uiState.isSubmitting && nickName.isNotBlank(),
+                            onClick = {
                             if (sex != uiState.sex ||
                                 birthdayTime != uiState.birthdayTime ||
                                 birthdayShowStatus != uiState.birthdayShowStatus ||
@@ -511,7 +356,8 @@ fun PageEditProfile(
                             } else {
                                 viewModel.send(EditProfileIntent.SubmitWithoutChange)
                             }
-                        }
+                            },
+                        ) { Text(stringResource(if (uiState.isSubmitting) R.string.text_loading else R.string.button_save_profile)) }
                     }
                 )
             },

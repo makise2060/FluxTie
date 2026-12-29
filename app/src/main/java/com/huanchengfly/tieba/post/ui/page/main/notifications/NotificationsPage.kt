@@ -2,8 +2,8 @@ package com.huanchengfly.tieba.post.ui.page.main.notifications
 
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.pager.rememberPagerState
-import androidx.compose.material.Tab
 import androidx.compose.material.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.rememberCoroutineScope
@@ -11,8 +11,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
 import com.huanchengfly.tieba.post.R
-import com.huanchengfly.tieba.post.ui.common.theme.compose.ExtendedTheme
+import com.huanchengfly.tieba.post.ui.common.anim.LocalReducedMotion
 import com.huanchengfly.tieba.post.ui.page.LocalNavigator
 import com.huanchengfly.tieba.post.ui.page.ProvideNavigator
 import com.huanchengfly.tieba.post.ui.page.chat.ChatListPage
@@ -22,12 +23,13 @@ import com.huanchengfly.tieba.post.ui.page.main.notifications.list.Notifications
 import com.huanchengfly.tieba.post.ui.widgets.compose.BackNavigationIcon
 import com.huanchengfly.tieba.post.ui.widgets.compose.LazyLoadHorizontalPager
 import com.huanchengfly.tieba.post.ui.widgets.compose.MyScaffold
-import com.huanchengfly.tieba.post.ui.widgets.compose.PagerTabIndicator
-import com.huanchengfly.tieba.post.ui.widgets.compose.TabRow
+import com.huanchengfly.tieba.post.ui.widgets.compose.PageSegments
 import com.huanchengfly.tieba.post.ui.widgets.compose.TitleCentredToolbar
+import com.huanchengfly.tieba.post.ui.widgets.compose.selectPage
 import com.ramcosta.composedestinations.annotation.DeepLink
 import com.ramcosta.composedestinations.annotation.Destination
 import com.ramcosta.composedestinations.navigation.DestinationsNavigator
+import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalFoundationApi::class)
@@ -59,6 +61,7 @@ private fun NotificationsPageContent(initialTab: String) {
     val startPage = notificationTabId(initialTab)
     val pagerState = rememberPagerState(initialPage = pages.indexOfFirst { it.id == startPage }) { pages.size }
     val coroutineScope = rememberCoroutineScope()
+    val reducedMotion = LocalReducedMotion.current
     MyScaffold(
         backgroundColor = Color.Transparent,
         modifier = Modifier.fillMaxSize(),
@@ -67,21 +70,12 @@ private fun NotificationsPageContent(initialTab: String) {
                 title = { Text(stringResource(R.string.title_notifications)) },
                 navigationIcon = { BackNavigationIcon(navigator::navigateUp) },
             ) {
-                TabRow(
-                    selectedTabIndex = pagerState.currentPage,
-                    indicator = { positions -> PagerTabIndicator(pagerState, positions) },
-                    divider = {},
-                    backgroundColor = Color.Transparent,
-                    contentColor = ExtendedTheme.colors.onTopBar,
-                ) {
-                    pages.forEachIndexed { index, page ->
-                        Tab(
-                            text = { Text(page.title) },
-                            selected = pagerState.currentPage == index,
-                            onClick = { coroutineScope.launch { pagerState.animateScrollToPage(index) } },
-                        )
-                    }
-                }
+                PageSegments(
+                    labels = pages.map { it.title }.toImmutableList(),
+                    selectedIndex = pagerState.currentPage,
+                    onSelect = { index -> coroutineScope.launch { pagerState.selectPage(index, reducedMotion) } },
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                )
             }
         },
     ) { paddingValues ->

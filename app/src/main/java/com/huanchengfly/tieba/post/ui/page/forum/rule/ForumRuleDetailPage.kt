@@ -1,11 +1,13 @@
 package com.huanchengfly.tieba.post.ui.page.forum.rule
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.LocalContentColor
 import androidx.compose.material.MaterialTheme
@@ -14,14 +16,17 @@ import androidx.compose.material.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.fastForEach
 import com.huanchengfly.tieba.post.R
 import com.huanchengfly.tieba.post.arch.collectPartialAsState
 import com.huanchengfly.tieba.post.arch.getOrNull
 import com.huanchengfly.tieba.post.arch.pageViewModel
+import com.huanchengfly.tieba.post.ui.common.theme.compose.ExtendedTheme
 import com.huanchengfly.tieba.post.ui.page.ProvideNavigator
 import com.huanchengfly.tieba.post.ui.widgets.compose.Avatar
 import com.huanchengfly.tieba.post.ui.widgets.compose.BackNavigationIcon
@@ -79,81 +84,30 @@ fun ForumRuleDetailPage(
         initial = null
     )
 
-    ProvideNavigator(navigator = navigator) {
-        StateScreen(
-            modifier = Modifier.fillMaxSize(),
-            isEmpty = data.isEmpty(),
-            isError = error != null,
-            isLoading = isLoading,
-            onReload = {
-                viewModel.send(ForumRuleDetailUiIntent.Load(forumId))
-            },
-            errorScreen = { ErrorScreen(error = error.getOrNull()) }
-        ) {
-            MyScaffold(
-                topBar = {
-                    TitleCentredToolbar(
-                        title = { Text(text = stringResource(id = R.string.title_forum_rule)) },
-                        navigationIcon = {
-                            BackNavigationIcon {
-                                navigator.navigateUp()
-                            }
-                        }
-                    )
-                }
+    ProvideNavigator(navigator) {
+        MyScaffold(topBar = {
+            TitleCentredToolbar(title = { Text(stringResource(R.string.title_forum_rule)) }, navigationIcon = { BackNavigationIcon(navigator::navigateUp) })
+        }) { padding ->
+            StateScreen(
+                modifier = Modifier.fillMaxSize().padding(padding), isEmpty = data.isEmpty(), isError = error != null, isLoading = isLoading,
+                onReload = { viewModel.send(ForumRuleDetailUiIntent.Load(forumId)) }, errorScreen = { ErrorScreen(error.getOrNull()) },
             ) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp)
-                        .verticalScroll(rememberScrollState()),
-                    verticalArrangement = Arrangement.spacedBy(16.dp)
-                ) {
-                    Text(text = title, style = MaterialTheme.typography.h5)
-                    author?.let {
-                        UserHeader(
-                            avatar = {
-                                Avatar(
-                                    data = StringUtil.getAvatarUrl(it.get { portrait }),
-                                    size = Sizes.Small,
-                                    contentDescription = null
-                                )
-                            },
-                            name = {
-                                Text(
-                                    text = StringUtil.getUsernameAnnotatedString(
-                                        LocalContext.current,
-                                        it.get { user_name },
-                                        it.get { name_show },
-                                        LocalContentColor.current
-                                    )
-                                )
-                            },
-                            desc = (@Composable {
-                                Text(text = publishTime)
-                            }).takeIf { publishTime.isNotEmpty() }
-                        )
+                Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp)).background(ExtendedTheme.colors.card).padding(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                        Text(title, color = ExtendedTheme.colors.text, style = MaterialTheme.typography.h5, fontWeight = FontWeight.SemiBold)
+                        author?.let { user ->
+                            UserHeader(
+                                avatar = { Avatar(StringUtil.getAvatarUrl(user.get { portrait }), Sizes.Small, null) },
+                                name = { Text(StringUtil.getUsernameAnnotatedString(LocalContext.current, user.get { user_name }, user.get { name_show }, LocalContentColor.current)) },
+                                desc = (@Composable { Text(publishTime, color = ExtendedTheme.colors.textSecondary) }).takeIf { publishTime.isNotEmpty() },
+                            )
+                        }
+                        if (preface.isNotBlank()) Text(preface, color = ExtendedTheme.colors.text, style = MaterialTheme.typography.body1)
                     }
-                    Column(
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        ProvideTextStyle(value = MaterialTheme.typography.body1) {
-                            Text(text = preface)
-                            data.fastForEach {
-                                if (it.title.isNotEmpty()) {
-                                    Text(
-                                        text = it.title,
-                                        style = MaterialTheme.typography.subtitle1
-                                    )
-                                }
-                                Column(
-                                    verticalArrangement = Arrangement.spacedBy(4.dp)
-                                ) {
-                                    it.contentRenders.fastForEach { render ->
-                                        render.Render()
-                                    }
-                                }
-                            }
+                    data.fastForEach { rule ->
+                        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(ExtendedTheme.colors.card).padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                            if (rule.title.isNotEmpty()) Text(rule.title, color = ExtendedTheme.colors.text, style = MaterialTheme.typography.subtitle1, fontWeight = FontWeight.SemiBold)
+                            ProvideTextStyle(MaterialTheme.typography.body1.copy(color = ExtendedTheme.colors.text)) { rule.contentRenders.fastForEach { it.Render() } }
                         }
                     }
                 }

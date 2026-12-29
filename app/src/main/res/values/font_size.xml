@@ -1,0 +1,13 @@
+<resources>
+    <string name="font_size_apply">保存字号</string>
+    <string name="font_size_saving">正在保存</string>
+    <string name="font_size_apply_summary">预览即时变化。保存后会重新打开应用以应用字号；直接返回不修改当前设置。</string>
+    <string name="font_size_default">恢复默认</string>
+    <string name="font_size_percent">%1$d%%</string>
+    <string name="font_size_adjust">调整应用字号</string>
+    <string name="font_size_decrease">减小字号</string>
+    <string name="font_size_increase">增大字号</string>
+    <string name="font_size_preview_title">阅读预览</string>
+    <string name="font_size_preview_body">用这段文字观察正文大小。选择适合自己的字号，让标题、帖子内容与辅助信息都清楚易读。</string>
+    <string name="font_size_preview_detail">辅助信息会使用较小字号，与正文保持清晰层级。</string>
+</resources>

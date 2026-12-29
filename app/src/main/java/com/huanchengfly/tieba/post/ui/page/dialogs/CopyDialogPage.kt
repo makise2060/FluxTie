@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.ButtonDefaults
@@ -21,6 +22,7 @@ import androidx.compose.material.icons.rounded.Close
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -80,6 +82,7 @@ private fun CopyTextPageContent(
     Column(
         modifier = Modifier
             .fillMaxWidth()
+            .fillMaxSize()
             .background(color = ExtendedTheme.colors.windowBackground)
             .systemBarsPadding()
             .padding(bottom = 16.dp),
@@ -87,6 +90,7 @@ private fun CopyTextPageContent(
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         TitleCentredToolbar(
+            insets = false,
             title = {
                 Column(
                     horizontalAlignment = Alignment.CenterHorizontally,
@@ -121,6 +125,9 @@ private fun CopyTextPageContent(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .clip(RoundedCornerShape(24.dp))
+                    .background(ExtendedTheme.colors.card)
+                    .padding(20.dp)
                     .verticalScroll(rememberScrollState())
                     .weight(1f),
                 verticalArrangement = Arrangement.Center,

@@ -1,0 +1,25 @@
+<resources>
+    <string name="personal_page_title">我的</string>
+    <string name="personal_favorites_login">登录后查看收藏</string>
+    <string name="personal_favorites_login_summary">收藏跟随当前贴吧账号同步，分类保存在本机。</string>
+    <string name="personal_favorites_empty">还没有收藏的帖子</string>
+    <string name="personal_favorites_empty_summary">在帖子中点击收藏，稍后就能在这里继续阅读。</string>
+    <string name="personal_filter_clear">清除筛选</string>
+    <string name="personal_history_thread_empty">还没有帖子浏览记录</string>
+    <string name="personal_history_forum_empty">还没有逛过的贴吧</string>
+    <string name="personal_history_empty_summary">浏览后会自动记录在这里；开启无痕浏览时不会新增记录。</string>
+    <string name="personal_search_empty">没有找到匹配内容</string>
+    <string name="personal_search_empty_summary">试试更短的关键词，或清除搜索条件。</string>
+    <string name="personal_history_clear_summary">将删除本机所有帖子和贴吧浏览记录，无法恢复；不会删除收藏或离线帖子。</string>
+    <string name="personal_history_clear_failed">清空失败，请重试</string>
+    <string name="personal_history_load_failed">浏览记录加载失败</string>
+    <string name="personal_history_load_failed_summary">本地记录暂时无法读取，请重试。</string>
+    <string name="personal_offline_search">搜索离线帖子的标题、作者或贴吧</string>
+    <string name="personal_favorites_search">搜索已加载收藏的标题或贴吧</string>
+    <string name="personal_folder_actions">分类操作</string>
+    <string name="personal_folder_export">导出</string>
+    <string name="personal_folder_import">导入</string>
+    <string name="personal_meme_login_summary">登录后可同步贴吧收藏的表情；本地表情无需登录也能使用。</string>
+    <string name="personal_follow_mutual_empty">还没有互相关注的用户</string>
+    <string name="personal_follow_mutual_summary">对方也关注你后，就会出现在这里。可切换到全部关注继续查看。</string>
+</resources>

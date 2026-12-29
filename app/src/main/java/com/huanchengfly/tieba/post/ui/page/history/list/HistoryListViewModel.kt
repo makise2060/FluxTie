@@ -13,6 +13,7 @@ import com.huanchengfly.tieba.post.utils.DatabaseUtil
 import com.huanchengfly.tieba.post.utils.DateTimeUtils
 import com.huanchengfly.tieba.post.utils.HistoryUtil
 import dagger.hilt.android.lifecycle.HiltViewModel
+import javax.inject.Inject
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
@@ -22,10 +23,8 @@ import kotlinx.coroutines.flow.flatMapConcat
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.flowOn
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.onStart
-import javax.inject.Inject
 
 abstract class HistoryListViewModel :
     BaseViewModel<HistoryListUiIntent, HistoryListPartialChange, HistoryListUiState, HistoryListUiEvent>() {
@@ -85,6 +84,7 @@ private class HistoryListPartialChangeProducer(val type: Int) :
                 )
             )
         }
+            .onStart { emit(HistoryListPartialChange.Refresh.Start) }
             .flowOn(Dispatchers.IO)
             .catch { emit(HistoryListPartialChange.Refresh.Failure(it)) }
 
@@ -135,20 +135,26 @@ sealed interface HistoryListPartialChange : PartialChange<HistoryListUiState> {
             currentPage = 0,
             hasMore = false,
             isLoadingMore = false,
-            isRefreshing = false
+            isRefreshing = false,
+            error = null
         )
     }
 
     sealed class Refresh : HistoryListPartialChange {
         override fun reduce(oldState: HistoryListUiState): HistoryListUiState = when (this) {
-            is Failure -> oldState
+            Start -> oldState.copy(isRefreshing = true, error = null)
+            is Failure -> oldState.copy(isRefreshing = false, error = error)
             is Success -> oldState.copy(
+                isRefreshing = false,
+                error = null,
                 todayHistoryData = todayHistoryData,
                 beforeHistoryData = beforeHistoryData,
                 currentPage = 0,
                 hasMore = hasMore
             )
         }
+
+        object Start : Refresh()
 
         data class Success(
             val todayHistoryData: List<History>,
@@ -207,7 +213,8 @@ sealed interface HistoryListPartialChange : PartialChange<HistoryListUiState> {
 }
 
 data class HistoryListUiState(
-    val isRefreshing: Boolean = false,
+    val isRefreshing: Boolean = true,
+    val error: Throwable? = null,
     val isLoadingMore: Boolean = false,
     val hasMore: Boolean = true,
     val currentPage: Int = 0,

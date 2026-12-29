@@ -1,35 +1,31 @@
 package com.huanchengfly.tieba.post.ui.page.threadstore
 
-import com.huanchengfly.tieba.post.ui.feedback.AppFeedback
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.InlineTextContent
-import androidx.compose.foundation.text.appendInlineContent
 import androidx.compose.material.AlertDialog
-import androidx.compose.material.Button
-import androidx.compose.material.DropdownMenuItem
 import androidx.compose.material.ExperimentalMaterialApi
 import androidx.compose.material.Icon
-import androidx.compose.material.IconButton
-import androidx.compose.material.LocalContentColor
 import androidx.compose.material.MaterialTheme
-import androidx.compose.material.OutlinedTextField
 import androidx.compose.material.Text
 import androidx.compose.material.TextButton
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.BookmarkRemove
+import androidx.compose.material.icons.rounded.CreateNewFolder
 import androidx.compose.material.icons.rounded.Folder
-import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.NewReleases
 import androidx.compose.material.pullrefresh.pullRefresh
 import androidx.compose.material.pullrefresh.rememberPullRefreshState
 import androidx.compose.material.rememberScaffoldState
@@ -43,29 +39,22 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.AnnotatedString
-import androidx.compose.ui.text.ExperimentalTextApi
-import androidx.compose.ui.text.Placeholder
-import androidx.compose.ui.text.PlaceholderVerticalAlign
-import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.huanchengfly.tieba.post.R
 import com.huanchengfly.tieba.post.api.models.ThreadStoreBean
 import com.huanchengfly.tieba.post.arch.collectPartialAsState
 import com.huanchengfly.tieba.post.arch.onEvent
 import com.huanchengfly.tieba.post.arch.pageViewModel
-import com.huanchengfly.tieba.post.dpToPxFloat
-import com.huanchengfly.tieba.post.pxToSp
 import com.huanchengfly.tieba.post.ui.common.theme.compose.ExtendedTheme
 import com.huanchengfly.tieba.post.ui.common.theme.compose.pullRefreshIndicator
+import com.huanchengfly.tieba.post.ui.feedback.AppFeedback
 import com.huanchengfly.tieba.post.ui.page.destinations.ForumPageDestination
+import com.huanchengfly.tieba.post.ui.page.destinations.LoginPageDestination
 import com.huanchengfly.tieba.post.ui.page.destinations.ThreadPageDestination
 import com.huanchengfly.tieba.post.ui.page.destinations.UserProfilePageDestination
 import com.huanchengfly.tieba.post.ui.page.thread.ThreadPageFrom
@@ -73,18 +62,25 @@ import com.huanchengfly.tieba.post.ui.page.thread.ThreadPageFromStoreExtra
 import com.huanchengfly.tieba.post.ui.page.thread.ThreadSortType
 import com.huanchengfly.tieba.post.ui.widgets.compose.Avatar
 import com.huanchengfly.tieba.post.ui.widgets.compose.BackNavigationIcon
+import com.huanchengfly.tieba.post.ui.widgets.compose.Button
+import com.huanchengfly.tieba.post.ui.widgets.compose.EmptyIllustration
+import com.huanchengfly.tieba.post.ui.widgets.compose.EmptyState
 import com.huanchengfly.tieba.post.ui.widgets.compose.ErrorTipScreen
-import com.huanchengfly.tieba.post.ui.widgets.compose.LazyLoad
 import com.huanchengfly.tieba.post.ui.widgets.compose.LoadMoreLayout
 import com.huanchengfly.tieba.post.ui.widgets.compose.LongClickMenu
 import com.huanchengfly.tieba.post.ui.widgets.compose.MyLazyColumn
 import com.huanchengfly.tieba.post.ui.widgets.compose.MyScaffold
+import com.huanchengfly.tieba.post.ui.widgets.compose.PageActionIcon
+import com.huanchengfly.tieba.post.ui.widgets.compose.PageMenuItem
+import com.huanchengfly.tieba.post.ui.widgets.compose.PageSearchField
 import com.huanchengfly.tieba.post.ui.widgets.compose.PullRefreshLogoIndicator
 import com.huanchengfly.tieba.post.ui.widgets.compose.Sizes
 import com.huanchengfly.tieba.post.ui.widgets.compose.ThreadCardActionRow
 import com.huanchengfly.tieba.post.ui.widgets.compose.TitleCentredToolbar
 import com.huanchengfly.tieba.post.ui.widgets.compose.UserHeader
 import com.huanchengfly.tieba.post.ui.widgets.compose.rememberMenuState
+import com.huanchengfly.tieba.post.ui.widgets.compose.states.ThreeDotsLoading
+import com.huanchengfly.tieba.post.utils.AccountUtil
 import com.huanchengfly.tieba.post.utils.AccountUtil.LocalAccount
 import com.huanchengfly.tieba.post.utils.StringUtil
 import com.huanchengfly.tieba.post.utils.StringUtil.getUsernameAnnotatedString
@@ -95,9 +91,17 @@ import com.ramcosta.composedestinations.navigation.DestinationsNavigator
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.launch
 
-private val UpdateTipTextStyle = TextStyle(fontWeight = FontWeight.Bold, fontSize = 10.sp)
+@Composable
+internal fun FavoriteSignedOut(onLogin: () -> Unit) {
+    EmptyState(
+        title = stringResource(R.string.personal_favorites_login),
+        subtitle = stringResource(R.string.personal_favorites_login_summary),
+        modifier = Modifier.fillMaxSize(),
+        actions = { Button(onClick = onLogin) { Text(stringResource(R.string.button_login)) } },
+    )
+}
 
-@OptIn(ExperimentalMaterialApi::class, ExperimentalTextApi::class)
+@OptIn(ExperimentalMaterialApi::class)
 @Destination(
     deepLinks = [
         DeepLink(uriPattern = "tblite://favorite")
@@ -106,15 +110,18 @@ private val UpdateTipTextStyle = TextStyle(fontWeight = FontWeight.Bold, fontSiz
 @Composable
 fun ThreadStorePage(
     navigator: DestinationsNavigator,
-    viewModel: ThreadStoreViewModel = pageViewModel()
+    viewModel: ThreadStoreViewModel = pageViewModel(key = "thread_store_" + LocalAccount.current?.uid.orEmpty())
 ) {
-    LazyLoad(loaded = viewModel.initialized) {
-        viewModel.send(ThreadStoreUiIntent.Refresh)
-        viewModel.initialized = true
-    }
     val account = LocalAccount.current
-    LaunchedEffect(account?.uid) {
-        viewModel.bindAccount(account?.uid)
+    val accountsLoaded by AccountUtil.accountsLoaded.collectAsState()
+    LaunchedEffect(account?.uid, accountsLoaded) {
+        if (accountsLoaded) {
+            viewModel.bindAccount(account?.uid)
+            if (account != null) {
+                viewModel.send(ThreadStoreUiIntent.Refresh)
+                viewModel.initialized = true
+            }
+        }
     }
     val isRefreshing by viewModel.uiState.collectPartialAsState(
         prop1 = ThreadStoreUiState::isRefreshing,
@@ -145,9 +152,9 @@ fun ThreadStorePage(
     val context = LocalContext.current
     val scaffoldState = rememberScaffoldState()
     val coroutineScope = rememberCoroutineScope()
-    var showFolderManager by remember { mutableStateOf(false) }
-    var assignTarget by remember { mutableStateOf<ThreadStoreBean.ThreadStoreInfo?>(null) }
-    var pendingImport by remember { mutableStateOf<FavoriteFolderData?>(null) }
+    var showFolderManager by remember(account?.uid) { mutableStateOf(false) }
+    var assignTarget by remember(account?.uid) { mutableStateOf<ThreadStoreBean.ThreadStoreInfo?>(null) }
+    var pendingImport by remember(account?.uid) { mutableStateOf<FavoriteFolderData?>(null) }
 
     viewModel.onEvent<ThreadStoreUiEvent.Delete.Failure> {
         scaffoldState.snackbarHostState.showSnackbar(
@@ -230,12 +237,9 @@ fun ThreadStorePage(
                     BackNavigationIcon(onBackPressed = { navigator.navigateUp() })
                 },
                 actions = {
-                    IconButton(onClick = { showFolderManager = true }) {
-                        Icon(
-                            imageVector = Icons.Rounded.Folder,
-                            contentDescription = stringResource(R.string.favorite_folders_manage),
-                        )
-                    }
+                    if (account != null) PageActionIcon(
+                        Icons.Rounded.Folder, stringResource(R.string.favorite_folders_manage), { showFolderManager = true },
+                    )
                 }
             )
         }
@@ -252,48 +256,42 @@ fun ThreadStorePage(
                 .pullRefresh(pullRefreshState)
         ) {
             Column(modifier = Modifier.fillMaxSize()) {
-                FavoriteFolderFilterBar(
-                    folders = folderState.data.folders,
-                    selectedFolderId = folderState.selectedFolderId,
-                    onSelect = viewModel::selectFolder,
-                    onManage = { showFolderManager = true },
-                )
-                OutlinedTextField(
-                    value = folderState.query,
-                    onValueChange = viewModel::setQuery,
-                    placeholder = { Text(text = stringResource(R.string.favorite_folders_search_hint)) },
-                    singleLine = true,
-                    leadingIcon = {
-                        Icon(imageVector = Icons.Rounded.Search, contentDescription = null)
-                    },
-                    trailingIcon = if (folderState.query.isNotEmpty()) {
-                        {
-                            IconButton(onClick = { viewModel.setQuery("") }) {
-                                Icon(imageVector = Icons.Rounded.Close, contentDescription = null)
-                            }
-                        }
-                    } else null,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 4.dp),
-                )
+                if (account != null) {
+                    PageSearchField(
+                        value = folderState.query,
+                        onValueChange = viewModel::setQuery,
+                        placeholder = stringResource(R.string.personal_favorites_search),
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                    )
+                    FavoriteFolderFilterBar(
+                        folders = folderState.data.folders,
+                        selectedFolderId = folderState.selectedFolderId,
+                        onSelect = viewModel::selectFolder,
+                    )
+                }
                 Box(modifier = Modifier.weight(1f)) {
                     val errorHolder = error
                     when {
+                        !accountsLoaded -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { ThreeDotsLoading() }
+                        account == null -> FavoriteSignedOut { navigator.navigate(LoginPageDestination) }
                         data.isEmpty() && isRefreshing -> {
                             Box(
                                 modifier = Modifier.fillMaxSize(),
                                 contentAlignment = Alignment.Center,
                             ) {
-                                Text(text = stringResource(R.string.text_loading))
+                                ThreeDotsLoading()
                             }
                         }
                         data.isEmpty() && errorHolder != null && !isRefreshing -> {
                             ErrorTipScreen(
                                 error = errorHolder.item,
+                                modifier = Modifier.fillMaxSize(),
                                 actions = {
-                                    Button(onClick = { viewModel.send(ThreadStoreUiIntent.Refresh) }) {
-                                        Text(text = stringResource(R.string.btn_reload))
+                                    Button(onClick = {
+                                        if (errorHolder.item is com.huanchengfly.tieba.post.api.retrofit.exception.TiebaNotLoggedInException) navigator.navigate(LoginPageDestination)
+                                        else viewModel.send(ThreadStoreUiIntent.Refresh)
+                                    }) {
+                                        Text(stringResource(if (errorHolder.item is com.huanchengfly.tieba.post.api.retrofit.exception.TiebaNotLoggedInException) R.string.button_login else R.string.btn_reload))
                                     }
                                 },
                             )
@@ -307,38 +305,33 @@ fun ThreadStorePage(
                                 lazyListState = lazyListState,
                                 isEmpty = filteredEmpty,
                             ) {
-                                MyLazyColumn(state = lazyListState) {
+                                MyLazyColumn(state = lazyListState, contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                                     if (filteredEmpty) {
                                         item(key = "favorite_empty_hint") {
-                                            Column(
-                                                modifier = Modifier
-                                                    .fillMaxWidth()
-                                                    .padding(horizontal = 16.dp, vertical = 24.dp),
-                                                horizontalAlignment = Alignment.CenterHorizontally,
-                                                verticalArrangement = Arrangement.spacedBy(8.dp),
-                                            ) {
-                                                Text(
-                                                    text = stringResource(
-                                                        when {
-                                                            data.isEmpty() -> R.string.tip_empty
-                                                            hasMore -> R.string.favorite_folders_empty_loading
-                                                            else -> R.string.favorite_folders_empty
-                                                        }
-                                                    ),
-                                                    fontSize = 13.sp,
-                                                    color = ExtendedTheme.colors.textSecondary,
-                                                )
-                                                if (hasMore) {
-                                                    TextButton(
-                                                        onClick = {
-                                                            viewModel.send(ThreadStoreUiIntent.LoadMore(currentPage + 1))
-                                                        },
-                                                        enabled = !isLoadingMore,
-                                                    ) {
-                                                        Text(text = stringResource(R.string.favorite_folders_load_more))
+                                            EmptyState(
+                                                title = stringResource(if (data.isEmpty() && folderState.query.isBlank() && folderState.selectedFolderId == null) R.string.personal_favorites_empty else R.string.personal_search_empty),
+                                                subtitle = stringResource(when {
+                                                    data.isEmpty() && folderState.query.isBlank() && folderState.selectedFolderId == null -> R.string.personal_favorites_empty_summary
+                                                    hasMore -> R.string.favorite_folders_empty_loading
+                                                    else -> R.string.favorite_folders_empty
+                                                }),
+                                                illustration = EmptyIllustration.Box,
+                                                modifier = Modifier.fillParentMaxSize(),
+                                                scrollable = false,
+                                                actions = {
+                                                    if (hasMore) {
+                                                        Button(
+                                                            onClick = { viewModel.send(ThreadStoreUiIntent.LoadMore(currentPage + 1)) },
+                                                            enabled = !isLoadingMore,
+                                                        ) { Text(stringResource(R.string.favorite_folders_load_more)) }
                                                     }
-                                                }
-                                            }
+                                                    if (folderState.query.isNotBlank() || folderState.selectedFolderId != null) {
+                                                        TextButton(onClick = { viewModel.setQuery(""); viewModel.selectFolder(null) }) {
+                                                            Text(stringResource(R.string.personal_filter_clear))
+                                                        }
+                                                    }
+                                                },
+                                            )
                                         }
                                     }
                                     items(
@@ -470,140 +463,41 @@ fun ThreadStorePage(
     }
 }
 
-@OptIn(ExperimentalTextApi::class)
 @Composable
 private fun StoreItem(
-    info: ThreadStoreBean.ThreadStoreInfo,
-    folderName: String?,
-    onForumClick: () -> Unit,
-    onReply: () -> Unit,
-    onUserClick: () -> Unit,
-    onAssignFolder: () -> Unit,
-    onDelete: () -> Unit,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
+    info: ThreadStoreBean.ThreadStoreInfo, folderName: String?, onForumClick: () -> Unit,
+    onReply: () -> Unit, onUserClick: () -> Unit, onAssignFolder: () -> Unit, onDelete: () -> Unit,
+    onClick: () -> Unit, modifier: Modifier = Modifier,
 ) {
-    val hasUpdate = remember(info) { info.count != "0" && info.postNo != "0" }
-    val isDeleted = remember(info) { info.isDeleted == "1" }
-    val textMeasurer = rememberTextMeasurer()
-    val menuState = rememberMenuState()
+    val hasUpdate = info.count != "0" && info.postNo != "0"
+    val deleted = info.isDeleted == "1"
+    val colors = ExtendedTheme.colors
+    val menu = rememberMenuState()
     LongClickMenu(
-        menuState = menuState,
+        modifier = modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(colors.card),
+        menuState = menu, onClick = onClick,
         menuContent = {
-            DropdownMenuItem(onClick = {
-                menuState.expanded = false
-                onAssignFolder()
-            }) {
-                Text(text = stringResource(id = R.string.favorite_folders_assign))
-            }
-            DropdownMenuItem(onClick = {
-                menuState.expanded = false
-                onDelete()
-            }) {
-                Text(text = stringResource(id = R.string.title_collect_on))
-            }
+            PageMenuItem(Icons.Rounded.CreateNewFolder, stringResource(R.string.favorite_folders_assign), { menu.dismiss(); onAssignFolder() })
+            PageMenuItem(Icons.Rounded.BookmarkRemove, stringResource(R.string.title_collect_on), { menu.dismiss(); onDelete() }, destructive = true)
         },
-        onClick = onClick
     ) {
-        Column(
-            modifier = modifier
-                .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             UserHeader(
-                avatar = {
-                    Avatar(
-                        data = StringUtil.getAvatarUrl(info.author.userPortrait),
-                        size = Sizes.Small,
-                        contentDescription = null
-                    )
-                },
-                name = {
-                    Text(
-                        text = getUsernameAnnotatedString(
-                            LocalContext.current,
-                            info.author.name ?: "",
-                            info.author.nameShow,
-                            LocalContentColor.current
-                        )
-                    )
-                },
+                avatar = { Avatar(StringUtil.getAvatarUrl(info.author.userPortrait), Sizes.Small, null) },
+                name = { Text(getUsernameAnnotatedString(LocalContext.current, info.author.name.orEmpty(), info.author.nameShow, colors.text)) },
                 onClick = onUserClick,
             )
-            val title = remember(info, hasUpdate) {
-                buildAnnotatedString {
-                    append(info.title)
-                    if (hasUpdate) {
-                        append(" ")
-                        appendInlineContent("Update", info.postNo)
-                    }
-                }
+            Text(info.title, color = if (deleted) colors.textDisabled else colors.text, style = MaterialTheme.typography.subtitle1)
+            if (hasUpdate && !deleted) Row(
+                Modifier.background(colors.primaryContainer, RoundedCornerShape(12.dp)).padding(horizontal = 10.dp, vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                Icon(Icons.Rounded.NewReleases, null, Modifier.size(16.dp), tint = colors.onPrimaryContainer)
+                Text(stringResource(R.string.tip_thread_store_update, info.postNo), color = colors.onPrimaryContainer, style = MaterialTheme.typography.caption)
             }
-            val updateTip = stringResource(
-                id = R.string.tip_thread_store_update,
-                info.postNo
-            )
-            val result = remember {
-                textMeasurer.measure(
-                    AnnotatedString(updateTip),
-                    style = UpdateTipTextStyle
-                ).size
-            }
-            val width = result.width.pxToSp() + 12F.dpToPxFloat().pxToSp() * 2 + 1
-            val height = result.height.pxToSp() + 4F.dpToPxFloat().pxToSp() * 2
-            Text(
-                text = title,
-                fontSize = 15.sp,
-                color = if (isDeleted) ExtendedTheme.colors.textDisabled else ExtendedTheme.colors.text,
-                inlineContent = mapOf(
-                    "Update" to InlineTextContent(
-                        placeholder = Placeholder(
-                            width = width.sp,
-                            height = height.sp,
-                            placeholderVerticalAlign = PlaceholderVerticalAlign.TextCenter
-                        ),
-                        children = {
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxSize()
-                                    .background(
-                                        color = ExtendedTheme.colors.chip,
-                                        shape = RoundedCornerShape(3.dp)
-                                    )
-                                    .padding(vertical = 4.dp, horizontal = 12.dp)
-                            ) {
-                                Text(
-                                    text = updateTip,
-                                    style = UpdateTipTextStyle,
-                                    color = ExtendedTheme.colors.onChip,
-                                    modifier = Modifier.align(Alignment.Center)
-                                )
-                            }
-                        }
-                    )
-                )
-            )
-            if (folderName != null) {
-                Text(
-                    text = stringResource(id = R.string.favorite_folders_in_folder, folderName),
-                    fontSize = 12.sp,
-                    color = ExtendedTheme.colors.textSecondary
-                )
-            }
-            if (isDeleted) {
-                Text(
-                    text = stringResource(id = R.string.tip_thread_store_deleted),
-                    fontSize = 12.sp,
-                    color = ExtendedTheme.colors.textDisabled
-                )
-            } else {
-                ThreadCardActionRow(
-                    threadId = info.threadId.toLongOrNull() ?: 0L,
-                    forumName = info.forumName,
-                    onForumClick = onForumClick,
-                    onReply = onReply,
-                )
-            }
+            folderName?.let { Text(stringResource(R.string.favorite_folders_in_folder, it), color = colors.textSecondary, style = MaterialTheme.typography.caption) }
+            if (deleted) Text(stringResource(R.string.tip_thread_store_deleted), color = colors.textDisabled, style = MaterialTheme.typography.caption)
+            else ThreadCardActionRow(info.threadId.toLongOrNull() ?: 0L, info.forumName, onForumClick, onReply)
         }
     }
 }

@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.CircularProgressIndicator
 import androidx.compose.material.Icon
 import androidx.compose.material.IconButton
 import androidx.compose.material.MaterialTheme
@@ -27,6 +26,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -46,8 +46,10 @@ import com.huanchengfly.tieba.post.ui.widgets.compose.ConfirmDialog
 import com.huanchengfly.tieba.post.ui.widgets.compose.EmptyIllustration
 import com.huanchengfly.tieba.post.ui.widgets.compose.EmptyState
 import com.huanchengfly.tieba.post.ui.widgets.compose.MyScaffold
+import com.huanchengfly.tieba.post.ui.widgets.compose.PageSearchField
 import com.huanchengfly.tieba.post.ui.widgets.compose.TitleCentredToolbar
 import com.huanchengfly.tieba.post.ui.widgets.compose.rememberDialogState
+import com.huanchengfly.tieba.post.ui.widgets.compose.states.ThreeDotsLoading
 import com.huanchengfly.tieba.post.utils.AccountUtil
 import com.huanchengfly.tieba.post.utils.AccountUtil.LocalAccount
 import com.ramcosta.composedestinations.annotation.Destination
@@ -73,6 +75,8 @@ fun OfflineThreadListPage(
     var snapshots by remember { mutableStateOf<List<OfflineThreadSnapshot>>(emptyList()) }
     var isLoading by remember { mutableStateOf(true) }
     var deleteTarget by remember { mutableStateOf<OfflineThreadSnapshot?>(null) }
+    var query by rememberSaveable(ownerKey) { mutableStateOf("") }
+    val visibleSnapshots = remember(snapshots, query) { snapshots.filter { matchesOfflineThread(it, query) } }
 
     LaunchedEffect(ownerKey) {
         isLoading = true
@@ -128,27 +132,32 @@ fun OfflineThreadListPage(
             )
         },
     ) { paddingValues ->
+        Column(Modifier.fillMaxSize().padding(paddingValues)) {
+            if (snapshots.isNotEmpty()) PageSearchField(query, { query = it }, stringResource(R.string.personal_offline_search), Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
         when {
             isLoading -> {
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
-                        .padding(paddingValues),
+                        .weight(1f),
                     contentAlignment = Alignment.Center,
                 ) {
-                    CircularProgressIndicator()
+                    ThreeDotsLoading()
                 }
             }
 
-            snapshots.isEmpty() -> {
+            visibleSnapshots.isEmpty() -> {
                 EmptyState(
-                    title = stringResource(R.string.offline_thread_empty_title),
-                    subtitle = stringResource(R.string.offline_thread_empty_subtitle),
+                    title = stringResource(if (query.isBlank()) R.string.offline_thread_empty_title else R.string.personal_search_empty),
+                    subtitle = stringResource(if (query.isBlank()) R.string.offline_thread_empty_subtitle else R.string.personal_search_empty_summary),
                     illustration = EmptyIllustration.Box,
                     scrollable = false,
                     modifier = Modifier
                         .fillMaxSize()
-                        .padding(paddingValues),
+                        .weight(1f),
+                    actions = {
+                        if (query.isNotBlank()) com.huanchengfly.tieba.post.ui.widgets.compose.Button(onClick = { query = "" }) { Text(stringResource(R.string.button_clear)) }
+                    },
                 )
             }
 
@@ -156,12 +165,12 @@ fun OfflineThreadListPage(
                 LazyColumn(
                     modifier = Modifier
                         .fillMaxSize()
-                        .padding(paddingValues),
+                        .weight(1f),
                     contentPadding = PaddingValues(16.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
                     items(
-                        items = snapshots,
+                        items = visibleSnapshots,
                         key = { it.entryId },
                     ) { snapshot ->
                         OfflineThreadListItem(
@@ -180,7 +189,13 @@ fun OfflineThreadListPage(
                 }
             }
         }
+        }
     }
+}
+
+internal fun matchesOfflineThread(snapshot: OfflineThreadSnapshot, query: String): Boolean {
+    val keyword = query.trim()
+    return keyword.isEmpty() || sequenceOf(snapshot.title, snapshot.forumName, snapshot.authorName).any { it.contains(keyword, ignoreCase = true) }
 }
 
 @Composable
@@ -196,8 +211,8 @@ private fun OfflineThreadListItem(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
-            .background(ExtendedTheme.colors.floorCard)
+            .clip(RoundedCornerShape(24.dp))
+            .background(ExtendedTheme.colors.card)
             .clickable(onClick = onClick)
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp),

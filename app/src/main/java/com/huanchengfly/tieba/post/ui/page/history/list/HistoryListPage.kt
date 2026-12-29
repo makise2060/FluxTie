@@ -3,23 +3,27 @@ package com.huanchengfly.tieba.post.ui.page.history.list
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.material.DropdownMenuItem
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.Text
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.huanchengfly.tieba.post.R
 import com.huanchengfly.tieba.post.arch.collectPartialAsState
 import com.huanchengfly.tieba.post.arch.onEvent
@@ -28,180 +32,92 @@ import com.huanchengfly.tieba.post.arch.pageViewModel
 import com.huanchengfly.tieba.post.fromJson
 import com.huanchengfly.tieba.post.models.ThreadHistoryInfoBean
 import com.huanchengfly.tieba.post.models.database.History
+import com.huanchengfly.tieba.post.ui.common.anim.MotionTokens
 import com.huanchengfly.tieba.post.ui.common.theme.compose.ExtendedTheme
 import com.huanchengfly.tieba.post.ui.page.LocalNavigator
 import com.huanchengfly.tieba.post.ui.page.destinations.ForumPageDestination
 import com.huanchengfly.tieba.post.ui.page.destinations.ThreadPageDestination
 import com.huanchengfly.tieba.post.ui.page.thread.ThreadPageFrom
 import com.huanchengfly.tieba.post.ui.widgets.compose.Avatar
-import com.huanchengfly.tieba.post.ui.widgets.compose.Chip
+import com.huanchengfly.tieba.post.ui.widgets.compose.Button
+import com.huanchengfly.tieba.post.ui.widgets.compose.EmptyIllustration
+import com.huanchengfly.tieba.post.ui.widgets.compose.EmptyState
 import com.huanchengfly.tieba.post.ui.widgets.compose.LoadMoreLayout
 import com.huanchengfly.tieba.post.ui.widgets.compose.LocalSnackbarHostState
 import com.huanchengfly.tieba.post.ui.widgets.compose.LongClickMenu
 import com.huanchengfly.tieba.post.ui.widgets.compose.MyLazyColumn
+import com.huanchengfly.tieba.post.ui.widgets.compose.PageMenuItem
 import com.huanchengfly.tieba.post.ui.widgets.compose.Sizes
 import com.huanchengfly.tieba.post.ui.widgets.compose.ThreadCardActionRow
 import com.huanchengfly.tieba.post.ui.widgets.compose.UserHeader
 import com.huanchengfly.tieba.post.ui.widgets.compose.rememberMenuState
+import com.huanchengfly.tieba.post.ui.widgets.compose.states.StateScreen
 import com.huanchengfly.tieba.post.utils.DateTimeUtils
 import com.huanchengfly.tieba.post.utils.HistoryUtil
+import kotlinx.coroutines.delay
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun HistoryListPage(
     type: Int,
     searchQuery: String = "",
-    viewModel: HistoryListViewModel = if (type == HistoryUtil.TYPE_THREAD) pageViewModel<ThreadHistoryListViewModel>() else pageViewModel<ForumHistoryListViewModel>()
+    onClearSearch: (() -> Unit)? = null,
+    viewModel: HistoryListViewModel = if (type == HistoryUtil.TYPE_THREAD) pageViewModel<ThreadHistoryListViewModel>() else pageViewModel<ForumHistoryListViewModel>(),
 ) {
     LaunchedEffect(searchQuery) {
-        kotlinx.coroutines.delay(180)
+        delay(MotionTokens.DurationFast.toLong())
         viewModel.send(HistoryListUiIntent.Refresh(searchQuery))
     }
-    onGlobalEvent<HistoryListUiEvent.DeleteAll> {
-        viewModel.send(HistoryListUiIntent.DeleteAll)
-    }
-    val isLoadingMore by viewModel.uiState.collectPartialAsState(
-        prop1 = HistoryListUiState::isLoadingMore,
-        initial = false
-    )
-    val hasMore by viewModel.uiState.collectPartialAsState(
-        prop1 = HistoryListUiState::hasMore,
-        initial = true
-    )
-    val currentPage by viewModel.uiState.collectPartialAsState(
-        prop1 = HistoryListUiState::currentPage,
-        initial = 0
-    )
-    val todayHistoryData by viewModel.uiState.collectPartialAsState(
-        prop1 = HistoryListUiState::todayHistoryData,
-        initial = emptyList()
-    )
-    val beforeHistoryData by viewModel.uiState.collectPartialAsState(
-        prop1 = HistoryListUiState::beforeHistoryData,
-        initial = emptyList()
-    )
-
+    onGlobalEvent<HistoryListUiEvent.DeleteAll> { viewModel.send(HistoryListUiIntent.DeleteAll) }
+    val refreshing by viewModel.uiState.collectPartialAsState(HistoryListUiState::isRefreshing, initial = true)
+    val error by viewModel.uiState.collectPartialAsState(HistoryListUiState::error, initial = null)
+    val loadingMore by viewModel.uiState.collectPartialAsState(HistoryListUiState::isLoadingMore, initial = false)
+    val hasMore by viewModel.uiState.collectPartialAsState(HistoryListUiState::hasMore, initial = true)
+    val currentPage by viewModel.uiState.collectPartialAsState(HistoryListUiState::currentPage, initial = 0)
+    val today by viewModel.uiState.collectPartialAsState(HistoryListUiState::todayHistoryData, initial = emptyList())
+    val earlier by viewModel.uiState.collectPartialAsState(HistoryListUiState::beforeHistoryData, initial = emptyList())
     val context = LocalContext.current
     val navigator = LocalNavigator.current
-    val snackbarHostState = LocalSnackbarHostState.current
-    viewModel.onEvent<HistoryListUiEvent.Delete.Failure> {
-        snackbarHostState.showSnackbar(
-            context.getString(
-                R.string.delete_history_failure,
-                it.errorMsg
+    val snackbar = LocalSnackbarHostState.current
+    val listState = rememberLazyListState()
+    viewModel.onEvent<HistoryListUiEvent.Delete.Failure> { snackbar.showSnackbar(context.getString(R.string.delete_history_failure, it.errorMsg)) }
+    viewModel.onEvent<HistoryListUiEvent.Delete.Success> { snackbar.showSnackbar(context.getString(R.string.delete_history_success)) }
+    fun open(info: History) {
+        if (info.type == HistoryUtil.TYPE_FORUM) navigator.navigate(ForumPageDestination(info.data))
+        else info.data.toLongOrNull()?.let { threadId ->
+            val extra = info.extras?.fromJson<ThreadHistoryInfoBean>()
+            navigator.navigate(ThreadPageDestination(threadId, postId = extra?.pid?.toLongOrNull() ?: 0L, seeLz = extra?.isSeeLz ?: false, from = ThreadPageFrom.FROM_HISTORY))
+        }
+    }
+    StateScreen(
+        isEmpty = today.isEmpty() && earlier.isEmpty(),
+        isError = error != null,
+        isLoading = refreshing,
+        modifier = Modifier.fillMaxSize(),
+        emptyScreen = { HistoryEmptyState(type, searchQuery, onClearSearch = onClearSearch) },
+        errorScreen = {
+            EmptyState(
+                title = stringResource(R.string.personal_history_load_failed),
+                subtitle = stringResource(R.string.personal_history_load_failed_summary),
+                illustration = EmptyIllustration.Box,
+                actions = { Button(onClick = { viewModel.send(HistoryListUiIntent.Refresh(searchQuery)) }) { Text(stringResource(R.string.btn_reload)) } },
             )
-        )
-    }
-    viewModel.onEvent<HistoryListUiEvent.Delete.Success> {
-        snackbarHostState.showSnackbar(context.getString(R.string.delete_history_success))
-    }
-    val lazyListState = rememberLazyListState()
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
+        },
     ) {
         LoadMoreLayout(
-            isLoading = isLoadingMore,
-            onLoadMore = {
-                viewModel.send(HistoryListUiIntent.LoadMore(currentPage + 1, searchQuery))
-            },
+            isLoading = loadingMore,
+            onLoadMore = { viewModel.send(HistoryListUiIntent.LoadMore(currentPage + 1, searchQuery)) },
             loadEnd = !hasMore,
-            lazyListState = lazyListState,
-            isEmpty = todayHistoryData.isEmpty() && beforeHistoryData.isEmpty()
+            lazyListState = listState,
         ) {
-            MyLazyColumn(
-                modifier = Modifier
-                    .fillMaxSize(),
-                state = lazyListState
-            ) {
-                if (todayHistoryData.isNotEmpty()) {
-                    stickyHeader(key = "TodayHistoryHeader") {
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .background(ExtendedTheme.colors.background)
-                                .padding(horizontal = 16.dp, vertical = 8.dp)
-                        ) {
-                            Chip(
-                                text = stringResource(id = R.string.title_history_today),
-                                invertColor = true
-                            )
-                        }
-                    }
-                    items(
-                        items = todayHistoryData,
-                        key = { it.id }
-                    ) { info ->
-                        HistoryItem(
-                            info,
-                            onDelete = {
-                                viewModel.send(HistoryListUiIntent.Delete(it.id))
-                            },
-                            onClick = {
-                                when (it.type) {
-                                    HistoryUtil.TYPE_FORUM -> {
-                                        navigator.navigate(ForumPageDestination(it.data))
-                                    }
-
-                                    HistoryUtil.TYPE_THREAD -> {
-                                        val extra =
-                                            if (it.extras != null) it.extras.fromJson<ThreadHistoryInfoBean>() else null
-                                        navigator.navigate(
-                                            ThreadPageDestination(
-                                                it.data.toLong(),
-                                                postId = extra?.pid?.toLongOrNull() ?: 0L,
-                                                seeLz = extra?.isSeeLz ?: false,
-                                                from = ThreadPageFrom.FROM_HISTORY
-                                            )
-                                        )
-                                    }
-                                }
-                            }
-                        )
-                    }
+            MyLazyColumn(state = listState, contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                if (today.isNotEmpty()) {
+                    stickyHeader(key = "TodayHistoryHeader") { HistorySectionLabel(stringResource(R.string.title_history_today)) }
+                    items(today, key = { it.id }) { info -> HistoryItem(info, onClick = { open(info) }, onDelete = { viewModel.send(HistoryListUiIntent.Delete(info.id)) }) }
                 }
-                if (beforeHistoryData.isNotEmpty()) {
-                    stickyHeader(key = "BeforeHistoryHeader") {
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .background(ExtendedTheme.colors.background)
-                                .padding(horizontal = 16.dp, vertical = 8.dp)
-                        ) {
-                            Chip(text = stringResource(id = R.string.title_history_before))
-                        }
-                    }
-                    items(
-                        items = beforeHistoryData,
-                        key = { it.id }
-                    ) { info ->
-                        HistoryItem(
-                            info,
-                            onDelete = {
-                                viewModel.send(HistoryListUiIntent.Delete(it.id))
-                            },
-                            onClick = {
-                                when (it.type) {
-                                    HistoryUtil.TYPE_FORUM -> {
-                                        navigator.navigate(ForumPageDestination(it.data))
-                                    }
-
-                                    HistoryUtil.TYPE_THREAD -> {
-                                        val extra =
-                                            if (it.extras != null) it.extras.fromJson<ThreadHistoryInfoBean>() else null
-                                        navigator.navigate(
-                                            ThreadPageDestination(
-                                                it.data.toLong(),
-                                                postId = extra?.pid?.toLongOrNull() ?: 0L,
-                                                seeLz = extra?.isSeeLz ?: false,
-                                                from = ThreadPageFrom.FROM_HISTORY
-                                            )
-                                        )
-                                    }
-                                }
-                            }
-                        )
-                    }
+                if (earlier.isNotEmpty()) {
+                    stickyHeader(key = "BeforeHistoryHeader") { HistorySectionLabel(stringResource(R.string.title_history_before)) }
+                    items(earlier, key = { it.id }) { info -> HistoryItem(info, onClick = { open(info) }, onDelete = { viewModel.send(HistoryListUiIntent.Delete(info.id)) }) }
                 }
             }
         }
@@ -209,72 +125,44 @@ fun HistoryListPage(
 }
 
 @Composable
-private fun HistoryItem(
-    info: History,
-    modifier: Modifier = Modifier,
-    onClick: (History) -> Unit = {},
-    onDelete: (History) -> Unit = {},
-) {
+internal fun HistoryEmptyState(type: Int, query: String, onClearSearch: (() -> Unit)? = null) {
+    EmptyState(
+        title = stringResource(when { query.isNotBlank() -> R.string.personal_search_empty; type == HistoryUtil.TYPE_THREAD -> R.string.personal_history_thread_empty; else -> R.string.personal_history_forum_empty }),
+        subtitle = stringResource(if (query.isBlank()) R.string.personal_history_empty_summary else R.string.personal_search_empty_summary),
+        illustration = EmptyIllustration.Box,
+        modifier = Modifier.fillMaxSize(),
+        actions = { if (query.isNotBlank() && onClearSearch != null) Button(onClick = onClearSearch) { Text(stringResource(R.string.button_clear)) } },
+    )
+}
+
+@Composable
+private fun HistorySectionLabel(title: String) {
+    Text(title, color = ExtendedTheme.colors.primary, fontWeight = FontWeight.Medium, modifier = Modifier.fillMaxWidth().background(ExtendedTheme.colors.background).padding(vertical = 8.dp))
+}
+
+@Composable
+private fun HistoryItem(info: History, onClick: () -> Unit, onDelete: () -> Unit) {
     val navigator = LocalNavigator.current
-    val menuState = rememberMenuState()
+    val context = LocalContext.current
+    val colors = ExtendedTheme.colors
+    val menu = rememberMenuState()
     LongClickMenu(
-        menuContent = {
-            DropdownMenuItem(onClick = {
-                onDelete(info)
-                menuState.expanded = false
-            }) {
-                Text(text = stringResource(id = R.string.title_delete))
-            }
-        },
-        menuState = menuState,
-        onClick = { onClick(info) }
+        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(colors.card),
+        menuState = menu,
+        onClick = onClick,
+        menuContent = { PageMenuItem(Icons.Rounded.DeleteOutline, stringResource(R.string.title_delete), onClick = { menu.dismiss(); onDelete() }, destructive = true) },
     ) {
-        Column(
-            modifier = modifier
-                .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             UserHeader(
-                avatar = {
-                    Avatar(
-                        data = info.avatar,
-                        size = Sizes.Small,
-                        contentDescription = null
-                    )
-                },
-                name = {
-                    Text(
-                        text = (if (info.type == HistoryUtil.TYPE_THREAD) info.username else info.title)
-                            ?: ""
-                    )
-                },
-            ) {
-                Text(
-                    text = DateTimeUtils.getRelativeTimeString(
-                        LocalContext.current,
-                        info.timestamp
-                    ),
-                    fontSize = 15.sp,
-                    color = ExtendedTheme.colors.text,
-                )
-            }
+                avatar = { Avatar(info.avatar, Sizes.Small, contentDescription = null) },
+                name = { Text((if (info.type == HistoryUtil.TYPE_THREAD) info.username else info.title).orEmpty(), color = colors.text, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+            ) { Text(DateTimeUtils.getRelativeTimeString(context, info.timestamp), color = colors.textSecondary, style = androidx.compose.material.MaterialTheme.typography.caption) }
             if (info.type == HistoryUtil.TYPE_THREAD) {
-                Text(
-                    text = info.title,
-                    fontSize = 15.sp,
-                    color = ExtendedTheme.colors.text,
-                )
-                val threadId = info.data.toLongOrNull()
-                if (threadId != null && threadId > 0) {
-                    val threadInfo = info.extras?.fromJson<ThreadHistoryInfoBean>()
-                    val forumName = threadInfo?.forumName.orEmpty()
-                    ThreadCardActionRow(
-                        threadId = threadId,
-                        forumName = forumName,
-                        forumAvatar = threadInfo?.forumAvatar,
-                        onForumClick = { navigator.navigate(ForumPageDestination(forumName)) },
-                        onReply = { navigator.navigate(ThreadPageDestination(threadId, scrollToReply = true)) },
-                    )
+                Text(info.title, color = colors.text, style = androidx.compose.material.MaterialTheme.typography.subtitle1, maxLines = 3, overflow = TextOverflow.Ellipsis)
+                info.data.toLongOrNull()?.takeIf { it > 0 }?.let { threadId ->
+                    val extra = info.extras?.fromJson<ThreadHistoryInfoBean>()
+                    val forumName = extra?.forumName.orEmpty()
+                    ThreadCardActionRow(threadId, forumName, forumAvatar = extra?.forumAvatar, onForumClick = { navigator.navigate(ForumPageDestination(forumName)) }, onReply = { navigator.navigate(ThreadPageDestination(threadId, scrollToReply = true)) })
                 }
             }
         }

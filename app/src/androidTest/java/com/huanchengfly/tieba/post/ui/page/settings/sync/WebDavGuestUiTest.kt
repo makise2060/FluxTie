@@ -1,20 +1,24 @@
 package com.huanchengfly.tieba.post.ui.page.settings.sync
 
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.huanchengfly.tieba.post.ui.common.anim.LocalReducedMotion
 import com.huanchengfly.tieba.post.ui.common.theme.compose.TiebaLiteTheme
 import org.junit.Assert.assertTrue
+import kotlin.math.abs
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -61,5 +65,21 @@ class WebDavGuestUiTest {
         compose.onNodeWithText("旧账号设置备份").assertIsDisplayed()
         compose.onNodeWithText("从云端恢复").assertIsEnabled()
         compose.onNodeWithText("备份到云端").assertDoesNotExist()
+    }
+
+    @Test fun signedOutAccountTitleAndLoginActionShareThePageCenterLine() {
+        compose.setContent {
+            TiebaLiteTheme { CompositionLocalProvider(LocalReducedMotion provides true) {
+                Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).testTag("webdav-page")) {
+                    WebDavSettingsContent(null, true, {})
+                }
+            } }
+        }
+        compose.onNodeWithText("账号数据").performClick()
+        val page = compose.onNodeWithTag("webdav-page").fetchSemanticsNode().boundsInRoot
+        for (text in listOf("登录后同步账号内容", "前往登录")) {
+            val item = compose.onNodeWithText(text, useUnmergedTree = true).assertIsDisplayed().fetchSemanticsNode().boundsInRoot
+            assertTrue("$text 必须与页签和页面共用中线：page=$page, item=$item", abs(page.center.x - item.center.x) <= 1f)
+        }
     }
 }

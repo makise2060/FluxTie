@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -29,6 +30,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -56,11 +58,13 @@ import com.huanchengfly.tieba.post.ui.page.settings.components.SettingsDetailPag
 import com.huanchengfly.tieba.post.ui.widgets.compose.EmptyIllustration
 import com.huanchengfly.tieba.post.ui.widgets.compose.EmptyState
 import com.huanchengfly.tieba.post.ui.widgets.compose.Switch
+import com.huanchengfly.tieba.post.ui.widgets.compose.PageSegments
 import com.huanchengfly.tieba.post.utils.AccountUtil
 import com.huanchengfly.tieba.post.utils.AccountUtil.LocalAccount
 import com.ramcosta.composedestinations.annotation.Destination
 import com.ramcosta.composedestinations.navigation.DestinationsNavigator
 import kotlinx.coroutines.CancellationException
+import kotlinx.collections.immutable.persistentListOf
 import kotlinx.coroutines.launch
 import java.text.DateFormat
 import java.util.Date
@@ -72,20 +76,33 @@ fun WebDavSettingsPage(navigator: DestinationsNavigator) {
     val accountsLoaded by AccountUtil.accountsLoaded.collectAsStateWithLifecycle()
     SettingsDetailPage(R.string.webdav_title, navigator) {
         item {
-            when {
-                !accountsLoaded -> WebDavLoadingCard()
-                uid == null -> EmptyState(
-                    title = stringResource(R.string.webdav_sign_in_title),
-                    subtitle = stringResource(R.string.webdav_sign_in),
-                    illustration = EmptyIllustration.Astronaut,
-                    scrollable = false,
-                ) {
-                    TextButton(onClick = { navigator.navigate(LoginPageDestination) }) {
-                        Text(stringResource(R.string.webdav_sign_in_action))
-                    }
-                }
-                else -> key(uid) { WebDavSettingsForm(uid) }
+            WebDavSettingsContent(uid, accountsLoaded, onLogin = { navigator.navigate(LoginPageDestination) })
+        }
+    }
+}
+
+@Composable
+internal fun WebDavSettingsContent(uid: String?, accountsLoaded: Boolean, onLogin: () -> Unit) {
+    var selected by rememberSaveable { mutableIntStateOf(0) }
+    Column {
+        PageSegments(
+            labels = persistentListOf(stringResource(R.string.webdav_local_tab), stringResource(R.string.webdav_account_tab)),
+            selectedIndex = selected,
+            onSelect = { selected = it },
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+        )
+        when {
+            selected == 0 -> key(WebDavScope.LOCAL) { WebDavSettingsForm(WebDavScope.LOCAL) }
+            !accountsLoaded -> WebDavLoadingCard()
+            uid == null -> EmptyState(
+                title = stringResource(R.string.webdav_sign_in_title),
+                subtitle = stringResource(R.string.webdav_sign_in),
+                illustration = EmptyIllustration.Astronaut,
+                scrollable = false,
+            ) {
+                com.huanchengfly.tieba.post.ui.widgets.compose.Button(onClick = onLogin) { Text(stringResource(R.string.webdav_sign_in_action)) }
             }
+            else -> key(uid) { WebDavSettingsForm(uid) }
         }
     }
 }
@@ -121,6 +138,7 @@ private fun WebDavLoadingCard() {
 
 @Composable
 private fun WebDavSettingsForm(uid: String) {
+    val localSettings = uid == WebDavScope.LOCAL
     val context = LocalContext.current.applicationContext
     val scope = rememberCoroutineScope()
     val focus = LocalFocusManager.current
@@ -171,7 +189,7 @@ private fun WebDavSettingsForm(uid: String) {
         saving = true
         scope.launch {
             try {
-                if (AccountUtil.getUid() != uid) throw WebDavException(WebDavError.ACCOUNT_CHANGED)
+                WebDavScope.requireSettingsOwner(uid, AccountUtil.getUid())
                 WebDavProfiles.write(context, uid, updated)
                 WebDavSyncCoordinator.forgetStatus(uid)
                 profile = updated
@@ -203,6 +221,7 @@ private fun WebDavSettingsForm(uid: String) {
 
     Column {
         SyncOverview(
+            localSettings = localSettings,
             profile = saved,
             status = status,
             lastSync = lastSyncTimes[uid],
@@ -228,13 +247,14 @@ private fun WebDavSettingsForm(uid: String) {
                         onClick = { testConnection(candidate) },
                         enabled = !busy,
                         modifier = Modifier.weight(1f),
+                        contentPadding = androidx.compose.foundation.layout.PaddingValues(vertical = 12.dp),
                         shape = RoundedCornerShape(20.dp),
                     ) { Text(stringResource(R.string.webdav_test_connection)) }
                     if (showFields) {
                         Button(
                             onClick = { saveProfile(candidate) },
                             enabled = !busy && !isSaved,
-                            modifier = Modifier.weight(1f),
+                            modifier = Modifier.weight(1f).heightIn(min = 48.dp),
                             shape = RoundedCornerShape(20.dp),
                             elevation = null,
                         ) { Text(stringResource(R.string.webdav_save_connection)) }
@@ -267,7 +287,7 @@ private fun WebDavSettingsForm(uid: String) {
                 }
             }
         }
-        SectionLabel(stringResource(R.string.webdav_options_section))
+        SectionLabel(stringResource(if (localSettings) R.string.webdav_transfer_section else R.string.webdav_options_section))
         AppearanceCard {
             SettingRow(
                 icon = Icons.Rounded.Wifi,
@@ -277,33 +297,35 @@ private fun WebDavSettingsForm(uid: String) {
                 onClick = { draft.wifiOnly = !draft.wifiOnly },
                 trailing = { Switch(checked = draft.wifiOnly, onCheckedChange = null, enabled = !busy) },
             )
-            CardDivider()
-            SettingRow(
-                icon = Icons.Rounded.Schedule,
-                title = stringResource(R.string.webdav_automatic),
-                summary = stringResource(R.string.webdav_automatic_summary),
-                checked = draft.automatic,
-                enabled = !busy,
-                onClick = { draft.automatic = !draft.automatic },
-                trailing = { Switch(checked = draft.automatic, onCheckedChange = null, enabled = !busy) },
-            )
-            CardDivider()
-            SettingRow(
-                icon = Icons.Rounded.Cookie,
-                title = stringResource(R.string.webdav_sync_stickers),
-                summary = stringResource(R.string.webdav_stickers_summary),
-                checked = draft.syncStickers,
-                enabled = !busy,
-                onClick = { draft.syncStickers = !draft.syncStickers },
-                trailing = { Switch(checked = draft.syncStickers, onCheckedChange = null, enabled = !busy) },
-            )
+            if (!localSettings) {
+                CardDivider()
+                SettingRow(
+                    icon = Icons.Rounded.Schedule,
+                    title = stringResource(R.string.webdav_automatic),
+                    summary = stringResource(R.string.webdav_automatic_summary),
+                    checked = draft.automatic,
+                    enabled = !busy,
+                    onClick = { draft.automatic = !draft.automatic },
+                    trailing = { Switch(checked = draft.automatic, onCheckedChange = null, enabled = !busy) },
+                )
+                CardDivider()
+                SettingRow(
+                    icon = Icons.Rounded.Cookie,
+                    title = stringResource(R.string.webdav_sync_stickers),
+                    summary = stringResource(R.string.webdav_stickers_summary),
+                    checked = draft.syncStickers,
+                    enabled = !busy,
+                    onClick = { draft.syncStickers = !draft.syncStickers },
+                    trailing = { Switch(checked = draft.syncStickers, onCheckedChange = null, enabled = !busy) },
+                )
+            }
             if (!showFields && !isSaved && candidate != null) {
                 TextButton(onClick = { saveProfile(candidate) }, enabled = !busy, modifier = Modifier.align(Alignment.End).padding(end = 12.dp)) {
                     Text(stringResource(R.string.webdav_save))
                 }
             }
         }
-        WebDavSettingsBackupSection(uid = uid, formProfile = { draft.profile(profile) }, externalBusy = busy)
+        WebDavSettingsBackupSection(uid = uid, formProfile = { draft.profile(profile) }, externalBusy = busy, legacyAccountBackup = !localSettings)
     }
 
     if (showRemove) {
@@ -318,7 +340,7 @@ private fun WebDavSettingsForm(uid: String) {
                     saving = true
                     scope.launch {
                         try {
-                            if (AccountUtil.getUid() != uid) throw WebDavException(WebDavError.ACCOUNT_CHANGED)
+                            WebDavScope.requireSettingsOwner(uid, AccountUtil.getUid())
                             WebDavProfiles.clear(context, uid)
                             WebDavSyncCoordinator.forgetStatus(uid)
                             profile = null
@@ -345,7 +367,7 @@ private fun WebDavSettingsForm(uid: String) {
 }
 
 @Composable
-private fun SyncOverview(profile: WebDavProfile?, status: WebDavStatus?, lastSync: Long?, syncEnabled: Boolean, onSync: () -> Unit) {
+private fun SyncOverview(localSettings: Boolean, profile: WebDavProfile?, status: WebDavStatus?, lastSync: Long?, syncEnabled: Boolean, onSync: () -> Unit) {
     val colors = ExtendedTheme.colors
     val statusLabel = when {
         status == WebDavStatus.Syncing -> R.string.webdav_sync_running
@@ -358,7 +380,7 @@ private fun SyncOverview(profile: WebDavProfile?, status: WebDavStatus?, lastSyn
     val detail = when (status) {
         is WebDavStatus.Partial -> stringResource(R.string.webdav_sync_partial, stringResource(status.failure.messageRes()))
         is WebDavStatus.Failed -> stringResource(status.failure.messageRes())
-        else -> if (profile == null) stringResource(R.string.webdav_setup_hint) else stringResource(R.string.webdav_sync_scope)
+        else -> if (localSettings) stringResource(R.string.webdav_local_scope) else if (profile == null) stringResource(R.string.webdav_setup_hint) else stringResource(R.string.webdav_sync_scope)
     }
     AppearanceCard {
         Column(Modifier.fillMaxWidth().background(colors.primaryContainer).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -375,7 +397,7 @@ private fun SyncOverview(profile: WebDavProfile?, status: WebDavStatus?, lastSyn
                 val formatted = remember(lastSync) { DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT).format(Date(lastSync)) }
                 Text(stringResource(R.string.webdav_last_success, formatted), style = MaterialTheme.typography.caption, color = colors.onPrimaryContainer)
             }
-            if (profile != null) {
+            if (profile != null && !localSettings) {
                 Button(onClick = onSync, enabled = syncEnabled, shape = RoundedCornerShape(20.dp), elevation = null, modifier = Modifier.align(Alignment.End)) {
                     Text(stringResource(R.string.webdav_sync_now))
                 }

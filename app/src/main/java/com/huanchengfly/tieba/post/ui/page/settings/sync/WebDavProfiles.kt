@@ -104,7 +104,7 @@ internal object WebDavProfiles {
     }
 
     private fun profileFile(context: Context, uid: String): AtomicFile {
-        require(uid.length in 1..24 && uid.all { it in '0'..'9' })
+        require(WebDavScope.isValid(uid))
         return AtomicFile(File(context.noBackupFilesDir, "webdav/profile-$uid"))
     }
 

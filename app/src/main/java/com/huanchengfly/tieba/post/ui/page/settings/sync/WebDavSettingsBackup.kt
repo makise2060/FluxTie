@@ -93,7 +93,7 @@ internal fun applyWebDavSettings(
     currentUid: String?,
     expectedUid: String,
 ) {
-    check(currentUid == expectedUid) { "account changed" }
+    WebDavScope.requireSettingsOwner(expectedUid, currentUid)
     ClientBackup.applySettings(preferences, snapshot.settings)
 }
 
@@ -104,13 +104,13 @@ internal suspend fun restoreWebDavSettingsLocal(
     checkTarget: suspend () -> Unit,
 ) {
     checkTarget()
-    check(AccountUtil.getUid() == uid) { "account changed" }
+    WebDavScope.requireSettingsOwner(uid, AccountUtil.getUid())
     DatabaseUtil.restoreLocalData(snapshot.pinnedForums, emptyList(), emptyList())
     checkTarget()
-    check(AccountUtil.getUid() == uid) { "account changed" }
+    WebDavScope.requireSettingsOwner(uid, AccountUtil.getUid())
     BlockManager.mergeRules(snapshot.rules)
     checkTarget()
-    check(AccountUtil.getUid() == uid) { "account changed" }
+    WebDavScope.requireSettingsOwner(uid, AccountUtil.getUid())
     context.dataStore.edit {
         applyWebDavSettings(it, snapshot, AccountUtil.getUid(), uid)
     }

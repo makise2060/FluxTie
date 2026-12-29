@@ -40,6 +40,7 @@ internal fun WebDavSettingsBackupSection(
     uid: String,
     formProfile: () -> WebDavProfile?,
     externalBusy: Boolean,
+    legacyAccountBackup: Boolean = false,
 ) {
     val context = LocalContext.current.applicationContext
     val scope = rememberCoroutineScope()
@@ -49,19 +50,19 @@ internal fun WebDavSettingsBackupSection(
     var fetchFailure by remember { mutableStateOf<WebDavError?>(null) }
     var pendingRestore by remember { mutableStateOf<Pair<WebDavProfile, WebDavSettingsSnapshot>?>(null) }
     var showDetails by rememberSaveable { mutableStateOf(false) }
-    var lastActionWasRestore by rememberSaveable { mutableStateOf(false) }
+    var lastActionWasRestore by rememberSaveable { mutableStateOf(legacyAccountBackup) }
 
     val backupAction = actionStates["$uid/settings-backup"]
     val restoreAction = actionStates["$uid/settings-restore"]
     val isBusy = externalBusy || isFetchingRestore || backupAction?.running == true || restoreAction?.running == true
 
     Column {
-        SectionLabel(stringResource(R.string.webdav_settings_section))
+        SectionLabel(stringResource(if (legacyAccountBackup) R.string.webdav_legacy_section else R.string.webdav_settings_section))
         AppearanceCard {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text(stringResource(R.string.webdav_settings_card_summary), style = MaterialTheme.typography.body2)
+                Text(stringResource(if (legacyAccountBackup) R.string.webdav_legacy_summary else R.string.webdav_settings_card_summary), style = MaterialTheme.typography.body2)
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedButton(
+                    if (!legacyAccountBackup) OutlinedButton(
                         modifier = Modifier.weight(1f),
                         shape = RoundedCornerShape(20.dp),
                         enabled = !isBusy,

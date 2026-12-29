@@ -76,20 +76,27 @@ internal object WebDavSyncCoordinator {
         status.update { it - uid }
     }
 
-    suspend fun testConnection(context: Context, uid: String, profile: WebDavProfile) {
-        runAction(context, "$uid/connection", uid, profile.wifiOnly) { _ ->
+    suspend fun testConnection(
+        context: Context, uid: String, profile: WebDavProfile,
+        transportFactory: (WebDavEndpoint) -> WebDavTransport = { HttpWebDavTransport(it) },
+    ) {
+        runAction(context, "$uid/connection", uid, profile.wifiOnly) { checkTarget ->
             val endpoint = profile.endpoint() ?: throw WebDavException(WebDavError.INVALID_CONFIGURATION)
             currentCoroutineContext().ensureActive()
-            ensureAccountOnly(uid)
-            HttpWebDavTransport(endpoint).checkConnection()
+            checkTarget()
+            transportFactory(endpoint).checkConnection()
             currentCoroutineContext().ensureActive()
-            ensureAccountOnly(uid)
+            checkTarget()
             WebDavStatus.Connected
         }
     }
 
-    suspend fun backupSettings(context: Context, uid: String, profile: WebDavProfile) {
+    suspend fun backupSettings(
+        context: Context, uid: String, profile: WebDavProfile,
+        transportFactory: (WebDavEndpoint) -> WebDavTransport = { HttpWebDavTransport(it) },
+    ) {
         runAction(context, "$uid/settings-backup", uid, profile.wifiOnly) { checkTarget ->
+            checkTarget()
             val endpoint = profile.endpoint() ?: throw WebDavException(WebDavError.INVALID_CONFIGURATION)
             val (preferences, rules, pinnedForums) = withContext(Dispatchers.IO) {
                 val prefs = context.dataStore.data.first()
@@ -99,7 +106,7 @@ internal object WebDavSyncCoordinator {
             }
             currentCoroutineContext().ensureActive()
             val prepared = WebDavSettingsBackup.encode(preferences, rules, pinnedForums)
-            val transport = HttpWebDavTransport(endpoint)
+            val transport = transportFactory(endpoint)
             WebDavSettingsBackup.backup(
                 transport,
                 webDavFileName(uid, WebDavCollection.SETTINGS),
@@ -114,13 +121,14 @@ internal object WebDavSyncCoordinator {
         context: Context,
         uid: String,
         profile: WebDavProfile,
+        transportFactory: (WebDavEndpoint) -> WebDavTransport = { HttpWebDavTransport(it) },
     ): WebDavSettingsSnapshot {
         val endpoint = profile.endpoint() ?: throw WebDavException(WebDavError.INVALID_CONFIGURATION)
         val checkTarget: suspend () -> Unit = {
             currentCoroutineContext().ensureActive()
             ensureTarget(context, uid, null, profile.wifiOnly)
         }
-        return WebDavSettingsBackup.fetch(HttpWebDavTransport(endpoint), webDavFileName(uid, WebDavCollection.SETTINGS), checkTarget)
+        return WebDavSettingsBackup.fetch(transportFactory(endpoint), webDavFileName(uid, WebDavCollection.SETTINGS), checkTarget)
     }
 
     suspend fun restoreSettings(
@@ -222,6 +230,7 @@ internal object WebDavSyncCoordinator {
     }
 
     private suspend fun syncFavorites(context: Context, uid: String): WebDavStatus {
+        ensureAccountOnly(uid)
         val revision = WebDavProfiles.revisions.value
         val profile = WebDavProfiles.read(context, uid) ?: throw WebDavException(WebDavError.INVALID_CONFIGURATION)
         val endpoint = profile.endpoint() ?: throw WebDavException(WebDavError.INVALID_CONFIGURATION)
@@ -266,7 +275,7 @@ internal object WebDavSyncCoordinator {
     }
 
     private fun ensureTarget(context: Context, uid: String, revision: Long?, wifiOnly: Boolean) {
-        ensureAccountOnly(uid)
+        WebDavScope.requireSettingsOwner(uid, AccountUtil.getUid())
         if (revision != null && revision != WebDavProfiles.revisions.value) {
             throw WebDavException(WebDavError.ACCOUNT_CHANGED)
         }

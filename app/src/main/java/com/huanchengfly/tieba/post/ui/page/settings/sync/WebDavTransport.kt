@@ -76,7 +76,11 @@ internal enum class WebDavCollection(val suffix: String) {
 }
 
 internal fun webDavFileName(uid: String, collection: WebDavCollection): String {
-    require(uid.length in 1..24 && uid.all { it in '0'..'9' })
+    if (uid == WebDavScope.LOCAL) {
+        require(collection == WebDavCollection.SETTINGS)
+        return "fluxtie-local-settings-v1.json"
+    }
+    require(WebDavScope.isAccount(uid))
     val ownerKey = uid.encodeUtf8().sha256().hex()
     return "fluxtie-$ownerKey-${collection.suffix}-v1.json"
 }

@@ -1,10 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="webdav_title">WebDAV 数据同步</string>
-    <string name="webdav_summary">在同一贴吧账号下，通过自选 WebDAV 服务同步收藏分类。可另外开启本地表情同步，将其图片上传到该服务。</string>
+    <string name="webdav_summary">无需登录即可备份设置与本地屏蔽规则；登录后可按账号同步收藏分类与本地表情。</string>
     <string name="webdav_sync_stickers">同时同步本地表情图片</string>
-    <string name="webdav_sign_in">登录后可按账号分别配置数据同步。</string>
-    <string name="webdav_sign_in_title">登录后可使用云端同步</string>
+    <string name="webdav_sign_in">收藏分类与本地表情按贴吧账号隔离。登录后可配置同步；设置与屏蔽规则请在「本地配置」中备份，无需登录。</string>
+    <string name="webdav_sign_in_title">登录后同步账号内容</string>
     <string name="webdav_sign_in_action">前往登录</string>
     <string name="webdav_not_configured">尚未配置连接</string>
     <string name="webdav_setup_hint">填写可写入的 WebDAV 目录，即可在设备间同步收藏分类。</string>
@@ -24,7 +24,7 @@
     <string name="webdav_user_name">WebDAV 用户名</string>
     <string name="webdav_password">WebDAV 密码或应用密码</string>
     <string name="webdav_password_saved">留空沿用当前连接的密码</string>
-    <string name="webdav_wifi_only">仅通过 Wi-Fi 同步</string>
+    <string name="webdav_wifi_only">仅通过 Wi-Fi 传输</string>
     <string name="webdav_automatic">应用在前台时自动同步</string>
     <string name="webdav_merge_hint">自动同步会等待变更稳定后再执行，只合并收藏分类与已开启的本地表情，不会自动上传或应用设置备份。删除不会跨设备传播，另一设备保留的数据可能重新出现。默认目录与既有文件名保持不变（坚果云可填 https://dav.jianguoyun.com/dav/）。选择你信任且可写入的 WebDAV 目录。</string>
     <string name="webdav_save">保存同步设置</string>
@@ -36,7 +36,7 @@
     <string name="webdav_last_success">上次成功时间（本机记录）：%1$s</string>
     <string name="webdav_test_connection">测试连接</string>
     <string name="webdav_testing_connection">正在测试连接…</string>
-    <string name="webdav_connection_ok">已连接该目录并验证账号身份；仅执行只读检查，未验证写入权限。</string>
+    <string name="webdav_connection_ok">已连接该目录并验证 WebDAV 凭据；仅执行只读检查，未验证写入权限。</string>
     <string name="webdav_remove">移除同步设置</string>
     <string name="webdav_remove_confirm">只移除本机连接配置，不删除本地收藏或服务器文件。</string>
     <string name="webdav_removed">已移除同步设置</string>
@@ -54,7 +54,7 @@
     <string name="webdav_account_changed">账号或连接配置已切换，本次操作已停止。</string>
     <string name="webdav_local_storage_error">无法读取或保存本机数据，请检查配置后重试。</string>
     <string name="webdav_settings_section">设置与屏蔽规则备份</string>
-    <string name="webdav_settings_card_summary">手动备份外观、浏览偏好、屏蔽规则与置顶贴吧，不参与自动同步。</string>
+    <string name="webdav_settings_card_summary">无需登录贴吧，手动备份外观、浏览偏好、屏蔽规则与置顶贴吧。连接与备份不随贴吧账号切换，不参与自动同步。</string>
     <string name="webdav_backup_short">备份到云端</string>
     <string name="webdav_restore_short">从云端恢复</string>
     <string name="webdav_show_details">备份范围与隐私</string>
@@ -70,4 +70,10 @@
     <string name="webdav_settings_restore_done">已恢复设置与屏蔽规则：应用 %1$d 项设置，合并 %2$d 条规则、%3$d 个置顶贴吧。</string>
     <string name="webdav_settings_restore_confirm_title">从 WebDAV 恢复设置？</string>
     <string name="webdav_settings_restore_confirm">将应用 %1$d 项设置，合并 %2$d 条屏蔽规则和 %3$d 个置顶贴吧。重复规则会跳过，其他本机数据保留。</string>
+    <string name="webdav_local_tab">本地配置</string>
+    <string name="webdav_account_tab">账号数据</string>
+    <string name="webdav_local_scope">设置和屏蔽规则属于本机配置，无需登录贴吧。此连接独立保存，只手动备份和恢复，不上传收藏、表情或登录凭据。</string>
+    <string name="webdav_transfer_section">传输偏好</string>
+    <string name="webdav_legacy_section">旧账号设置备份</string>
+    <string name="webdav_legacy_summary">保留从此账号原有云端设置备份恢复的入口。新的设置与屏蔽规则备份请在「本地配置」中操作；账号连接与既有收藏、表情文件保持独立。</string>
 </resources>

@@ -1,177 +1,251 @@
 <p align="center">
-  <img src="docs/images/logo.png?v=4.1.0" width="132" alt="FluxTie Logo" />
+  <img src="docs/images/logo.png" width="104" alt="FluxTie 应用图标" />
 </p>
 
 <h1 align="center">FluxTie</h1>
 
+<p align="center"><strong>为兴趣而生，也为阅读留白。</strong></p>
+<p align="center">非官方百度贴吧 Android 客户端 · 深入读帖 · 精准屏蔽 · 自主备份</p>
+
 <p align="center">
-  <strong>为兴趣而生</strong> —— 融合 Material 极简秩序与 Liquid Glass 液态光学质感的现代第三方贴吧客户端
+  <a href="https://github.com/makise2060/FluxTie/releases/latest"><img src="https://img.shields.io/github/v/release/makise2060/FluxTie?color=365f92&label=稳定版" alt="最新稳定版" /></a>
+  <a href="https://github.com/makise2060/FluxTie/releases"><img src="https://img.shields.io/github/v/release/makise2060/FluxTie?include_prereleases&color=557698&label=含%20Beta" alt="最新版本（含 Beta）" /></a>
+  <a href="https://developer.android.com/about/versions/marshmallow"><img src="https://img.shields.io/badge/Android-6.0%2B-365f92?logo=android&logoColor=white" alt="Android 6.0 及以上" /></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/License-GPL--3.0-557698" alt="GPL-3.0" /></a>
 </p>
 
 <p align="center">
-  <a href="https://github.com/makise2060/FluxTie/releases"><img src="https://img.shields.io/github/v/release/makise2060/FluxTie?color=2563eb&label=Release" alt="Release" /></a>
-  <a href="https://developer.android.com/studio/releases/platforms#6.0"><img src="https://img.shields.io/badge/Android-6.0%2B%20(API%2023%2B)-14b8a6?logo=android&logoColor=white" alt="Android" /></a>
-  <a href="https://kotlinlang.org"><img src="https://img.shields.io/badge/Kotlin-2.3-8b5cf6?logo=kotlin&logoColor=white" alt="Kotlin" /></a>
-  <a href="https://developer.android.com/jetpack/compose"><img src="https://img.shields.io/badge/Jetpack%20Compose-MaterialKolor-0ea5e9?logo=jetpackcompose&logoColor=white" alt="Jetpack Compose" /></a>
-  <a href="https://github.com/makise2060/FluxTie/blob/main/LICENSE"><img src="https://img.shields.io/badge/License-GPL--3.0-f43f5e?logo=gnu&logoColor=white" alt="License" /></a>
+  <a href="#功能一览">功能</a> ·
+  <a href="#界面预览">实机截图</a> ·
+  <a href="#备份与账号边界">备份说明</a> ·
+  <a href="#下载与安装">下载</a> ·
+  <a href="#构建与自检">构建</a> ·
+  <a href="#反馈与致谢">反馈</a>
 </p>
 
 <p align="center">
-  <a href="#图标体系与视觉语言">视觉图标</a> •
-  <a href="#核心特性">核心特性</a> •
-  <a href="#界面预览">界面预览</a> •
-  <a href="#相对原版的升级">升级对比</a> •
-  <a href="#下载与安装">下载安装</a> •
-  <a href="#构建指南">构建指南</a> •
-  <a href="#致谢">致谢</a>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/images/showcase_hero_dark.png" />
+    <source media="(prefers-color-scheme: light)" srcset="docs/images/showcase_hero.png" />
+    <img src="docs/images/showcase_hero.png" alt="FluxTie 当前界面：个人内容入口与帖子阅读工具" />
+  </picture>
 </p>
+
+**FluxTie** 以 Jetpack Compose 与 MaterialKolor 配色重构贴吧浏览体验：用楼层时间轴、帖内查找和连载阅读深入长帖，用本地规则减少不想看的内容，再把值得留下的帖子生成海报、归入收藏或保存到本机。液态玻璃底栏、明暗主题和统一控件服务于这些日常操作，而不只是装饰。
+
+项目基于 [HuanCheng65/TiebaLite](https://github.com/HuanCheng65/TiebaLite)，经 [zzc10086/TiebaLite](https://github.com/zzc10086/TiebaLite) 的 `4.0-dev` 分支持续深度重构。没有自建贴吧内容后端；应用 ID 为 `com.makise.fluxtie`，可与官方客户端及原版共存。
+
+> [!IMPORTANT]
+> 本文与截图对应当前 `main`，覆盖 1.6.0 系列以来的功能及后续界面改进。已发布测试版为 [v1.7.0-beta.1](https://github.com/makise2060/FluxTie/releases/tag/v1.7.0-beta.1)；`main` 中更新的个人页面、字号界面和免登录 WebDAV 本地备份等改进，不代表旧 APK 已包含。安装包以对应 Release 的说明为准。
 
 > [!WARNING]
-> 本项目仅供学习交流，不用于商业用途；它不是百度或贴吧的官方客户端，相关商标与内容权利归其权利人所有。
+> FluxTie 不是百度或贴吧的官方客户端。第三方发帖、回帖可能失败、要求验证码或导致账号受限；需要写入操作时建议使用官方客户端。首次启动及覆盖更新后会展示风险说明，可选择以后更新不再提示。项目仅供学习交流，相关商标与社区内容归其权利人所有。
 
-<p align="center">
-  <img src="docs/images/showcase_hero.png?v=4.1.0" alt="FluxTie Material × Liquid Glass 主视觉" />
-</p>
+## 功能一览
 
-## 项目简介
+### 深入读帖，而不只是翻页
 
-**FluxTie** fork 自 [HuanCheng65/TiebaLite](https://github.com/HuanCheng65/TiebaLite)，并以 [zzc10086/TiebaLite](https://github.com/zzc10086/TiebaLite) 的 `4.0-dev` 分支为基础持续深度重构。项目在完整保留贴吧客户端核心能力的基础上，以 **Jetpack Compose**、**MaterialKolor 动态色彩引擎**、**Liquid Glass 液态光学折射交互** 与现代 Android 工具链重新打磨视觉、动效与浏览体验。
+- **楼层时间轴**：拖动选择楼层、逐楼调整，直达首楼或实际末楼；不再用「跳页」代替楼层定位。筛选或热度阅读时，明确区分已加载范围。
+- **帖内查找**：搜索已加载的主楼、回帖与楼中楼文字，点结果回到对应位置。
+- **连载与续读**：楼主连载阅读、按楼层排列的目录、悬浮楼层导航、上次阅读位置续看；支持只看楼主、倒序和沉浸阅读。
+- **分组阅读工具**：跳楼层、查找与图片分享放在首排，阅读方式、分享与保存各归其位。
+- **Markdown 与统计**：可导出全部已加载内容，或仅导出已加载的楼主内容，图片保留原链；查看已加载范围内的参与人数、24 小时回复分布与热门楼层。
 
-- **纯净直连**：无自建内容后端，帖子、图片与私信等业务数据由客户端直连官方接口。
-- **独立共存**：应用 ID 为 `com.makise.fluxtie`，可与官方贴吧客户端及原版 TiebaLite 和平共存（因包名独立，从原版迁移需重新登录并按需配置）。
-- **透明更新**：应用内更新直连 GitHub Releases，支持更新日志预览、进度条与忽略当前版本，绝不后台静默强装。
+### 把帖子变成可分享、可保存的图片
 
-## 图标体系与视觉语言
+- **帖子海报**：包含 FluxTie 图标与名称、吧头像与吧名、帖子标题、主楼文字节选及最多三张配图、原帖链接和二维码。
+- **独立保存与分享**：预览中分别选择「保存到本地」或「系统分享」，无需借分享面板绕道保存；可切换浅色、深色海报。
+- **保存到相册**：较新系统写入 `Pictures/FluxTie`，较旧系统通过系统文件选择器保存。失败有明确反馈，不自动向联系人发送。
+- **大图与动图**：Sketch 加载、ZoomImage 缩放浏览，支持返回来源楼层和本楼配图批量保存；按解码结果校正动图标签，静图和单帧 GIF 不冒充动画。
+- **视频保存**：可直接下载的视频支持相册保存、进度、取消及重试；不支持保存 HLS/DASH 流媒体。
 
-FluxTie 将 **Material 极简几何秩序** 与 **Liquid Glass 液态光学折射质感** 融为一体，以贴吧「**主帖与回帖**」的对话意象打造出纯矢量 2.5D 图标体系，并收敛为克制耐看的 **浅色 / 暗色** 双模式：
+### 屏蔽和不感兴趣，做不同的事
 
-<p align="center">
-  <img src="docs/images/icon_matrix_showcase.png?v=4.1.0" alt="FluxTie Material × Liquid Glass 明暗双模图标体系" />
-</p>
+- **屏蔽指定贴吧**：帖子菜单直接保存本地规则；吧名包含、完整吧名和正则都可配置，不只依赖服务端推荐结果。
+- **不感兴趣**：独立裂心图标与主题色块，点开后再选择「重复」「旧闻」等原因，不把一级菜单挤成原因清单。
+- **黑白名单**：搜索、编辑、规则校验、命中原因、临时展开；白名单优先。支持 JSON 导出及合并恢复，重复规则跳过。
+- **严格本地屏蔽**：关闭时折叠命中内容，允许临时展开；开启后从列表隐藏，并拦截本客户端内通往已屏蔽贴吧及其帖子的链接。
+- **内容筛选**：统一多选面板过滤投票、带货、推广、抽奖、打分等帖子类型；可单独设置回帖等级折叠。
 
-- **主帖与回帖 · 弯月内收折射**：左上角陶瓷白主帖卡片与右下角通透液态玻璃回帖气泡错落交叠，交叠区采用物理感弯月内收折射曲线与几何月牙高光，在纯矢量下呈现清澈的光学景深。
-- **明暗双模直选**：
-  - **浅色标准（默认）**：钴蓝渐变底板（`#5B8FE6 → #2F57B0`）搭配陶瓷主卡与透亮玻璃气泡，清晰通透、百搭各类浅深壁纸；
-  - **暗色深邃**：深靛暮光底板（`#1E2E4F → #0F172A`）搭配莹蓝浮雕主卡与暗调折光玻璃，在暗色桌面与纯黑模式下依然轮廓分明。
-- **全链路像素同源**：外观设置预览、一屏 Bento 关于页与系统原生启动屏（含 Android 13+ 单色主题图标）均直接复用同一套原生 Adaptive Icon 矢量资源，克制无冗余、零视觉偏差。
+### 收藏、历史与离线，各有入口
 
-## 核心特性
+- **个人内容中心**：「我的」将账号身份、收藏、浏览记录和离线帖子分层呈现；设置与关于固定放在最后。
+- **收藏本地分类**：新建、重命名、置顶、排序、归类，按标题或吧名搜索已加载收藏；分类可独立导入、导出，不取消贴吧官方收藏。
+- **浏览记录**：搜索标题、作者或吧名，按「帖子记录 / 逛过的吧」及时间分组；清空需确认，空记录和搜索无结果不再显示白屏。
+- **离线帖子**：手动保存当前已加载正文与可下载图片，断网后从「我的」继续阅读。按保存时的账号分区存储，支持本地搜索；未保存的图片保留占位。
+- **图片缓存**：统一统计与删除范围，覆盖 Sketch、遗留图片目录及临时分享文件；等待清理完成后刷新占用，不删除相册图片、离线帖子或本地表情。
 
-<p align="center">
-  <img src="docs/images/feature_showcase.png?v=4.1.0" alt="FluxTie 核心特性" />
-</p>
+### 每天首次打开，后台开始签到
 
-- **Material × 液态玻璃明暗图标**：全新「主帖与回帖」弯月折射纯矢量图标，支持在「外观设置」一键切换浅色 / 暗色桌面图标；系统启动屏直连原生圆形图标，冷启动轻快直达首页。
-- **真悬浮液态玻璃底栏**：基于 `LayerBackdrop` 与胶囊 SDF 法线位移折射、边缘微色散及重力双峰高光打造的毛玻璃 Dock，整合搜索入口并支持按住跨槽橡皮筋拖拽与触感反馈；低版本 Android 自动优雅降级。
-- **MaterialKolor 种子配色引擎**：14 套预置种子色、HCT 自由取色器、9 种配色变体风格，完整支持浅色、深色、深邃灰、AMOLED 纯黑与 Android 12+ 系统壁纸动态取色。
-- **热榜体系与吧内热门**：话题榜单列卡片与分级名次徽章（No.1 强调色、2/3 容器色对、4+ 中性），话题详情大图 Hero 头卡随滚动收成粘性顶栏；服务端下发热门分区的吧自动多一栏「热门」，吧规与置顶可折叠成一行把首屏让给帖子。
-- **个人表情包云端同步**：收藏与 DIY 表情支持云端漫游同步，可在编辑器、帖子和楼中楼评论区原生渲染，支持长按放大预览。
-- **应用内更新与一屏 Bento 关于页**：GitHub Releases 检查支持稳定版 / Beta 预览版双渠道切换、日志预览、下载进度通知与已下载安装包复用直装；全新一屏 Bento 关于页直观收纳版本复制、更新中心、项目与反馈入口；设置项支持中文 / 全拼 / 首字母极速检索并直达分组。
-- **现代图片链路与消息直达**：全站以 Sketch 加载图片、ZoomImage 承载大图手势预览，保留缩略图占位与流畅过渡；点消息通知直接进入「消息」页，冷启动亦不回跳起始页。
+- **开启前先确认**：可选择每日自动签到，或仅签到这一次；未登录也可预先开启，登录后生效。
+- **每日首开触发**：后台为当前账号关注的贴吧签到，不用设置时间或额外允许定时唤醒；按账号与完整日期避免同日重复触发。
+- **首页实时状态**：显示「已签 / 未签 / 异常」，执行时有跑马灯边框与「自动签到中」提示；减弱动效时保留静态状态。
+- **异常与切号**：持久化进度、手动补签重试、切换账号时停止旧账号任务；跳过名单不计入统计。
+- **既有签到能力保留**：批量及逐吧签到、慢速模式、失败中止与跳过名单；后台运行仍受系统调度和网络条件影响。
+
+### 发帖、消息与多账号
+
+- **发帖编辑器**：目标吧、标题、正文、配图与操作栏分区；标题长度校验，清晰的发布、上传与发送状态，避免重复操作。
+- **草稿与配图**：标题按账号和贴吧保存，关闭保留草稿，清空需确认；图片预览、按位置移除、原图发送与富文本编辑保留。
+- **私信富内容**：图片、表情、语音和域名链接卡；会话分组、未联系会话折叠、屏蔽会话筛选、长按拉黑及本地关键词规则。
+- **点赞通知聚合**：按互动目标和日期合并展示，展开查看各条记录；通知点击直达对应消息入口。
+- **账号工具**：多账号切换、本人 Cookie 手动导入、按贴吧 UID 查找用户；首页和账号内容请求按当前账号隔离。
+
+### 视觉统一，设置也更好找
+
+- **明暗与种子配色**：14 个预置种子色、HCT 自定义取色、9 种配色风格、浅色 / 深色 / 深邃灰 / AMOLED 纯黑，支持系统壁纸取色。
+- **液态玻璃底栏**：独立搜索、按住拖拽切换、触感与选中反馈；可切回贴底导航，低版本或不支持运行时着色器时降级纯色表面。
+- **统一 Material 控件**：主色、表面、图标、菜单、前台反馈和空态统一；M2/M3 共用主题色板，深色模式不混入默认配色。
+- **字体大小**：分级滑杆、增减、阅读预览和恢复默认；明确保存后应用，直接返回不误改设置。
+- **设置分组与搜索**：浏览与显示、使用工具、应用管理；中文、拼音和首字母搜索直达归属页。关于保留开发者名片与关注入口，软件更新独立管理。
+- **适应设备**：推荐及关注流在足够宽的窗口支持列表与阅读分栏；桌面热榜小组件打开最近加载的榜单。原生系统启动屏不等待账号资料或网络首屏，支持减弱动效。
 
 ## 界面预览
 
-<div align="center">
+以下截图来自当前应用在 **已启动的 MuMu** 上实际运行，使用未登录状态及公开帖子；不是设计稿，也不是 AI 生成的界面。截图基线为 [应用代码 `4a3ea7f7`](https://github.com/makise2060/FluxTie/commit/4a3ea7f7)。主画廊随 GitHub 的明暗主题切换截图，点开图片可查看完整细节。
 
-| 一屏 Bento 关于页 | 动态流与悬浮底栏 | 沉浸式帖子页 |
+<table>
+  <tr>
+    <th>帖子阅读</th><th>分组阅读工具</th><th>图片海报</th>
+  </tr>
+  <tr>
+    <td><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/screenshots/thread-dark.png" /><img src="docs/images/screenshots/thread-light.png" width="240" alt="公开帖子阅读界面" /></picture></td>
+    <td><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/screenshots/tools-dark.png" /><img src="docs/images/screenshots/tools-light.png" width="240" alt="跳楼层、帖内查找与分享保存工具" /></picture></td>
+    <td><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/screenshots/poster-dark.png" /><img src="docs/images/screenshots/poster-light.png" width="240" alt="海报吧头像、二维码与独立保存分享操作" /></picture></td>
+  </tr>
+  <tr>
+    <th>我的内容</th><th>浏览记录</th><th>离线帖子</th>
+  </tr>
+  <tr>
+    <td><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/screenshots/my-dark.png" /><img src="docs/images/screenshots/my-light.png" width="240" alt="个人内容快捷入口和末尾设置关于" /></picture></td>
+    <td><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/screenshots/history-dark.png" /><img src="docs/images/screenshots/history-light.png" width="240" alt="按时间分组的帖子浏览记录" /></picture></td>
+    <td><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/screenshots/offline-dark.png" /><img src="docs/images/screenshots/offline-light.png" width="240" alt="保存的公开帖子与离线阅读入口" /></picture></td>
+  </tr>
+  <tr>
+    <th>外观与动效</th><th>设置中心</th><th>字号阅读预览</th>
+  </tr>
+  <tr>
+    <td><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/screenshots/appearance-dark.png" /><img src="docs/images/screenshots/appearance-light.png" width="240" alt="主题模式、深色样式和外观设置" /></picture></td>
+    <td><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/screenshots/settings-dark.png" /><img src="docs/images/screenshots/settings-light.png" width="240" alt="按使用场景组织的设置中心" /></picture></td>
+    <td><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/screenshots/font-dark.png" /><img src="docs/images/screenshots/font-light.png" width="240" alt="Material 字号调节与阅读预览" /></picture></td>
+  </tr>
+  <tr>
+    <th>内容屏蔽</th><th>WebDAV 本地备份</th><th>每日自动签到设置</th>
+  </tr>
+  <tr>
+    <td><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/screenshots/block-dark.png" /><img src="docs/images/screenshots/block-light.png" width="240" alt="内容筛选与严格本地屏蔽说明" /></picture></td>
+    <td><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/screenshots/webdav-backup-dark.png" /><img src="docs/images/screenshots/webdav-backup-light.png" width="240" alt="无需登录贴吧的设置与屏蔽规则备份" /></picture></td>
+    <td><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/screenshots/sign-dark.png" /><img src="docs/images/screenshots/sign-light.png" width="240" alt="每日首开自动签到与跳过名单设置" /></picture></td>
+  </tr>
+</table>
+
+<details>
+<summary>动态热榜与贴吧信息流</summary>
+
+| 动态热榜与悬浮底栏 | 贴吧信息流 |
+| :---: | :---: |
+| <picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/screenshots/explore-dark.png" /><img src="docs/images/screenshots/explore-light.png" width="260" alt="动态热榜和液态玻璃底栏" /></picture> | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/screenshots/forum-dark.png" /><img src="docs/images/screenshots/forum-light.png" width="260" alt="Android 吧的当前信息流界面" /></picture> |
+
+</details>
+
+<details>
+<summary>楼层时间轴、主题配色与发帖编辑器</summary>
+
+| 楼层时间轴 | 种子色与配色风格 | 发帖编辑器 |
 | :---: | :---: | :---: |
-| <img src="docs/images/preview_about.png?v=4.1.0" width="240" alt="一屏 Bento 关于页" /> | <img src="docs/images/preview_explore.png?v=4.1.0" width="240" alt="动态流与悬浮底栏" /> | <img src="docs/images/preview_thread.png?v=4.1.0" width="240" alt="沉浸式帖子页" /> |
-| **吧页信息流** | **外观与明暗图标** | **现代化设置主页** |
-| <img src="docs/images/preview_forum.png?v=4.1.0" width="240" alt="吧页信息流" /> | <img src="docs/images/preview_appearance.png?v=4.1.0" width="240" alt="外观与明暗图标" /> | <img src="docs/images/preview_settings.png?v=4.1.0" width="240" alt="现代化设置主页" /> |
+| <img src="docs/images/screenshots/floor-light.png" width="240" alt="无需输入页码的楼层时间轴" /> | <img src="docs/images/screenshots/palette-light.png" width="240" alt="当前主题配色与色彩预览" /> | <img src="docs/images/screenshots/composer-light.png" width="240" alt="在 MuMu 实际运行的发帖编辑器测试草稿" /> |
 
-</div>
+编辑器截图来自当前 APK 的设备回归，使用本地测试草稿演示输入层级，**未向贴吧发布内容**。其他截图中的帖子标题、作者与图片来自公开社区，仅用于界面展示。
 
-<p align="center">
-  <img src="docs/images/bento_grid_showcase.png?v=4.1.0" alt="FluxTie 设计美学与现代工程架构看板" />
-</p>
+</details>
 
-## 相对原版的升级
+## 备份与账号边界
 
-| 维度 | 原版 TiebaLite | FluxTie |
-| --- | --- | --- |
-| 图标与视觉 | 既有 View/XML 风格与传统图标 | Material × Liquid Glass 弯月折射纯矢量图标（浅色 / 暗色双模 + 系统单色适配） |
-| 主题系统 | 固定主题列表，部分调整不够即时 | MaterialKolor 种子色引擎，14 个预置色、9 种风格与实时预览 |
-| 深色体验 | 深色模式能力较基础 | 浅色、深色、深邃灰、AMOLED 纯黑及 Android 12+ 系统动态取色 |
-| 底部导航 | 传统贴底导航栏 | 可开关的 SDF 透镜悬浮液态玻璃 Dock，整合搜索并支持拖拽切换与触感反馈 |
-| 启动体验 | 传统启动页等待 | 原生系统启动屏（明暗圆形图标），零多余开屏动画、轻快直达 |
-| 关于与更新 | 基础文本信息、手动下载安装 | 一屏 Bento 关于页 + GitHub Releases 稳定/Beta 双渠道检查、下载、安装与版本忽略 |
-| 图片体验 | 传统图片加载与查看 | Sketch 加载、缩略图占位、crossfade 与 ZoomImage 大图预览 |
-| 表情能力 | 基础表情与收藏 | 收藏 / DIY 云端同步、编辑器渲染、长按预览与帖子评论展示 |
-| 工具链 | AGP 8.13、Gradle 8.14、compileSdk 36 | AGP 9.4、Gradle 9.7、Kotlin 2.3、compileSdk / targetSdk 37 |
-| 应用共存 | `com.huanchengfly.tieba.post` | `com.makise.fluxtie`，可与原版和官方客户端共存 |
+**本机配置不等于贴吧账号内容。** WebDAV 页面分开提供两类操作：
 
-> 签到、多账号、发帖回帖、收藏、屏蔽、浏览记录、内置日志查看器等上游经典能力均完整保留，并在新界面中持续统一交互与视觉。
+| 功能 | 是否需要登录贴吧 | 内容与行为 |
+| --- | :---: | --- |
+| WebDAV「本地配置」 | 不需要 | 独立保存服务器连接，手动备份或恢复白名单设置、屏蔽规则和置顶贴吧；不随贴吧账号切换 |
+| WebDAV「账号数据」 | 需要 | 按账号合并收藏分类，可另行开启本地表情图片同步；保留旧账号设置备份的恢复入口 |
+| 本地 JSON 备份 | 基础配置不需要 | 可选加入文字草稿、浏览记录和当前账号收藏分类；恢复前预览，现有非空草稿不覆盖 |
+| 屏蔽规则 JSON | 不需要 | 导出黑白名单，导入时校验并合并，重复项跳过 |
+| 离线帖子 | 不强制登录 | 只保存已加载的正文与可下载图片，按保存时的账号分区或未登录分区查看 |
+
+- WebDAV 仅支持你配置的 **HTTPS 目录**；测试连接执行只读检查，不保证目录具有写入权限。
+- 本地配置连接与账号同步连接独立，不自动复制密码。服务器设置文件使用 `fluxtie-local-settings-v1.json`；账号内容保留各自既有文件名。
+- **同步不是删除镜像**：收藏分类及本地表情按合并策略处理，删除不会跨设备传播；另一设备保留的内容可能再次出现。
+- 设置备份为未加密 JSON，只上传白名单配置与规则，**不包含 Cookie、贴吧登录凭据、WebDAV 密码、私信、草稿或浏览历史**。请使用可信目录，分享本地备份前检查所选内容。
+- 自动同步只处理已开启的账号内容，不自动上传或应用设置备份。
 
 ## 下载与安装
 
-1. 前往 [Releases](https://github.com/makise2060/FluxTie/releases) 下载最新 APK。
-2. 系统要求：**Android 6.0（API 23）及以上**。
-3. `v1.0.3` 起发布签名已统一，后续版本可直接覆盖升级；**`v1.0.2` 及更早版本升级前需先卸载**。
-4. FluxTie 包名独立，可直接与官方贴吧及原版 TiebaLite 共存安装。
+- [稳定版](https://github.com/makise2060/FluxTie/releases/latest)：适合优先稳定使用。
+- [Beta 预览版与全部发布](https://github.com/makise2060/FluxTie/releases)：查看新功能及对应版本说明。当前测试版为 [v1.7.0-beta.1](https://github.com/makise2060/FluxTie/releases/tag/v1.7.0-beta.1)。
+- 系统要求 **Android 6.0 / API 23 及以上**。同签名版本可覆盖安装；从早期签名不兼容版本迁移前，请先备份，勿盲目卸载。
+- 应用内「设置 → 软件更新」支持稳定 / Beta 渠道、更新说明、进度通知及忽略当前版本；后台下载可选，安装仍需系统确认。
+- `main` 是持续开发分支。README 截图的界面更新会随后续安装包发布，不通过修改 README 自动更新已安装应用。
 
-CI 会基于 `v*` tag 自动构建 Release APK 并上传；完整更新日志请以对应 Release 页面为准。
+## 构建与自检
 
-## 构建指南
-
-环境要求：**JDK 21**（或 JDK 17+）、Android SDK 与可执行 Gradle Wrapper。
+使用 **JDK 21、Android SDK 37** 和仓库中的 Gradle Wrapper。SDK 路径由本机 `local.properties` 的 `sdk.dir` 指定。
 
 ```bash
 git clone https://github.com/makise2060/FluxTie.git
 cd FluxTie
 ./gradlew assembleDebug
+./gradlew testDebugUnitTest
 ```
 
-Debug APK 默认输出路径：
+调试 APK：
 
 ```text
 app/build/outputs/apk/debug/FluxTie-v{version}.apk
 ```
 
-本地 SDK 路径通过 `local.properties` 中的 `sdk.dir` 指定；Release 构建会自动启用 R8 代码优化与资源收缩。
+Windows 使用 `gradlew.bat`；Gradle 缓存和代码尽量保持在同一磁盘。构建 Release 使用 `assembleRelease`，正式发布需配置自己的签名；不要提交密钥、口令或 `local.properties`。
 
-## 技术栈
+| 层面 | 当前实现 |
+| --- | --- |
+| UI 与配色 | Jetpack Compose、M2/M3 共用 MaterialKolor 色板、液态玻璃 Dock |
+| 架构 | 手写 MVI、Hilt、KSP、统一 MotionTokens |
+| 网络协议 | Retrofit、OkHttp、Wire / Protobuf；无自建贴吧内容后端 |
+| 本地数据 | Room v42、DataStore、kotlinx.serialization |
+| 图片 | Sketch、ZoomImage |
+| 工具链 | Kotlin 2.3.21、AGP 9.4、Gradle 9.7、compileSdk / targetSdk 37 |
 
-- **语言与工具链**：Kotlin 2.3、AGP 9.4、Gradle 9.7、compileSdk / targetSdk 37
-- **UI 与主题**：Jetpack Compose（Material 2 组件基座 + MaterialKolor 动态配色）
-- **架构与依赖注入**：手写 MVI、Hilt、KSP、统一 `MotionTokens` 动效体系
-- **网络与协议**：Retrofit、OkHttp、Wire（Protobuf）
-- **持久化与序列化**：Room（v42）、DataStore、kotlinx.serialization
-- **图片链路**：Sketch、ZoomImage
+## 隐私与使用说明
 
-## 开源边界与安全说明
+浏览、搜索、媒体、登录和写入会向对应的贴吧服务发送必要请求；更新检查连接 GitHub，WebDAV 只连接你明确配置的服务器。设置、规则、草稿、历史与离线内容保存在本机。没有自建用户数据收集后端，**不意味着应用完全不联网或不保存数据**。
 
-- 本仓库不提供贴吧内容镜像，也不收集任何用户与帖子数据；登录与业务请求均由客户端直连相应服务。
-- 应用更新、发布说明与安装包均来自 GitHub Releases。
-- 请勿将本项目用于冒充官方客户端、抓取滥用、骚扰他人或其他违反服务条款与法律法规的用途。
-- 源码基于 GPL-3.0 协议开源；使用、修改与分发时请遵守上游协议、第三方资源许可及本项目的学习交流声明。
+首次使用展示联网、存储与权限说明。诊断默认关闭、不会自动上传；需要排查时可查看应用日志、导出结构化诊断或复制反馈模板。请勿在 Issues、截图或备份附件中公开 Cookie、密码、私信与其他个人资料。
 
-## Linux.do 致谢
+## 反馈与致谢
+
+- 问题与建议：[GitHub Issues](https://github.com/makise2060/FluxTie/issues)。请附版本、设备、系统、复现步骤及脱敏日志；未解决反馈与新功能建议分开讨论。
+- 项目源码：[makise2060/FluxTie](https://github.com/makise2060/FluxTie)。欢迎 Star、审阅和贡献。
+- 感谢 [Linux.do](https://linux.do/) 社区的试用、设计讨论与持续反馈。
 
 <p align="center">
-  <img src="docs/images/linuxdo_thanks.png?v=4.1.0" alt="感谢 Linux.do 社区" />
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/images/screenshots/about-dark.png" />
+    <img src="docs/images/screenshots/about-light.png" width="260" alt="保留开发者名片和关注入口的当前关于页" />
+  </picture>
 </p>
 
-FluxTie 的开发与迭代离不开 [Linux.do](https://linux.do/) 社区。感谢分享搞机经验、讨论设计方向、试用开发版并反馈问题的每一位朋友；你们的真诚、友善、团结与专业，让这个项目得以持续完善。
+感谢 [HuanCheng65/TiebaLite](https://github.com/HuanCheng65/TiebaLite) 原作、[zzc10086/TiebaLite](https://github.com/zzc10086/TiebaLite) 分支、[FluxDo](https://github.com/Lingyan000/fluxdo) 的设计启发，以及 [aiotieba](https://github.com/Starry-OvO/aiotieba) / [tbclient.protobuf](https://github.com/n0099/tbclient.protobuf) 的协议研究。
 
-## 致谢
-
-- [HuanCheng65/TiebaLite](https://github.com/HuanCheng65/TiebaLite)：原作。
-- [zzc10086/TiebaLite](https://github.com/zzc10086/TiebaLite)：本项目所基于的 `4.0-dev` 分支。
-- [Lingyan000/fluxdo](https://github.com/Lingyan000/fluxdo)：外观与界面设计参考。
-- [aiotieba](https://github.com/Starry-OvO/aiotieba) 与 [tbclient.protobuf](https://github.com/n0099/tbclient.protobuf)：贴吧协议研究参考。
-
-## Star History
-
+<details>
+<summary>Star History</summary>
 <p align="center">
   <a href="https://star-history.com/#makise2060/FluxTie&Date">
     <picture>
       <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/svg?repos=makise2060/FluxTie&type=Date&theme=dark" />
-      <source media="(prefers-color-scheme: light)" srcset="https://api.star-history.com/svg?repos=makise2060/FluxTie&type=Date" />
-      <img alt="Star History Chart" src="https://api.star-history.com/svg?repos=makise2060/FluxTie&type=Date" />
+      <img src="https://api.star-history.com/svg?repos=makise2060/FluxTie&type=Date" alt="FluxTie Star History" />
     </picture>
   </a>
 </p>
+</details>
 
 ## License
 
-[GPL-3.0](LICENSE) © 原作者及 FluxTie 贡献者。
+[GPL-3.0](LICENSE)。修改与分发请遵守上游协议及第三方资源许可。

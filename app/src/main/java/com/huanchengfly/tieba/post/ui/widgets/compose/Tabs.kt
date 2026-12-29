@@ -399,7 +399,7 @@ fun PagerTabIndicator(
     tabPositions: List<TabPosition>,
 ) {
     if (tabPositions.isNotEmpty()) {
-        val tabWidth = 16.dp
+        val tabWidth = 28.dp
         val currentPage = minOf(tabPositions.lastIndex, pagerState.currentPage)
         val currentTab = tabPositions[currentPage]
         val prevTab = tabPositions.getOrNull(currentPage - 1)
@@ -422,7 +422,7 @@ fun PagerTabIndicator(
                 .fillMaxWidth()
                 .wrapContentSize(Alignment.BottomStart)
                 .offset(x = indicatorOffset, y = (-8).dp)
-                .width(16.dp)
+                .width(tabWidth)
                 .height(3.dp)
                 .clip(RoundedCornerShape(100))
                 .background(color = LocalContentColor.current)
@@ -436,7 +436,7 @@ fun TabIndicator(
     tabPositions: List<TabPosition>
 ) {
     if (tabPositions.isNotEmpty()) {
-        val tabIndicatorWidth = 16.dp
+        val tabIndicatorWidth = 28.dp
         val currentTab = tabPositions[selectedTabIndex]
         val currentTabLeft = currentTab.left + (currentTab.width / 2 - tabIndicatorWidth / 2)
         val animatedIndicatorOffset by animateDpAsState(targetValue = currentTabLeft)

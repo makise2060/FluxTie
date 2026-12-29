@@ -1,5 +1,8 @@
 package com.huanchengfly.tieba.post.ui.page.main
 
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.graphics.ExperimentalAnimationGraphicsApi
 import androidx.compose.animation.graphics.res.rememberAnimatedVectorPainter
 import androidx.compose.animation.graphics.vector.AnimatedImageVector
@@ -37,6 +40,7 @@ import androidx.compose.material.icons.rounded.Search
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
@@ -44,6 +48,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.Measurable
 import androidx.compose.ui.layout.layoutId
@@ -55,9 +61,10 @@ import androidx.compose.ui.unit.offset
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.util.fastForEachIndexed
 import com.huanchengfly.tieba.post.R
+import com.huanchengfly.tieba.post.ui.common.anim.LocalReducedMotion
+import com.huanchengfly.tieba.post.ui.common.anim.MotionTokens
 import com.huanchengfly.tieba.post.ui.common.theme.compose.ExtendedColors
 import com.huanchengfly.tieba.post.ui.common.theme.compose.ExtendedTheme
-import com.huanchengfly.tieba.post.ui.common.theme.compose.White
 import com.huanchengfly.tieba.post.ui.utils.MainNavigationContentPosition
 import com.huanchengfly.tieba.post.ui.widgets.compose.AccountNavIcon
 import com.huanchengfly.tieba.post.ui.widgets.compose.Avatar
@@ -228,11 +235,9 @@ fun NavigationDrawerContent(
                         label = { Text(text = navigationItem.title(index == currentPosition)) },
                         icon = {
                             Box {
-                                Icon(
-                                    painter = rememberAnimatedVectorPainter(
-                                        animatedImageVector = navigationItem.icon(),
-                                        atEnd = index == currentPosition
-                                    ),
+                                NavigationItemIcon(
+                                    item = navigationItem,
+                                    selected = index == currentPosition,
                                     contentDescription = navigationItem.title(index == currentPosition),
                                     modifier = Modifier.size(24.dp),
                                 )
@@ -240,14 +245,14 @@ fun NavigationDrawerContent(
                                     Text(
                                         textAlign = TextAlign.Center,
                                         fontSize = 10.sp,
-                                        color = White,
+                                        color = ExtendedTheme.colors.onPrimary,
                                         text = navigationItem.badgeText ?: "",
                                         modifier = Modifier
                                             .size(14.dp)
                                             .clip(CircleShape)
                                             .align(Alignment.TopEnd)
                                             .background(
-                                                color = MaterialTheme.colors.secondary,
+                                                color = ExtendedTheme.colors.primary,
                                                 shape = CircleShape
                                             ),
                                     )
@@ -352,11 +357,9 @@ fun NavigationRail(
                     },
                     icon = {
                         Box {
-                            Icon(
-                                painter = rememberAnimatedVectorPainter(
-                                    animatedImageVector = navigationItem.icon(),
-                                    atEnd = index == currentPosition
-                                ),
+                            NavigationItemIcon(
+                                item = navigationItem,
+                                selected = index == currentPosition,
                                 contentDescription = navigationItem.title(index == currentPosition),
                                 modifier = Modifier.size(16.dp),
                             )
@@ -364,14 +367,14 @@ fun NavigationRail(
                                 Text(
                                     textAlign = TextAlign.Center,
                                     fontSize = 10.sp,
-                                    color = White,
+                                    color = ExtendedTheme.colors.onPrimary,
                                     text = navigationItem.badgeText ?: "",
                                     modifier = Modifier
                                         .size(14.dp)
                                         .clip(CircleShape)
                                         .align(Alignment.TopEnd)
                                         .background(
-                                            color = MaterialTheme.colors.secondary,
+                                            color = ExtendedTheme.colors.primary,
                                             shape = CircleShape
                                         ),
                                 )
@@ -430,11 +433,9 @@ fun BottomNavigation(
                     },
                     icon = {
                         Box {
-                            Icon(
-                                painter = rememberAnimatedVectorPainter(
-                                    animatedImageVector = navigationItem.icon(),
-                                    atEnd = selected,
-                                ),
+                            NavigationItemIcon(
+                                item = navigationItem,
+                                selected = selected,
                                 contentDescription = null,
                                 modifier = Modifier.size(24.dp),
                             )
@@ -442,14 +443,14 @@ fun BottomNavigation(
                                 Text(
                                     textAlign = TextAlign.Center,
                                     fontSize = 10.sp,
-                                    color = White,
+                                    color = ExtendedTheme.colors.onPrimary,
                                     text = navigationItem.badgeText ?: "",
                                     modifier = Modifier
                                         .size(14.dp)
                                         .clip(CircleShape)
                                         .align(Alignment.TopEnd)
                                         .background(
-                                            color = MaterialTheme.colors.secondary,
+                                            color = ExtendedTheme.colors.primary,
                                             shape = CircleShape
                                         ),
                                 )
@@ -457,7 +458,7 @@ fun BottomNavigation(
                         }
                     },
                     label = { BottomNavigationLabel(navigationItem.title(selected)) },
-                    selectedContentColor = MaterialTheme.colors.secondary,
+                    selectedContentColor = ExtendedTheme.colors.primary,
                     unselectedContentColor = themeColors.unselected,
                 )
             }
@@ -473,10 +474,24 @@ private fun BottomNavigationLabel(label: String) {
 @Immutable
 data class NavigationItem @OptIn(ExperimentalAnimationGraphicsApi::class) constructor(
     val id: String,
-    val icon: @Composable () -> AnimatedImageVector,
+    val icon: (@Composable () -> AnimatedImageVector)? = null,
     val title: @Composable (selected: Boolean) -> String,
     val badge: Boolean = false,
     val badgeText: String? = null,
     val onClick: (() -> Unit)? = null,
     val content: @Composable () -> Unit = {},
+    val materialIcon: ImageVector? = null,
 )
+
+@OptIn(ExperimentalAnimationGraphicsApi::class)
+@Composable
+internal fun NavigationItemIcon(item: NavigationItem, selected: Boolean, contentDescription: String?, modifier: Modifier = Modifier) {
+    val vector = item.materialIcon
+    if (vector != null) {
+        val reducedMotion = LocalReducedMotion.current
+        val scale by animateFloatAsState(if (selected) 1.08f else 1f, animationSpec = if (reducedMotion) snap() else tween(MotionTokens.DurationFast, easing = MotionTokens.EasingStandard), label = "NavigationIconScale")
+        Icon(vector, contentDescription, modifier.graphicsLayer { scaleX = scale; scaleY = scale })
+    } else {
+        Icon(rememberAnimatedVectorPainter(checkNotNull(item.icon).invoke(), selected), contentDescription, modifier)
+    }
+}

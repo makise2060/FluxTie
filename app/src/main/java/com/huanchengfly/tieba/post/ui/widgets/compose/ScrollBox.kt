@@ -32,7 +32,7 @@ private fun TwoFloats(width: Float, height: Float) = androidx.compose.ui.geometr
 fun UniversalScrollBox(
     modifier: Modifier = Modifier,
     scrollBarStroke: Dp = 2.dp,
-    scrollBarColor: Color = MaterialTheme.colors.secondary.copy(alpha = 0.5F),
+    scrollBarColor: Color = MaterialTheme.colors.primary.copy(alpha = 0.5F),
     content: @Composable () -> Unit
 ) {
     Box(

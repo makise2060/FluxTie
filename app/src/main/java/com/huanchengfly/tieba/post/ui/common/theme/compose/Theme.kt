@@ -15,7 +15,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.graphics.takeOrElse
 import androidx.compose.ui.platform.LocalContext
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
@@ -30,8 +30,8 @@ import com.huanchengfly.tieba.post.ui.common.anim.rememberSystemAnimationsEnable
 import com.huanchengfly.tieba.post.utils.DEFAULT_SEED_COLOR
 import com.huanchengfly.tieba.post.utils.ThemeUtil
 import com.huanchengfly.tieba.post.utils.appPreferences
-import com.huanchengfly.tieba.post.utils.parseColorHexOrNull
 import com.huanchengfly.tieba.post.utils.compose.darken
+import com.huanchengfly.tieba.post.utils.parseColorHexOrNull
 import com.materialkolor.PaletteStyle
 import com.materialkolor.dynamicColorScheme
 
@@ -79,35 +79,46 @@ val LocalExtendedColors = staticCompositionLocalOf {
     )
 }
 
+internal fun ExtendedColors.withSurfaceContainers(): ExtendedColors = copy(
+    primaryContainer = primaryContainer.takeOrElse { primary.copy(alpha = 0.12f) },
+    onPrimaryContainer = onPrimaryContainer.takeOrElse { primary },
+    secondaryContainer = secondaryContainer.takeOrElse { accent.copy(alpha = 0.12f) },
+    onSecondaryContainer = onSecondaryContainer.takeOrElse { accent },
+)
+
 
 @SuppressLint("ConflictingOnColor")
 fun getColorPalette(
     darkTheme: Boolean,
     extendedColors: ExtendedColors
 ): Colors {
-    val primaryColor = extendedColors.accent
-    val secondaryColor = extendedColors.primary
+    val primaryColor = extendedColors.primary
+    val secondaryColor = extendedColors.accent
     return if (darkTheme) {
         darkColors(
             primary = primaryColor,
             primaryVariant = primaryColor.darken(),
+            onPrimary = extendedColors.onPrimary,
             secondary = secondaryColor,
-            secondaryVariant = Color(0xFF3F310A),
-            onSecondary = Color(0xFFFFFFFF),
+            secondaryVariant = secondaryColor.darken(),
+            onSecondary = extendedColors.onAccent,
             background = extendedColors.background,
             onBackground = extendedColors.text,
             surface = extendedColors.card,
+            onSurface = extendedColors.text,
         )
     } else {
         lightColors(
             primary = primaryColor,
             primaryVariant = primaryColor.darken(),
+            onPrimary = extendedColors.onPrimary,
             secondary = secondaryColor,
-            secondaryVariant = Color(0xFF000000),
-            onSecondary = Color(0xFFFFFFFF),
+            secondaryVariant = secondaryColor.darken(),
+            onSecondary = extendedColors.onAccent,
             background = extendedColors.background,
             onBackground = extendedColors.text,
             surface = extendedColors.card,
+            onSurface = extendedColors.text,
         )
     }
 }
@@ -585,10 +596,11 @@ fun TiebaLiteTheme(
         else -> getThemeColorForTheme(theme)
     }
     // 设置界面背景图后，页面底色透明，让背景图从内容层下方透出（卡片仍保持不透明）
+    val surfaceColors = remember(baseColors) { baseColors.withSurfaceContainers() }
     val extendedColors = if (backgroundImagePath.isNotBlank()) {
-        baseColors.copy(background = Color.Transparent)
+        surfaceColors.copy(background = Color.Transparent)
     } else {
-        baseColors
+        surfaceColors
     }
 
     val colors = getColorPalette(isDarkColorPalette, extendedColors)

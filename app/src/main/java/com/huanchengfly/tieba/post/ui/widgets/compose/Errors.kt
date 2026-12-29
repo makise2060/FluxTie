@@ -3,7 +3,6 @@ package com.huanchengfly.tieba.post.ui.widgets.compose
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.requiredWidthIn
@@ -20,10 +19,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import com.airbnb.lottie.compose.LottieAnimation
-import com.airbnb.lottie.compose.LottieCompositionSpec
-import com.airbnb.lottie.compose.LottieConstants
-import com.airbnb.lottie.compose.rememberLottieComposition
 import com.huanchengfly.tieba.post.R
 import com.huanchengfly.tieba.post.api.retrofit.exception.NoConnectivityException
 import com.huanchengfly.tieba.post.api.retrofit.exception.TiebaApiException
@@ -33,6 +28,8 @@ import com.huanchengfly.tieba.post.api.retrofit.exception.getErrorMessage
 import com.huanchengfly.tieba.post.arch.BaseComposeActivity.Companion.LocalWindowSizeClass
 import com.huanchengfly.tieba.post.ui.common.theme.compose.ExtendedTheme
 import com.huanchengfly.tieba.post.ui.common.windowsizeclass.WindowWidthSizeClass
+import com.huanchengfly.tieba.post.ui.page.LocalNavigator
+import com.huanchengfly.tieba.post.ui.page.destinations.LoginPageDestination
 import com.huanchengfly.tieba.post.ui.widgets.compose.states.StateScreenScope
 
 @Composable
@@ -73,7 +70,7 @@ fun TipScreen(
                 title()
             }
             ProvideTextStyle(
-                value = MaterialTheme.typography.body1.copy(
+                value = MaterialTheme.typography.body2.copy(
                     color = ExtendedTheme.colors.textSecondary,
                     textAlign = TextAlign.Center
                 )
@@ -104,7 +101,12 @@ fun StateScreenScope.ErrorScreen(
             error = it,
             modifier = modifier,
             actions = {
-                if (showReload && canReload) {
+                if (showReload && it is TiebaNotLoggedInException) {
+                    val navigator = LocalNavigator.current
+                    Button(onClick = { navigator.navigate(LoginPageDestination) }) {
+                        Text(stringResource(R.string.button_login))
+                    }
+                } else if (showReload && canReload) {
                     Button(onClick = { reload() }) {
                         Text(text = stringResource(id = R.string.btn_reload))
                     }
@@ -148,102 +150,24 @@ fun ErrorTipScreen(
     appendMessage: @Composable (ColumnScope.() -> Unit) = {},
     actions: @Composable (ColumnScope.() -> Unit) = {},
 ) {
-    TipScreen(
-        title = {
-            when (errorType) {
-                ErrorType.NETWORK -> {
-                    Text(text = stringResource(id = R.string.title_no_internet_connectivity))
-                }
-
-                ErrorType.SERVER -> {
-                    Text(text = stringResource(id = R.string.title_api_error))
-                }
-
-                ErrorType.UNKNOWN -> {
-                    Text(text = stringResource(id = R.string.title_unknown_error))
-                }
-
-                ErrorType.NOT_LOGGED_IN -> {
-                    Text(text = stringResource(id = R.string.title_not_logged_in))
-                }
-            }
+    EmptyState(
+        title = stringResource(when (errorType) {
+            ErrorType.NETWORK -> R.string.title_no_internet_connectivity
+            ErrorType.SERVER -> R.string.title_api_error
+            ErrorType.UNKNOWN -> R.string.title_unknown_error
+            ErrorType.NOT_LOGGED_IN -> R.string.title_not_logged_in
+        }),
+        subtitle = when (errorType) {
+            ErrorType.NETWORK -> stringResource(R.string.message_no_internet_connectivity, errorMessage)
+            ErrorType.SERVER -> errorMessage + errorCode?.let { " ($it)" }.orEmpty()
+            ErrorType.UNKNOWN -> stringResource(R.string.message_unknown_error)
+            ErrorType.NOT_LOGGED_IN -> stringResource(R.string.message_not_logged_in)
         },
+        illustration = if (errorType == ErrorType.NOT_LOGGED_IN) EmptyIllustration.Astronaut else EmptyIllustration.Box,
         modifier = modifier,
-        image = {
-            when (errorType) {
-                ErrorType.NETWORK -> {
-                    val composition by rememberLottieComposition(LottieCompositionSpec.RawRes(R.raw.lottie_no_internet))
-                    LottieAnimation(
-                        composition = composition,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .aspectRatio(2f)
-                    )
-                }
-
-                ErrorType.SERVER -> {
-                    val composition by rememberLottieComposition(LottieCompositionSpec.RawRes(R.raw.lottie_error))
-                    LottieAnimation(
-                        composition = composition,
-                        iterations = LottieConstants.IterateForever,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .aspectRatio(2f)
-                    )
-                }
-
-                ErrorType.UNKNOWN -> {
-                    val composition by rememberLottieComposition(LottieCompositionSpec.RawRes(R.raw.lottie_bug_hunting))
-                    LottieAnimation(
-                        composition = composition,
-                        iterations = LottieConstants.IterateForever,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .aspectRatio(2f)
-                    )
-                }
-
-                ErrorType.NOT_LOGGED_IN -> {
-                    val composition by rememberLottieComposition(LottieCompositionSpec.RawRes(R.raw.lottie_astronaut))
-                    LottieAnimation(
-                        composition = composition,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .aspectRatio(2f)
-                    )
-                }
-            }
+        actions = {
+            ProvideTextStyle(MaterialTheme.typography.body2.copy(color = ExtendedTheme.colors.textSecondary, textAlign = TextAlign.Center)) { appendMessage() }
+            actions()
         },
-        message = {
-            Column(
-                horizontalAlignment = Alignment.CenterHorizontally
-            ) {
-                when (errorType) {
-                    ErrorType.NETWORK -> {
-                        Text(
-                            text = stringResource(
-                                id = R.string.message_no_internet_connectivity,
-                                errorMessage
-                            )
-                        )
-                    }
-
-                    ErrorType.SERVER -> {
-                        val errorCodeText = "($errorCode)".takeIf { errorCode != null }.orEmpty()
-                        Text(text = "$errorMessage$errorCodeText")
-                    }
-
-                    ErrorType.UNKNOWN -> {
-                        Text(text = stringResource(id = R.string.message_unknown_error))
-                    }
-
-                    ErrorType.NOT_LOGGED_IN -> {
-                        Text(text = stringResource(id = R.string.message_not_logged_in))
-                    }
-                }
-                appendMessage()
-            }
-        },
-        actions = actions
     )
 }

@@ -72,8 +72,8 @@ fun DialogScope.DialogPositiveButton(
             .fillMaxWidth(),
         shape = RoundedCornerShape(100),
         colors = ButtonDefaults.textButtonColors(
-            backgroundColor = MaterialTheme.colors.secondary,
-            contentColor = MaterialTheme.colors.onSecondary
+            backgroundColor = ExtendedTheme.colors.primary,
+            contentColor = ExtendedTheme.colors.onPrimary
         ),
     ) {
         Text(
@@ -291,6 +291,7 @@ fun PromptDialog(
             }
             OutlinedTextField(
                 value = textVal,
+                shape = RoundedCornerShape(20.dp),
                 onValueChange = {
                     if (onValueChange.invoke(it, textVal)) textVal = it
                 },

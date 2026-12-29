@@ -2,12 +2,12 @@ package com.huanchengfly.tieba.post.ui.widgets.compose
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.LocalIndication
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.ButtonColors
@@ -41,22 +41,22 @@ fun Button(
     border: BorderStroke? = null,
     colors: ButtonColors = ButtonDefaults.buttonColors(
         backgroundColor = ExtendedTheme.colors.primary,
-        contentColor = ExtendedTheme.colors.onAccent
+        contentColor = ExtendedTheme.colors.onPrimary
     ),
     contentPadding: PaddingValues = ButtonDefaults.ContentPadding,
     content: @Composable RowScope.() -> Unit
 ) {
     val contentColor by colors.contentColor(enabled)
     Surface(
-        modifier = Modifier
+        modifier = modifier
+            .defaultMinSize(minWidth = 64.dp, minHeight = 48.dp)
             .clip(shape)
             .debounceClickable(
                 onClick = onClick,
                 enabled = enabled,
                 interactionSource = interactionSource,
                 indication = LocalIndication.current
-            )
-            .then(modifier),
+            ),
         shape = shape,
         color = colors.backgroundColor(enabled).value,
         contentColor = contentColor.copy(alpha = 1f),

@@ -1,7 +1,6 @@
 package com.huanchengfly.tieba.post.ui.widgets.compose
 
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.graphics.res.rememberAnimatedVectorPainter
 import androidx.compose.animation.core.EaseOut
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
@@ -69,18 +68,26 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.util.fastCoerceIn
 import androidx.compose.ui.util.lerp
-import com.huanchengfly.tieba.post.ui.common.theme.compose.ExtendedColors
 import com.huanchengfly.tieba.post.R
 import com.huanchengfly.tieba.post.ui.common.anim.LocalReducedMotion
+import com.huanchengfly.tieba.post.ui.common.theme.compose.ExtendedColors
 import com.huanchengfly.tieba.post.ui.common.theme.compose.ExtendedTheme
 import com.huanchengfly.tieba.post.ui.page.main.NavigationItem
+import com.huanchengfly.tieba.post.ui.page.main.NavigationItemIcon
 import com.huanchengfly.tieba.post.ui.widgets.compose.dock.DampedDragAnimation
-import com.huanchengfly.tieba.post.ui.widgets.compose.dock.InteractiveHighlight
 import com.huanchengfly.tieba.post.ui.widgets.compose.dock.InnerShadow
+import com.huanchengfly.tieba.post.ui.widgets.compose.dock.InteractiveHighlight
 import com.huanchengfly.tieba.post.ui.widgets.compose.dock.innerShadow
 import com.huanchengfly.tieba.post.ui.widgets.compose.dock.lens
 import com.huanchengfly.tieba.post.ui.widgets.compose.dock.rememberCombinedBackdrop
 import com.huanchengfly.tieba.post.ui.widgets.compose.dock.vibrancy
+import kotlin.math.PI
+import kotlin.math.abs
+import kotlin.math.atan2
+import kotlin.math.cos
+import kotlin.math.roundToInt
+import kotlin.math.sign
+import kotlin.math.sin
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.coroutines.launch
 import top.yukonga.miuix.kmp.blur.Backdrop
@@ -94,13 +101,6 @@ import top.yukonga.miuix.kmp.blur.isRuntimeShaderSupported
 import top.yukonga.miuix.kmp.blur.layerBackdrop
 import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
 import top.yukonga.miuix.kmp.blur.sensor.rememberDeviceTilt
-import kotlin.math.PI
-import kotlin.math.abs
-import kotlin.math.atan2
-import kotlin.math.cos
-import kotlin.math.roundToInt
-import kotlin.math.sign
-import kotlin.math.sin
 
 internal val DockShellHeight = 64.dp
 
@@ -285,7 +285,7 @@ private fun FloatingDockImpl(
 ) {
     val isDark = themeColors.isNightMode
     val pillShape = remember { CircleShape }
-    val accentColor = MaterialTheme.colors.secondary
+    val accentColor = themeColors.primary
     val tabContentColor = MaterialTheme.colors.onSurface
     val containerColor = themeColors.dockShellColor(isBlurEnabled)
     val tabsBackdrop = rememberLayerBackdrop()
@@ -399,8 +399,9 @@ private fun FloatingDockImpl(
     val tabContent: @Composable (Int, Boolean) -> Unit = { index, selected ->
         val item = navigationItems[index]
         val icon: @Composable () -> Unit = {
-            Icon(
-                painter = rememberAnimatedVectorPainter(item.icon(), selected),
+            NavigationItemIcon(
+                item = item,
+                selected = selected,
                 contentDescription = item.title(selected),
                 modifier = Modifier.size(22.dp),
             )

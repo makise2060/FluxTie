@@ -49,6 +49,7 @@ import com.huanchengfly.tieba.post.ui.common.theme.compose.LocalExtendedColors
 import com.huanchengfly.tieba.post.ui.common.theme.compose.Shapes
 import com.huanchengfly.tieba.post.ui.common.theme.compose.TiebaLiteTheme
 import com.huanchengfly.tieba.post.ui.common.theme.compose.getColorPalette
+import com.huanchengfly.tieba.post.ui.common.theme.compose.getMaterial3Palette
 import com.huanchengfly.tieba.post.ui.page.forum.detail.ForumDetailContent
 import com.huanchengfly.tieba.post.ui.page.history.HistoryClearDialog
 import com.huanchengfly.tieba.post.ui.page.history.list.HistoryEmptyState
@@ -89,7 +90,9 @@ class PageModernizationUiTest {
             val scheme = remember(original.primary, dark) { dynamicColorScheme(original.primary, isDark = dark) }
             val colors = original.copy(isNightMode = dark, primary = scheme.primary, onPrimary = scheme.onPrimary, accent = scheme.tertiary, onAccent = scheme.onTertiary, primaryContainer = scheme.primaryContainer, onPrimaryContainer = scheme.onPrimaryContainer, secondaryContainer = scheme.secondaryContainer, onSecondaryContainer = scheme.onSecondaryContainer, background = scheme.surface, windowBackground = scheme.surface, card = scheme.surfaceContainerLow, floorCard = scheme.surfaceContainer, chip = scheme.surfaceContainerHigh, text = scheme.onSurface, textSecondary = scheme.onSurfaceVariant, textDisabled = scheme.outline, divider = scheme.outlineVariant, topBar = scheme.surface, onTopBar = scheme.onSurface, onTopBarSecondary = scheme.onSurfaceVariant)
             CompositionLocalProvider(LocalExtendedColors provides colors, LocalReducedMotion provides true) {
-                MaterialTheme(colors = getColorPalette(dark, colors), shapes = Shapes, content = content)
+                MaterialTheme(colors = getColorPalette(dark, colors), shapes = Shapes) {
+                    androidx.compose.material3.MaterialTheme(colorScheme = getMaterial3Palette(colors), content = content)
+                }
             }
         }
     }
@@ -228,7 +231,7 @@ class PageModernizationUiTest {
     }
 
     @Test fun theMaterialBridgeUsesBrandAndSurfaceRolesInBothThemes() {
-        compose.setContent { AuditTheme { val extended = ExtendedTheme.colors; val light = getColorPalette(false, extended); val dark = getColorPalette(true, extended); assertEquals(extended.primary, light.primary); assertEquals(extended.primary, dark.primary); assertEquals(extended.onPrimary, dark.onPrimary); assertEquals(extended.accent, light.secondary); assertEquals(extended.onAccent, light.onSecondary); assertEquals(extended.text, dark.onSurface); assertEquals(extended.primary, SwitchDefaults.colors().trackColor(true, true).value); Text("配色校验") } }
+        compose.setContent { AuditTheme { val extended = ExtendedTheme.colors; val light = getColorPalette(false, extended); val dark = getColorPalette(true, extended); val material3 = androidx.compose.material3.MaterialTheme.colorScheme; assertEquals(extended.primary, light.primary); assertEquals(extended.primary, dark.primary); assertEquals(extended.onPrimary, dark.onPrimary); assertEquals(extended.accent, light.secondary); assertEquals(extended.onAccent, light.onSecondary); assertEquals(extended.text, dark.onSurface); assertEquals(extended.primary, SwitchDefaults.colors().trackColor(true, true).value); assertEquals(extended.primary, material3.primary); assertEquals(extended.textSecondary, material3.onSurfaceVariant); assertEquals(extended.secondaryContainer, material3.secondaryContainer); Text("配色校验") } }
         compose.onNodeWithText("配色校验").assertIsDisplayed()
     }
 

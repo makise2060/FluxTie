@@ -86,6 +86,26 @@ internal fun ExtendedColors.withSurfaceContainers(): ExtendedColors = copy(
     onSecondaryContainer = onSecondaryContainer.takeOrElse { accent },
 )
 
+internal fun getMaterial3Palette(colors: ExtendedColors): androidx.compose.material3.ColorScheme {
+    val base = if (colors.isNightMode) androidx.compose.material3.darkColorScheme() else androidx.compose.material3.lightColorScheme()
+    return base.copy(
+        primary = colors.primary, onPrimary = colors.onPrimary,
+        primaryContainer = colors.primaryContainer, onPrimaryContainer = colors.onPrimaryContainer,
+        secondary = colors.accent, onSecondary = colors.onAccent,
+        secondaryContainer = colors.secondaryContainer, onSecondaryContainer = colors.onSecondaryContainer,
+        tertiary = colors.accent, onTertiary = colors.onAccent,
+        tertiaryContainer = colors.secondaryContainer, onTertiaryContainer = colors.onSecondaryContainer,
+        background = colors.background, onBackground = colors.text,
+        surface = colors.card, onSurface = colors.text,
+        surfaceVariant = colors.floorCard, onSurfaceVariant = colors.textSecondary,
+        surfaceTint = colors.primary, outline = colors.textDisabled, outlineVariant = colors.divider,
+        inverseSurface = colors.text, inverseOnSurface = colors.card, inversePrimary = colors.primaryContainer,
+        surfaceBright = colors.chip, surfaceDim = colors.windowBackground,
+        surfaceContainerLowest = colors.windowBackground, surfaceContainerLow = colors.card,
+        surfaceContainer = colors.floorCard, surfaceContainerHigh = colors.chip, surfaceContainerHighest = colors.chip,
+    )
+}
+
 
 @SuppressLint("ConflictingOnColor")
 fun getColorPalette(
@@ -604,6 +624,7 @@ fun TiebaLiteTheme(
     }
 
     val colors = getColorPalette(isDarkColorPalette, extendedColors)
+    val material3Colors = remember(extendedColors) { getMaterial3Palette(extendedColors) }
 
     CompositionLocalProvider(
         LocalExtendedColors provides extendedColors,
@@ -613,8 +634,9 @@ fun TiebaLiteTheme(
             colors = colors,
             typography = Typography,
             shapes = Shapes,
-            content = content
-        )
+        ) {
+            androidx.compose.material3.MaterialTheme(colorScheme = material3Colors, content = content)
+        }
     }
 }
 

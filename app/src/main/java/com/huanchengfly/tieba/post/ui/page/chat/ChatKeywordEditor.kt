@@ -1,7 +1,11 @@
 package com.huanchengfly.tieba.post.ui.page.chat
 
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.AlertDialog
+import androidx.compose.material.MaterialTheme
 import androidx.compose.material.OutlinedTextField
 import androidx.compose.material.Text
 import androidx.compose.material.TextButton
@@ -13,12 +17,17 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.datastore.preferences.core.edit
 import com.huanchengfly.tieba.post.R
 import com.huanchengfly.tieba.post.dataStore
 import com.huanchengfly.tieba.post.toastShort
+import com.huanchengfly.tieba.post.ui.common.theme.compose.ExtendedTheme
 import com.huanchengfly.tieba.post.utils.AccountUtil
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.map
@@ -41,15 +50,29 @@ internal fun rememberChatKeywords(uid: String): List<String>? {
 internal fun ChatKeywordEditor(uid: String, keywords: List<String>, onDismiss: () -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    val colors = ExtendedTheme.colors
     var draft by remember(uid) { mutableStateOf(keywords.joinToString("\n")) }
     var saving by remember(uid) { mutableStateOf(false) }
     val parsed = remember(draft) { parseChatKeywords(draft) }
     AlertDialog(
         onDismissRequest = { if (!saving) onDismiss() },
-        title = { Text(stringResource(R.string.chat_keyword_settings)) },
+        shape = RoundedCornerShape(28.dp),
+        backgroundColor = colors.card,
+        title = {
+            Text(
+                text = stringResource(R.string.chat_keyword_settings),
+                color = colors.text,
+                fontSize = 18.sp,
+                fontWeight = FontWeight.SemiBold,
+            )
+        },
         text = {
-            Column {
-                Text(stringResource(R.string.chat_keyword_description))
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text(
+                    text = stringResource(R.string.chat_keyword_description),
+                    color = colors.textSecondary,
+                    fontSize = 13.sp,
+                )
                 OutlinedTextField(
                     value = draft,
                     onValueChange = { if (it.length <= CHAT_KEYWORD_INPUT_LIMIT) draft = it },
@@ -58,9 +81,15 @@ internal fun ChatKeywordEditor(uid: String, keywords: List<String>, onDismiss: (
                     maxLines = 5,
                     enabled = !saving,
                     isError = parsed == null,
+                    shape = RoundedCornerShape(14.dp),
+                    modifier = Modifier.fillMaxWidth(),
                 )
                 if (parsed == null) {
-                    Text(stringResource(R.string.chat_keyword_limit, CHAT_KEYWORD_MAX_COUNT, CHAT_KEYWORD_MAX_LENGTH))
+                    Text(
+                        text = stringResource(R.string.chat_keyword_limit, CHAT_KEYWORD_MAX_COUNT, CHAT_KEYWORD_MAX_LENGTH),
+                        color = MaterialTheme.colors.error,
+                        fontSize = 12.sp,
+                    )
                 }
             }
         },

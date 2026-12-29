@@ -37,7 +37,7 @@ internal fun SettingsDetailPage(
         topBar = {
             TitleCentredToolbar(
                 title = {
-                    Text(stringResource(title), fontWeight = FontWeight.Bold, style = MaterialTheme.typography.h6)
+                    Text(stringResource(title))
                 },
                 navigationIcon = { BackNavigationIcon(onBackPressed = { navigator.navigateUp() }) },
             )

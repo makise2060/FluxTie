@@ -24,15 +24,16 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.Divider
 import androidx.compose.material.ExperimentalMaterialApi
 import androidx.compose.material.Icon
+import androidx.compose.material.IconButton
 import androidx.compose.material.MaterialTheme
 import androidx.compose.material.Text
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
+import androidx.compose.material.icons.outlined.ManageAccounts
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.CollectionsBookmark
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.Info
-import androidx.compose.material.icons.rounded.ManageAccounts
 import androidx.compose.material.icons.rounded.OfflinePin
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.SupportAgent
@@ -54,6 +55,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.eygraber.compose.placeholder.material.placeholder
 import com.huanchengfly.tieba.post.R
 import com.huanchengfly.tieba.post.api.ClientVersion
@@ -80,7 +82,6 @@ import com.huanchengfly.tieba.post.ui.page.settings.components.AppearanceCard
 import com.huanchengfly.tieba.post.ui.page.settings.components.SectionLabel
 import com.huanchengfly.tieba.post.ui.widgets.compose.Avatar
 import com.huanchengfly.tieba.post.ui.widgets.compose.Button
-import com.huanchengfly.tieba.post.ui.widgets.compose.PageActionIcon
 import com.huanchengfly.tieba.post.ui.widgets.compose.PageIconBadge
 import com.huanchengfly.tieba.post.ui.widgets.compose.PullRefreshLogoIndicator
 import com.huanchengfly.tieba.post.utils.AccountUtil
@@ -112,11 +113,29 @@ fun UserPage(
             Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = LocalMainBottomInsets.current + 24.dp),
         ) {
             Row(
-                Modifier.fillMaxWidth().padding(start = 20.dp, end = 16.dp, top = 20.dp, bottom = 12.dp),
+                Modifier.fillMaxWidth().padding(start = 16.dp, end = 12.dp, top = 10.dp, bottom = 10.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text(stringResource(R.string.personal_page_title), Modifier.weight(1f).semantics { heading() }, color = colors.text, style = MaterialTheme.typography.h4, fontWeight = FontWeight.Bold)
-                if (account != null) PageActionIcon(Icons.Rounded.ManageAccounts, stringResource(R.string.title_account_manage), { navigator.navigate(AccountManagePageDestination) })
+                Text(
+                    stringResource(R.string.personal_page_title),
+                    Modifier.weight(1f).semantics { heading() },
+                    color = colors.text,
+                    fontSize = 20.sp,
+                    fontWeight = FontWeight.SemiBold,
+                )
+                if (account != null) {
+                    IconButton(
+                        onClick = { navigator.navigate(AccountManagePageDestination) },
+                        modifier = Modifier.size(40.dp).clip(CircleShape),
+                    ) {
+                        Icon(
+                            Icons.Outlined.ManageAccounts,
+                            stringResource(R.string.title_account_manage),
+                            Modifier.size(22.dp),
+                            tint = colors.text.copy(alpha = 0.82f),
+                        )
+                    }
+                }
             }
             if (waitingForAccount) {
                 Box(Modifier.padding(horizontal = 16.dp).fillMaxWidth().height(156.dp).clip(RoundedCornerShape(28.dp)).placeholder(true, color = colors.card))
@@ -146,7 +165,11 @@ fun UserPage(
             SectionLabel(stringResource(R.string.my_app_title))
             AppearanceCard {
                 PersonalNavigationRow(Icons.Rounded.Settings, stringResource(R.string.title_settings)) { navigator.navigate(SettingsPageDestination) }
-                Divider(color = colors.divider.copy(alpha = 0.5f), modifier = Modifier.padding(start = 68.dp, end = 16.dp))
+                Divider(
+                    thickness = 0.5.dp,
+                    color = colors.divider.copy(alpha = if (colors.isNightMode) 0.24f else 0.30f),
+                    modifier = Modifier.padding(start = 64.dp, end = 16.dp),
+                )
                 PersonalNavigationRow(Icons.Rounded.Info, stringResource(R.string.title_about)) { navigator.navigate(AboutPageDestination) }
             }
         }
@@ -211,20 +234,20 @@ private fun RowScope.PersonalStat(value: Int, label: String, onClick: (() -> Uni
 @Composable
 private fun RowScope.PersonalShortcut(icon: ImageVector, title: String, onClick: () -> Unit, secondary: Boolean = false) {
     Column(
-        Modifier.weight(1f).clip(RoundedCornerShape(24.dp)).background(ExtendedTheme.colors.card).clickable(role = Role.Button, onClick = onClick).padding(horizontal = 6.dp, vertical = 18.dp),
+        Modifier.weight(1f).clip(RoundedCornerShape(20.dp)).background(ExtendedTheme.colors.card).clickable(role = Role.Button, onClick = onClick).padding(horizontal = 6.dp, vertical = 14.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+        verticalArrangement = Arrangement.spacedBy(9.dp),
     ) {
-        PageIconBadge(icon, secondary = secondary)
+        PageIconBadge(icon, size = 36.dp, secondary = secondary)
         Text(title, color = ExtendedTheme.colors.text, style = MaterialTheme.typography.body2, fontWeight = FontWeight.Medium, textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis)
     }
 }
 
 @Composable
 private fun PersonalNavigationRow(icon: ImageVector, title: String, onClick: () -> Unit) {
-    Row(Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = onClick).heightIn(min = 72.dp).padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        PageIconBadge(icon)
+    Row(Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = onClick).heightIn(min = 58.dp).padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        PageIconBadge(icon, size = 36.dp)
         Text(title, Modifier.weight(1f), color = ExtendedTheme.colors.text, style = MaterialTheme.typography.subtitle1)
-        Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, Modifier.size(20.dp), tint = ExtendedTheme.colors.textSecondary)
+        Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, Modifier.size(18.dp), tint = ExtendedTheme.colors.textSecondary)
     }
 }

@@ -189,14 +189,17 @@ fun BackgroundImageSetting() {
             }
 
             if (backgroundPath.isNotBlank()) {
-                CardDivider()
+                androidx.compose.material.Divider(
+                    thickness = 0.5.dp,
+                    color = ExtendedTheme.colors.divider.copy(alpha = 0.28f),
+                )
                 Column(modifier = Modifier.fillMaxWidth()) {
                     Text(
                         text = "${stringResource(id = R.string.title_translucent_theme_alpha)} ${alphaValue.roundToInt()}",
                         fontSize = 13.sp,
                         color = ExtendedTheme.colors.text
                     )
-                    Slider(
+                    androidx.compose.material3.Slider(
                         value = alphaValue,
                         onValueChange = { alphaValue = it },
                         onValueChangeFinished = {
@@ -209,7 +212,7 @@ fun BackgroundImageSetting() {
                         fontSize = 13.sp,
                         color = ExtendedTheme.colors.text
                     )
-                    Slider(
+                    androidx.compose.material3.Slider(
                         value = blurValue,
                         onValueChange = { blurValue = it },
                         onValueChangeFinished = {
@@ -218,7 +221,10 @@ fun BackgroundImageSetting() {
                         valueRange = 0f..25f
                     )
                 }
-                CardDivider()
+                androidx.compose.material.Divider(
+                    thickness = 0.5.dp,
+                    color = ExtendedTheme.colors.divider.copy(alpha = 0.28f),
+                )
                 TextButton(
                     onClick = {
                         val oldPath = backgroundPath

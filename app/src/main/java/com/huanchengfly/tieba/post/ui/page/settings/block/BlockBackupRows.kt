@@ -3,12 +3,15 @@ package com.huanchengfly.tieba.post.ui.page.settings.block
 import com.huanchengfly.tieba.post.ui.feedback.AppFeedback
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.AlertDialog
 import androidx.compose.material.Text
 import androidx.compose.material.TextButton
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.FileDownload
-import androidx.compose.material.icons.outlined.FileUpload
+import androidx.compose.material.icons.rounded.FileDownload
+import androidx.compose.material.icons.rounded.FileUpload
+import androidx.compose.ui.unit.dp
+import com.huanchengfly.tieba.post.ui.common.theme.compose.ExtendedTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -70,19 +73,21 @@ internal fun BlockBackupRows() {
         }
     }
     SettingRow(
-        icon = Icons.Outlined.FileUpload,
+        icon = Icons.Rounded.FileUpload,
         title = stringResource(R.string.block_backup_export),
         onClick = { if (!busy) export.launch("FluxTie-block-rules.json") },
     )
     CardDivider()
     SettingRow(
-        icon = Icons.Outlined.FileDownload,
+        icon = Icons.Rounded.FileDownload,
         title = stringResource(R.string.block_backup_import),
         onClick = { if (!busy) restore.launch(arrayOf("application/json", "text/plain", "application/octet-stream")) },
     )
     pending?.let { rules ->
         AlertDialog(
             onDismissRequest = { pending = null },
+            shape = RoundedCornerShape(28.dp),
+            backgroundColor = ExtendedTheme.colors.card,
             title = { Text(stringResource(R.string.block_backup_import)) },
             text = { Text(stringResource(R.string.block_backup_confirm, rules.size)) },
             confirmButton = {

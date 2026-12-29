@@ -17,10 +17,12 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.Icon
+import androidx.compose.material.IconButton
 import androidx.compose.material.CircularProgressIndicator
 import androidx.compose.material.MaterialTheme
 import androidx.compose.material.Text
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.runtime.Composable
@@ -92,13 +94,13 @@ fun SettingsSearchPage(
                 },
                 actions = {
                     if (query.text.isNotEmpty()) {
-                        Icon(
-                            imageVector = Icons.Rounded.Close,
-                            contentDescription = stringResource(id = R.string.btn_close),
-                            modifier = Modifier
-                                .size(22.dp)
-                                .debounceClickable(onClick = { query = TextFieldValue("") })
-                        )
+                        IconButton(onClick = { query = TextFieldValue("") }) {
+                            Icon(
+                                imageVector = Icons.Rounded.Close,
+                                contentDescription = stringResource(id = R.string.btn_close),
+                                modifier = Modifier.size(20.dp),
+                            )
+                        }
                     }
                 }
             )
@@ -123,7 +125,7 @@ fun SettingsSearchPage(
                     .fillMaxSize()
                     .padding(contentPadding),
                 contentPadding = settingsListContentPadding(),
-                verticalArrangement = Arrangement.spacedBy(2.dp)
+                verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 items(
                     items = results,
@@ -198,18 +200,25 @@ private fun SettingsSearchResultRow(
     summary: String,
     onClick: () -> Unit,
 ) {
+    val colors = ExtendedTheme.colors
+    val bg = if (colors.card == colors.background) colors.floorCard else colors.card
     Row(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         modifier = Modifier
             .fillMaxWidth()
+            .padding(horizontal = 16.dp)
+            .clip(RoundedCornerShape(16.dp))
+            .background(bg)
             .debounceClickable(onClick = onClick)
-            .padding(horizontal = 16.dp, vertical = 10.dp)
+            .padding(horizontal = 14.dp, vertical = 11.dp)
     ) {
-        Column(modifier = Modifier.weight(1f)) {
+        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(
                 text = title,
                 style = MaterialTheme.typography.subtitle1,
+                fontWeight = FontWeight.Medium,
+                color = colors.text,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
@@ -217,17 +226,17 @@ private fun SettingsSearchResultRow(
                 Text(
                     text = summary,
                     style = MaterialTheme.typography.body2,
-                    color = ExtendedTheme.colors.textSecondary,
+                    color = colors.textSecondary,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
             }
         }
-        Text(
-            text = stringResource(id = R.string.tip_settings_search_go),
-            style = MaterialTheme.typography.caption,
-            color = MaterialTheme.colors.primary,
-            fontWeight = FontWeight.SemiBold
+        Icon(
+            imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+            contentDescription = stringResource(id = R.string.tip_settings_search_go),
+            tint = colors.textSecondary,
+            modifier = Modifier.size(18.dp),
         )
     }
 }

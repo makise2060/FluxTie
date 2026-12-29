@@ -82,7 +82,9 @@ fun LocalStickerPage(navigator: DestinationsNavigator) {
             }
         }
     }
-    MyScaffold(topBar = {
+    MyScaffold(
+        backgroundColor = androidx.compose.ui.graphics.Color.Transparent,
+        topBar = {
         TitleCentredToolbar(
             title = { Text(stringResource(R.string.local_sticker_title)) },
             navigationIcon = { BackNavigationIcon { navigator.navigateUp() } },
@@ -112,6 +114,8 @@ fun LocalStickerPage(navigator: DestinationsNavigator) {
     if (uid != null && pendingRemove != null) {
         AlertDialog(
             onDismissRequest = { pendingRemove = null },
+            shape = RoundedCornerShape(28.dp),
+            backgroundColor = ExtendedTheme.colors.card,
             title = { Text(stringResource(R.string.title_delete_meme)) },
             text = { Text(stringResource(R.string.local_sticker_remove_hint)) },
             confirmButton = {
@@ -179,8 +183,8 @@ internal fun LocalStickerGrid(uid: String, modifier: Modifier = Modifier, onClic
                 }
             }
             val label = item.name.ifBlank { stringResource(R.string.local_sticker_title) }
-            Surface(color = ExtendedTheme.colors.chip, shape = RoundedCornerShape(8.dp)) {
-                Column(Modifier.clickable(enabled = uri != null) { uri?.let { onClick(item, it) } }.padding(4.dp)) {
+            Surface(color = ExtendedTheme.colors.card, shape = RoundedCornerShape(16.dp)) {
+                Column(Modifier.clickable(enabled = uri != null) { uri?.let { onClick(item, it) } }.padding(6.dp)) {
                     val preview = uri
                     if (preview != null) {
                         AsyncImage(

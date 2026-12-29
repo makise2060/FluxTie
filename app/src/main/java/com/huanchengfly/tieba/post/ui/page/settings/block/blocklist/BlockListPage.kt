@@ -16,6 +16,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -49,6 +51,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -70,6 +73,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.huanchengfly.tieba.post.R
 import com.huanchengfly.tieba.post.models.database.Block
 import com.huanchengfly.tieba.post.models.database.Block.Companion.getKeywords
+import com.huanchengfly.tieba.post.ui.common.anim.LocalReducedMotion
 import com.huanchengfly.tieba.post.ui.common.theme.compose.ExtendedTheme
 import com.huanchengfly.tieba.post.ui.feedback.AppFeedback
 import com.huanchengfly.tieba.post.ui.page.settings.components.CardDivider
@@ -80,9 +84,11 @@ import com.huanchengfly.tieba.post.ui.widgets.compose.EmptyState
 import com.huanchengfly.tieba.post.ui.widgets.compose.MyScaffold
 import com.huanchengfly.tieba.post.ui.widgets.compose.Switch
 import com.huanchengfly.tieba.post.ui.widgets.compose.TitleCentredToolbar
+import com.huanchengfly.tieba.post.ui.widgets.compose.selectPage
 import com.huanchengfly.tieba.post.utils.isValidRule
 import com.ramcosta.composedestinations.annotation.Destination
 import com.ramcosta.composedestinations.navigation.DestinationsNavigator
+import kotlinx.coroutines.launch
 import kotlinx.serialization.json.Json
 
 private val ruleCategories = listOf(Block.CATEGORY_BLACK_LIST, Block.CATEGORY_WHITE_LIST)
@@ -97,17 +103,14 @@ fun BlockListPage(
     val rules by viewModel.rules.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val clipboard = LocalClipboardManager.current
-    var category by rememberSaveable { mutableStateOf(Block.CATEGORY_BLACK_LIST) }
+    val pagerState = rememberPagerState { ruleCategories.size }
+    val coroutineScope = rememberCoroutineScope()
+    val reducedMotion = LocalReducedMotion.current
+    val category = ruleCategories.getOrElse(pagerState.currentPage) { Block.CATEGORY_BLACK_LIST }
     var query by rememberSaveable { mutableStateOf("") }
     var editing by remember { mutableStateOf<Block?>(null) }
     var removing by remember { mutableStateOf<Block?>(null) }
     val entriesByCategory = remember(rules) { rules?.entries.orEmpty().groupBy(Block::category) }
-    val visibleRules = remember(entriesByCategory, category, query) {
-        val search = query.trim()
-        entriesByCategory[category].orEmpty().filter { block ->
-            search.isEmpty() || block.description().contains(search, ignoreCase = true) || block.uid.orEmpty().contains(search)
-        }.sortedByDescending(Block::id)
-    }
     val allowList = category == Block.CATEGORY_WHITE_LIST
     val addTitle = stringResource(if (allowList) R.string.block_add_allow_rule else R.string.block_add_deny_rule)
     LaunchedEffect(viewModel, context) {
@@ -158,7 +161,11 @@ fun BlockListPage(
                             entriesByCategory[option].orEmpty().size,
                         )
                     },
-                    onSelect = { category = it },
+                    onSelect = { target ->
+                        val index = ruleCategories.indexOf(target).coerceAtLeast(0)
+                        coroutineScope.launch { pagerState.selectPage(index, reducedMotion) }
+                    },
+                    pagerState = pagerState,
                     modifier = Modifier.padding(top = 12.dp),
                 )
                 RuleSearchField(query, onQueryChange = { query = it })
@@ -170,39 +177,54 @@ fun BlockListPage(
                         color = ExtendedTheme.colors.textSecondary,
                     )
                 }
-                Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
-                    when {
-                        rules == null -> CircularProgressIndicator(Modifier.size(28.dp), strokeWidth = 2.dp)
-                        visibleRules.isEmpty() -> EmptyState(
-                            title = stringResource(
-                                when {
-                                    query.isNotBlank() -> R.string.block_search_empty
-                                    allowList -> R.string.block_allow_empty
-                                    else -> R.string.block_deny_empty
-                                },
-                            ),
-                            subtitle = stringResource(if (query.isNotBlank()) R.string.block_search_empty_hint else R.string.block_rules_empty_hint),
-                            illustration = if (query.isNotBlank() || allowList) EmptyIllustration.Box else EmptyIllustration.Hide,
-                            modifier = Modifier.widthIn(max = 360.dp),
-                        )
-                        else -> key(category, query) {
-                            LazyColumn(Modifier.fillMaxSize()) {
-                                itemsIndexed(visibleRules, key = { _, rule -> rule.id }) { index, rule ->
-                                    val top = if (index == 0) 20.dp else 0.dp
-                                    val bottom = if (index == visibleRules.lastIndex) 20.dp else 0.dp
-                                    Column(
-                                        Modifier.clip(RoundedCornerShape(top, top, bottom, bottom)).background(ExtendedTheme.colors.card),
-                                    ) {
-                                        RuleItem(
-                                            rule,
-                                            onEdit = if (rule.type != Block.TYPE_USER) ({ editing = rule }) else null,
-                                            onCopy = {
-                                                clipboard.setText(AnnotatedString(rule.description()))
-                                                AppFeedback.short(context, R.string.toast_copy_success)
-                                            },
-                                            onDelete = { removing = rule },
-                                        )
-                                        if (index < visibleRules.lastIndex) CardDivider()
+                HorizontalPager(
+                    state = pagerState,
+                    key = { ruleCategories[it] },
+                    modifier = Modifier.weight(1f).fillMaxWidth(),
+                    verticalAlignment = Alignment.Top,
+                ) { page ->
+                    val pageCategory = ruleCategories[page]
+                    val pageAllowList = pageCategory == Block.CATEGORY_WHITE_LIST
+                    val pageRules = remember(entriesByCategory, pageCategory, query) {
+                        val search = query.trim()
+                        entriesByCategory[pageCategory].orEmpty().filter { block ->
+                            search.isEmpty() || block.description().contains(search, ignoreCase = true) || block.uid.orEmpty().contains(search)
+                        }.sortedByDescending(Block::id)
+                    }
+                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                        when {
+                            rules == null -> CircularProgressIndicator(Modifier.size(28.dp), strokeWidth = 2.dp)
+                            pageRules.isEmpty() -> EmptyState(
+                                title = stringResource(
+                                    when {
+                                        query.isNotBlank() -> R.string.block_search_empty
+                                        pageAllowList -> R.string.block_allow_empty
+                                        else -> R.string.block_deny_empty
+                                    },
+                                ),
+                                subtitle = stringResource(if (query.isNotBlank()) R.string.block_search_empty_hint else R.string.block_rules_empty_hint),
+                                illustration = if (query.isNotBlank() || pageAllowList) EmptyIllustration.Box else EmptyIllustration.Hide,
+                                modifier = Modifier.widthIn(max = 360.dp),
+                            )
+                            else -> key(pageCategory, query) {
+                                LazyColumn(Modifier.fillMaxSize()) {
+                                    itemsIndexed(pageRules, key = { _, rule -> rule.id }) { index, rule ->
+                                        val top = if (index == 0) 20.dp else 0.dp
+                                        val bottom = if (index == pageRules.lastIndex) 20.dp else 0.dp
+                                        Column(
+                                            Modifier.clip(RoundedCornerShape(top, top, bottom, bottom)).background(ExtendedTheme.colors.card),
+                                        ) {
+                                            RuleItem(
+                                                rule,
+                                                onEdit = if (rule.type != Block.TYPE_USER) ({ editing = rule }) else null,
+                                                onCopy = {
+                                                    clipboard.setText(AnnotatedString(rule.description()))
+                                                    AppFeedback.short(context, R.string.toast_copy_success)
+                                                },
+                                                onDelete = { removing = rule },
+                                            )
+                                            if (index < pageRules.lastIndex) CardDivider()
+                                        }
                                     }
                                 }
                             }

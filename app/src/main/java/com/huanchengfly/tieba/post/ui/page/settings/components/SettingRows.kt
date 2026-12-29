@@ -210,18 +210,19 @@ internal fun TimePickerSettingRow(
     )
 }
 
-/** 卡片外提示块（chip 样式，替代各设置页的提示 Text） */
+/** 卡片外提示块（柔和圆角提示卡） */
 @Composable
 internal fun TipCard(text: AnnotatedString, modifier: Modifier = Modifier) {
     Text(
         text = text,
         fontSize = 12.sp,
-        color = ExtendedTheme.colors.onChip,
+        lineHeight = 18.sp,
+        color = ExtendedTheme.colors.textSecondary,
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = 20.dp, vertical = 8.dp)
-            .clip(RoundedCornerShape(12.dp))
-            .background(ExtendedTheme.colors.chip)
-            .padding(12.dp)
+            .padding(horizontal = 16.dp, vertical = 6.dp)
+            .clip(RoundedCornerShape(16.dp))
+            .background(ExtendedTheme.colors.floorCard)
+            .padding(horizontal = 14.dp, vertical = 12.dp)
     )
 }

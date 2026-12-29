@@ -1,11 +1,15 @@
 package com.huanchengfly.tieba.post.ui.page.settings.components
 
+import com.huanchengfly.tieba.post.ui.common.theme.compose.ExtendedTheme
 import com.huanchengfly.tieba.post.ui.feedback.AppFeedback
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.AlertDialog
 import androidx.compose.material.Checkbox
@@ -25,6 +29,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
 import androidx.datastore.preferences.core.edit
 import com.huanchengfly.tieba.post.R
 import com.huanchengfly.tieba.post.dataStore
@@ -135,20 +140,31 @@ internal fun ClientBackupRows() {
     if (showExportOptions) {
         AlertDialog(
             onDismissRequest = { showExportOptions = false },
+            shape = RoundedCornerShape(28.dp),
+            backgroundColor = ExtendedTheme.colors.card,
             title = { Text(stringResource(R.string.client_backup_export)) },
             text = {
                 Column(Modifier.verticalScroll(rememberScrollState())) {
-                    Text(stringResource(R.string.client_backup_privacy))
-                    Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(stringResource(R.string.client_backup_privacy), color = ExtendedTheme.colors.textSecondary)
+                    Row(
+                        Modifier.fillMaxWidth().clickable { includeDrafts = !includeDrafts },
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
                         Checkbox(checked = includeDrafts, onCheckedChange = { includeDrafts = it })
                         Text(stringResource(R.string.client_backup_include_drafts))
                     }
-                    Row(verticalAlignment = Alignment.CenterVertically) {
+                    Row(
+                        Modifier.fillMaxWidth().clickable { includeHistory = !includeHistory },
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
                         Checkbox(checked = includeHistory, onCheckedChange = { includeHistory = it })
                         Text(stringResource(R.string.client_backup_include_history))
                     }
                     if (currentUid != null) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
+                        Row(
+                            Modifier.fillMaxWidth().clickable { includeFavorites = !includeFavorites },
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
                             Checkbox(checked = includeFavorites, onCheckedChange = { includeFavorites = it })
                             Text(stringResource(R.string.client_backup_include_favorites))
                         }
@@ -174,6 +190,8 @@ internal fun ClientBackupRows() {
         val canRestore = favoriteBackup == null || (favoriteUid != null && favoriteUid == currentUid)
         AlertDialog(
             onDismissRequest = { pendingRestore = null },
+            shape = RoundedCornerShape(28.dp),
+            backgroundColor = ExtendedTheme.colors.card,
             title = { Text(stringResource(R.string.client_backup_import)) },
             text = {
                 Column(Modifier.verticalScroll(rememberScrollState())) {

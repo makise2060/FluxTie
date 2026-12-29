@@ -49,7 +49,7 @@ internal fun SectionLabel(text: String, icon: ImageVector? = null) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp),
-        modifier = Modifier.padding(start = 20.dp, end = 16.dp, top = 20.dp, bottom = 8.dp)
+        modifier = Modifier.padding(start = 20.dp, end = 16.dp, top = 16.dp, bottom = 6.dp)
             .semantics { heading() }
     ) {
         if (icon != null) {
@@ -57,29 +57,31 @@ internal fun SectionLabel(text: String, icon: ImageVector? = null) {
                 imageVector = icon,
                 contentDescription = null,
                 tint = ExtendedTheme.colors.primary,
-                modifier = Modifier.size(18.dp)
+                modifier = Modifier.size(16.dp)
             )
         }
         Text(
             text = text,
-            fontSize = 15.sp,
+            fontSize = 13.5.sp,
             fontWeight = FontWeight.SemiBold,
             color = ExtendedTheme.colors.primary
         )
     }
 }
 
-/** Bettbox 风格分组卡片：圆角 20，组内行间细分隔线 */
+/** 分组卡片：圆角 20，清爽表面分层 */
 @Composable
 internal fun AppearanceCard(
     content: @Composable ColumnScope.() -> Unit,
 ) {
+    val colors = ExtendedTheme.colors
+    val bg = if (colors.card == colors.background) colors.floorCard else colors.card
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 5.dp)
+            .padding(horizontal = 16.dp, vertical = 4.dp)
             .clip(RoundedCornerShape(20.dp))
-            .background(color = ExtendedTheme.colors.card),
+            .background(color = bg),
         content = content
     )
 }
@@ -87,8 +89,8 @@ internal fun AppearanceCard(
 @Composable
 internal fun CardDivider() {
     Divider(
-        thickness = 1.dp,
-        color = ExtendedTheme.colors.divider.copy(alpha = if (ExtendedTheme.colors.isNightMode) 0.45f else 0.6f),
+        thickness = 0.5.dp,
+        color = ExtendedTheme.colors.divider.copy(alpha = if (ExtendedTheme.colors.isNightMode) 0.24f else 0.30f),
         modifier = Modifier.padding(start = 56.dp, end = 16.dp)
     )
 }

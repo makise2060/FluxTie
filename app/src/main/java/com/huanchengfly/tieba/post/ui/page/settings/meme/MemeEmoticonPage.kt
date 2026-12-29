@@ -167,6 +167,7 @@ fun MemeEmoticonPage(
                     labels = persistentListOf(stringResource(R.string.title_meme_collect), stringResource(R.string.title_meme_diy)),
                     selectedIndex = pagerState.currentPage,
                     onSelect = { index -> coroutineScope.launch { pagerState.selectPage(index, reducedMotion) } },
+                    pagerState = pagerState,
                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
                 )
                 HorizontalPager(

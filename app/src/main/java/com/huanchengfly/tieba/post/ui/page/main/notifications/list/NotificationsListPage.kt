@@ -5,9 +5,11 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -15,6 +17,8 @@ import androidx.compose.material.ExperimentalMaterialApi
 import android.app.NotificationManager
 import android.content.Context
 import androidx.compose.material.Text
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Forum
 import androidx.compose.material.pullrefresh.pullRefresh
 import androidx.compose.material.pullrefresh.rememberPullRefreshState
 import androidx.compose.runtime.Composable
@@ -28,8 +32,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.huanchengfly.tieba.post.R
 import com.huanchengfly.tieba.post.arch.collectPartialAsState
 import com.huanchengfly.tieba.post.arch.pageViewModel
@@ -38,6 +44,7 @@ import com.huanchengfly.tieba.post.ui.common.theme.compose.ExtendedTheme
 import com.huanchengfly.tieba.post.ui.common.theme.compose.pullRefreshIndicator
 import com.huanchengfly.tieba.post.ui.page.LocalNavigator
 import com.huanchengfly.tieba.post.ui.page.main.LocalMainBottomInsets
+import com.huanchengfly.tieba.post.ui.page.destinations.ForumPageDestination
 import com.huanchengfly.tieba.post.ui.page.destinations.LoginPageDestination
 import com.huanchengfly.tieba.post.ui.page.destinations.SubPostsPageDestination
 import com.huanchengfly.tieba.post.ui.page.destinations.ThreadPageDestination
@@ -59,6 +66,7 @@ import com.huanchengfly.tieba.post.ui.widgets.compose.UserHeader
 import com.huanchengfly.tieba.post.ui.widgets.compose.debounceClickable
 import com.huanchengfly.tieba.post.utils.AccountUtil.LocalAccount
 import com.huanchengfly.tieba.post.utils.DateTimeUtils
+import com.huanchengfly.tieba.post.utils.FollowedForumsCache
 import com.huanchengfly.tieba.post.utils.StringUtil
 import kotlinx.collections.immutable.persistentListOf
 
@@ -130,11 +138,10 @@ fun NotificationsListPage(
         modifier = Modifier.pullRefresh(pullRefreshState)
     ) {
         when {
-            // 空态统一用外层 Box 居中：EmptyState 内容块宽 0.9 屏宽，直接放会贴左
             !loggedIn -> Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(bottom = 160.dp),
+                    .padding(bottom = LocalMainBottomInsets.current),
                 contentAlignment = Alignment.Center,
             ) {
                 EmptyState(
@@ -156,7 +163,7 @@ fun NotificationsListPage(
             data.isEmpty() && !isRefreshing -> Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(bottom = 160.dp),
+                    .padding(bottom = LocalMainBottomInsets.current),
                 contentAlignment = Alignment.Center,
             ) {
                 EmptyState(
@@ -172,14 +179,19 @@ fun NotificationsListPage(
             onLoadMore = { viewModel.send(NotificationsListUiIntent.LoadMore(currentPage + 1)) },
             loadEnd = !hasMore,
             lazyListState = lazyListState,
-            // 真悬浮底栏胶囊浮于内容之上,加载提示胶囊需停在呼吸位上(经典贴底模式为 0)
             indicatorBottomInset = LocalMainBottomInsets.current,
         ) {
+            val colors = ExtendedTheme.colors
+            val cardSurface = if (colors.card == colors.background) colors.floorCard else colors.card
+            val followedSnapshot by FollowedForumsCache.snapshots.collectAsStateWithLifecycle()
             MyLazyColumn(
                 contentPadding = PaddingValues(
-                    top = 4.dp,
-                    bottom = 4.dp + LocalMainBottomInsets.current
+                    start = 12.dp,
+                    end = 12.dp,
+                    top = 6.dp,
+                    bottom = 14.dp + LocalMainBottomInsets.current
                 ),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
                 state = lazyListState,
             ) {
                 items(
@@ -196,34 +208,34 @@ fun NotificationsListPage(
                                     )
                                 }
                             },
-                            modifier = Modifier
-                                .padding(horizontal = 16.dp, vertical = 12.dp)
+                            modifier = Modifier.fillMaxWidth()
                         ) {
+                            val openTarget: () -> Unit = {
+                                if (info.isFloor == "1") {
+                                    navigator.navigate(
+                                        SubPostsPageDestination(
+                                            threadId = info.threadId!!.toLong(),
+                                            postId = 0,
+                                            subPostId = info.postId!!.toLong(),
+                                            loadFromSubPost = true
+                                        )
+                                    )
+                                } else {
+                                    navigator.navigate(
+                                        ThreadPageDestination(
+                                            threadId = info.threadId!!.toLong(),
+                                            postId = info.postId!!.toLong()
+                                        )
+                                    )
+                                }
+                            }
                             Column(
                                 modifier = Modifier
-                                    .debounceClickable(onClick =  {
-                                        if (info.isFloor == "1") {
-                                            navigator.navigate(
-                                                SubPostsPageDestination(
-                                                    threadId = info.threadId!!.toLong(),
-                                                    //postId = if (info.quotePid != null) info.quotePid.toLong() else 0,
-                                                    //quotePid引用不确定，可能为postId，也可能未subPostId,导致子楼加载失败或者子回复异常
-                                                    //先传0，在子楼页面获取正确的postId
-                                                    postId = 0,
-                                                    subPostId = info.postId!!.toLong(),
-                                                    loadFromSubPost = true
-                                                )
-                                            )
-                                        } else {
-                                            navigator.navigate(
-                                                ThreadPageDestination(
-                                                    threadId = info.threadId!!.toLong(),
-                                                    postId = info.postId!!.toLong()
-                                                )
-                                            )
-                                        }
-                                    })
-                                    .padding(horizontal = 16.dp, vertical = 12.dp),
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(16.dp))
+                                    .background(cardSurface)
+                                    .debounceClickable(onClick = openTarget)
+                                    .padding(horizontal = 14.dp, vertical = 12.dp),
                                 verticalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
                                 if (info.replyer != null) {
@@ -254,7 +266,7 @@ fun NotificationsListPage(
                                         },
                                     ) {}
                                 }
-                                EmoticonText(text = info.content ?: "")
+                                EmoticonText(text = info.content ?: "", fontSize = 14.sp)
                                 val quoteText = if (type == NotificationsType.ReplyMe) {
                                     if ("1" == info.isFloor) {
                                         info.quoteContent
@@ -272,34 +284,43 @@ fun NotificationsListPage(
                                         text = quoteText,
                                         modifier = Modifier
                                             .fillMaxWidth()
-                                            .clip(RoundedCornerShape(6.dp))
-                                            .debounceClickable(onClick =  {
-                                                if (info.isFloor == "1") {
-                                                    navigator.navigate(
-                                                        SubPostsPageDestination(
-                                                            threadId = info.threadId!!.toLong(),
-                                                            postId = if (info.quotePid != null) info.quotePid.toLong() else 0,
-                                                            subPostId = info.postId!!.toLong(),
-                                                            loadFromSubPost = true
-                                                        )
-                                                    )
-                                                } else {
-                                                    navigator.navigate(
-                                                        ThreadPageDestination(
-                                                            threadId = info.threadId!!.toLong(),
-                                                            postId = info.postId!!.toLong()
-                                                        )
-                                                    )
-                                                }
-                                            })
-                                            .background(
-                                                ExtendedTheme.colors.chip,
-                                                RoundedCornerShape(6.dp)
-                                            )
-                                            .padding(8.dp),
-                                        color = ExtendedTheme.colors.onChip,
-                                        fontSize = 12.sp,
+                                            .clip(RoundedCornerShape(12.dp))
+                                            .background(colors.floorCard)
+                                            .padding(horizontal = 10.dp, vertical = 8.dp),
+                                        color = colors.textSecondary,
+                                        fontSize = 12.5.sp,
                                     )
+                                }
+                                val forumName = info.forumName?.trim().orEmpty()
+                                if (forumName.isNotEmpty()) {
+                                    val cachedAvatar = remember(followedSnapshot, forumName) {
+                                        followedSnapshot.forums.values.firstOrNull {
+                                            it.forumName.equals(forumName, ignoreCase = true)
+                                        }?.avatar?.takeIf(String::isNotBlank)
+                                    }
+                                    Row(
+                                        modifier = Modifier
+                                            .clip(RoundedCornerShape(100))
+                                            .background(colors.floorCard)
+                                            .debounceClickable(onClick = { navigator.navigate(ForumPageDestination(forumName)) })
+                                            .padding(start = 4.dp, end = 9.dp, top = 3.dp, bottom = 3.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(5.dp),
+                                    ) {
+                                        Avatar(
+                                            data = cachedAvatar,
+                                            contentDescription = null,
+                                            modifier = Modifier.size(17.dp),
+                                            placeholderIcon = Icons.Rounded.Forum,
+                                        )
+                                        Text(
+                                            text = stringResource(R.string.title_forum_name, forumName),
+                                            color = colors.textSecondary,
+                                            fontSize = 11.5.sp,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                        )
+                                    }
                                 }
                             }
                         }

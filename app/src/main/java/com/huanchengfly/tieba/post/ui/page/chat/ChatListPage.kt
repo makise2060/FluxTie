@@ -146,25 +146,53 @@ fun ChatListPage(chatListViewModel: ChatListViewModel = viewModel()) {
                 )
             }
             if (loggedIn) {
-                Row(modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-                    TextButton(enabled = chatKeywords != null, onClick = { showKeywordEditor = true }) {
-                        Text(stringResource(R.string.chat_keyword_settings))
+                val colors = ExtendedTheme.colors
+                val pillBg = if (colors.card == colors.background) colors.floorCard else colors.card
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 12.dp, vertical = 4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(100))
+                            .background(pillBg)
+                            .clickable(enabled = chatKeywords != null) { showKeywordEditor = true }
+                            .padding(horizontal = 12.dp, vertical = 6.dp),
+                    ) {
+                        Text(
+                            text = stringResource(R.string.chat_keyword_settings),
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = colors.textSecondary,
+                        )
                     }
-                    TextButton(onClick = {
-                        scope.launch { context.dataStore.edit { it[collapseKey] = !collapseStrangers } }
-                    }) {
-                        Text(stringResource(if (collapseStrangers) R.string.chat_expand_strangers_setting else R.string.chat_collapse_strangers_setting))
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(100))
+                            .background(if (collapseStrangers) colors.primaryContainer else pillBg)
+                            .clickable {
+                                scope.launch { context.dataStore.edit { it[collapseKey] = !collapseStrangers } }
+                            }
+                            .padding(horizontal = 12.dp, vertical = 6.dp),
+                    ) {
+                        Text(
+                            text = stringResource(if (collapseStrangers) R.string.chat_expand_strangers_setting else R.string.chat_collapse_strangers_setting),
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = if (collapseStrangers) colors.onPrimaryContainer else colors.textSecondary,
+                        )
                     }
                 }
             }
             if (loggedIn && (chatKeywords == null || rules == null)) {
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
             } else if (groups.visible.isEmpty() && groups.blocked.isEmpty() && groups.strangers.isEmpty()) {
-                // 外层 Box 负责居中：EmptyState 内容块宽 0.9 屏宽，直接放进 pager 页会贴左
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
-                        .padding(bottom = 160.dp),
+                        .padding(bottom = LocalMainBottomInsets.current),
                     contentAlignment = Alignment.Center,
                 ) {
                     EmptyState(
@@ -191,16 +219,23 @@ fun ChatListPage(chatListViewModel: ChatListViewModel = viewModel()) {
             } else {
                 LazyColumn(
                     modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(bottom = 12.dp + LocalMainBottomInsets.current),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                    contentPadding = PaddingValues(
+                        start = 12.dp,
+                        end = 12.dp,
+                        top = 4.dp,
+                        bottom = 14.dp + LocalMainBottomInsets.current,
+                    ),
                 ) {
                     items(groups.visible, key = { it.peerUid }) { session ->
                         GroupedChatSessionItem(session, chatListViewModel)
                     }
                     if (groups.strangers.isNotEmpty()) {
                         item("strangers") {
-                            TextButton(onClick = { showStrangers = !showStrangers }, modifier = Modifier.fillMaxWidth()) {
-                                Text(stringResource(if (showStrangers) R.string.chat_fold_stranger_group else R.string.chat_stranger_group, groups.strangers.size))
-                            }
+                            ChatGroupFoldPill(
+                                text = stringResource(if (showStrangers) R.string.chat_fold_stranger_group else R.string.chat_stranger_group, groups.strangers.size),
+                                onClick = { showStrangers = !showStrangers },
+                            )
                         }
                         if (showStrangers) items(groups.strangers, key = { it.peerUid }) { session ->
                             GroupedChatSessionItem(session, chatListViewModel)
@@ -208,9 +243,10 @@ fun ChatListPage(chatListViewModel: ChatListViewModel = viewModel()) {
                     }
                     if (groups.blocked.isNotEmpty()) {
                         item("blocked") {
-                            TextButton(onClick = { showBlocked = !showBlocked }, modifier = Modifier.fillMaxWidth()) {
-                                Text(stringResource(if (showBlocked) R.string.chat_fold_blocked_group else R.string.chat_blocked_group, groups.blocked.size))
-                            }
+                            ChatGroupFoldPill(
+                                text = stringResource(if (showBlocked) R.string.chat_fold_blocked_group else R.string.chat_blocked_group, groups.blocked.size),
+                                onClick = { showBlocked = !showBlocked },
+                            )
                         }
                         if (showBlocked) items(groups.blocked, key = { it.peerUid }) { session ->
                             GroupedChatSessionItem(session, chatListViewModel, hidePreview = true)
@@ -270,15 +306,41 @@ private fun GroupedChatSessionItem(session: ImSession, viewModel: ChatListViewMo
 }
 
 @Composable
+private fun ChatGroupFoldPill(text: String, onClick: () -> Unit) {
+    val colors = ExtendedTheme.colors
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 4.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Box(
+            modifier = Modifier
+                .clip(RoundedCornerShape(100))
+                .background(colors.floorCard)
+                .clickable(onClick = onClick)
+                .padding(horizontal = 14.dp, vertical = 6.dp),
+        ) {
+            Text(
+                text = text,
+                fontSize = 12.sp,
+                fontWeight = FontWeight.Medium,
+                color = colors.textSecondary,
+            )
+        }
+    }
+}
+
+@Composable
 private fun ChatStatusBanner(message: String, onRetry: () -> Unit) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 8.dp)
-            .clip(RoundedCornerShape(10.dp))
-            .background(ExtendedTheme.colors.chip)
+            .padding(horizontal = 12.dp, vertical = 6.dp)
+            .clip(RoundedCornerShape(14.dp))
+            .background(ExtendedTheme.colors.floorCard)
             .clickable(onClick = onRetry)
-            .padding(horizontal = 12.dp, vertical = 8.dp),
+            .padding(horizontal = 14.dp, vertical = 9.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
@@ -336,6 +398,7 @@ private fun ChatSessionItem(
             },
             modifier = Modifier.fillMaxWidth(),
             menuState = menuState,
+            shape = RoundedCornerShape(14.dp),
             onClick = handleClick,
         ) {
             ChatSessionContent(session = session, preview = preview)
@@ -344,44 +407,48 @@ private fun ChatSessionItem(
         ChatSessionContent(
             session = session,
             preview = preview,
-            modifier = Modifier.clickable(onClick = handleClick),
+            modifier = Modifier.clip(RoundedCornerShape(14.dp)).clickable(onClick = handleClick),
         )
     }
 }
 
 @Composable
 private fun ChatSessionContent(session: ImSession, preview: String, modifier: Modifier = Modifier) {
+    val colors = ExtendedTheme.colors
+    val cardSurface = if (colors.card == colors.background) colors.floorCard else colors.card
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 12.dp),
+            .clip(RoundedCornerShape(14.dp))
+            .background(cardSurface)
+            .padding(horizontal = 12.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Avatar(
             data = getAvatarUrl(session.peerPortrait),
-            size = 48.dp,
+            size = 44.dp,
             contentDescription = session.peerName,
         )
         Column(
             modifier = Modifier.weight(1f),
-            verticalArrangement = Arrangement.spacedBy(2.dp),
+            verticalArrangement = Arrangement.spacedBy(3.dp),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     text = session.peerName.ifEmpty { "用户${session.peerUid}" },
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 15.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    fontSize = 14.5.sp,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f, fill = false),
-                    color = ExtendedTheme.colors.text,
+                    color = colors.text,
                 )
                 Spacer(modifier = Modifier.width(8.dp))
                 Text(
                     text = formatChatTime(session.lastMsgTime),
-                    fontSize = 12.sp,
-                    color = ExtendedTheme.colors.textSecondary,
+                    fontSize = 11.5.sp,
+                    color = colors.textSecondary,
                 )
             }
             Text(
@@ -389,21 +456,22 @@ private fun ChatSessionContent(session: ImSession, preview: String, modifier: Mo
                 fontSize = 13.sp,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
-                color = ExtendedTheme.colors.textSecondary,
+                color = colors.textSecondary,
             )
         }
         if (session.unreadCount > 0) {
             Box(
                 modifier = Modifier
-                    .size(20.dp)
-                    .clip(CircleShape)
-                    .background(ExtendedTheme.colors.primary),
+                    .clip(RoundedCornerShape(100))
+                    .background(colors.primary)
+                    .padding(horizontal = 6.dp, vertical = 2.dp),
                 contentAlignment = Alignment.Center,
             ) {
                 Text(
                     text = if (session.unreadCount > 99) "99+" else session.unreadCount.toString(),
                     fontSize = 11.sp,
-                    color = ExtendedTheme.colors.onPrimary,
+                    fontWeight = FontWeight.SemiBold,
+                    color = colors.onPrimary,
                 )
             }
         }

@@ -135,6 +135,9 @@ object AppIconUtil {
     private val appPreferences: AppPreferencesUtils
         get() = context.appPreferences
 
+    @Volatile
+    private var pendingIconSync: Boolean = false
+
     internal suspend fun applyMode(mode: LauncherIconMode) {
         context.dataStore.edit {
             it[stringPreferencesKey(PREF_KEY_APP_ICON)] =
@@ -144,29 +147,90 @@ object AppIconUtil {
         setIcon()
     }
 
+    /**
+     * 冷启动或前台配置变化时调用：仅自愈宿主 Activity，不禁用当前正在拉起的桌面别名，
+     * 避免跨日夜切换后冷启动被系统终止或弹回桌面（issue #68）；若需要切换图标则标记待同步，
+     * 等应用退至后台后再安全执行。
+     */
+    @Synchronized
+    fun syncIconOnForeground() {
+        val pm = context.packageManager
+        val mainComponent = ComponentName(context, LauncherIcons.MAIN_ACTIVITY)
+        if (pm.getComponentEnabledSetting(mainComponent) == PackageManager.COMPONENT_ENABLED_STATE_DISABLED) {
+            pm.enableComponent(mainComponent)
+        }
+        val targetIcon = resolveTargetIcon()
+        pendingIconSync = targetIcon != appliedIcon && needsIconSwitch(pm, targetIcon)
+        if (!pendingIconSync) {
+            appliedIcon = targetIcon
+        }
+    }
+
+    /** 应用退至后台时调用：如有待同步或系统日夜已变，再安全切换 launcher alias。 */
+    @Synchronized
+    fun syncIconInBackground() {
+        val targetIcon = resolveTargetIcon()
+        if (pendingIconSync || targetIcon != appliedIcon) {
+            setIcon()
+        }
+    }
+
+    private fun resolveTargetIcon(): String {
+        val mode = LauncherIcons.preferenceMode(appPreferences.appIcon, appPreferences.useThemedIcon)
+        return LauncherIcons.toComponent(
+            mode,
+            systemDark = mode == LauncherIconMode.System && App.isSystemNight,
+        )
+    }
+
+    private fun needsIconSwitch(pm: PackageManager, targetIcon: String): Boolean {
+        if (!isAliasEnabled(pm, targetIcon)) return true
+        if (LauncherIcons.ICONS.any { it != targetIcon && isAliasEnabled(pm, it) }) return true
+        val oldLauncher = ComponentName(context, LauncherIcons.OLD_LAUNCHER_ICON)
+        val oldState = runCatching { pm.getComponentEnabledSetting(oldLauncher) }.getOrNull()
+        return oldState == PackageManager.COMPONENT_ENABLED_STATE_ENABLED
+    }
+
+    private fun isAliasEnabled(pm: PackageManager, alias: String): Boolean {
+        val state = runCatching { pm.getComponentEnabledSetting(ComponentName(context, alias)) }
+            .getOrDefault(PackageManager.COMPONENT_ENABLED_STATE_DEFAULT)
+        return when (state) {
+            PackageManager.COMPONENT_ENABLED_STATE_ENABLED -> true
+            PackageManager.COMPONENT_ENABLED_STATE_DISABLED -> false
+            else -> alias == LauncherIcons.NEW_ICON
+        }
+    }
+
     @Synchronized
     fun setIcon() {
-        val mode = LauncherIcons.preferenceMode(appPreferences.appIcon, appPreferences.useThemedIcon)
-        val targetIcon = LauncherIcons.toComponent(mode, systemDark = mode == LauncherIconMode.System && App.isSystemNight)
-        if (targetIcon == appliedIcon) return
+        val targetIcon = resolveTargetIcon()
+        val pm = context.packageManager
+        if (targetIcon == appliedIcon && !pendingIconSync) return
         // 确保宿主 MainActivityV2 始终启用（自愈历史版本遗留禁用状态）
-        context.packageManager.enableComponent(ComponentName(context, LauncherIcons.MAIN_ACTIVITY))
+        val mainComponent = ComponentName(context, LauncherIcons.MAIN_ACTIVITY)
+        if (pm.getComponentEnabledSetting(mainComponent) == PackageManager.COMPONENT_ENABLED_STATE_DISABLED) {
+            pm.enableComponent(mainComponent)
+        }
 
-        // 先启用目标别名，再禁用其余别名，避免桌面图标瞬时消失
-        context.packageManager.enableComponent(ComponentName(context, targetIcon))
+        // 先启用目标别名，再禁用其余处于启用态的别名，避免桌面图标瞬时消失与无效 IPC
+        if (!isAliasEnabled(pm, targetIcon)) {
+            pm.enableComponent(ComponentName(context, targetIcon))
+        }
         LauncherIcons.ICONS.forEach { alias ->
-            if (alias != targetIcon) {
+            if (alias != targetIcon && isAliasEnabled(pm, alias)) {
                 runCatching {
-                    context.packageManager.disableComponent(ComponentName(context, alias))
+                    pm.disableComponent(ComponentName(context, alias))
                 }
             }
         }
         runCatching {
-            context.packageManager.disableComponent(
-                ComponentName(context, LauncherIcons.OLD_LAUNCHER_ICON)
-            )
+            val oldLauncher = ComponentName(context, LauncherIcons.OLD_LAUNCHER_ICON)
+            if (pm.getComponentEnabledSetting(oldLauncher) == PackageManager.COMPONENT_ENABLED_STATE_ENABLED) {
+                pm.disableComponent(oldLauncher)
+            }
         }
         appliedIcon = targetIcon
+        pendingIconSync = false
     }
 
     fun PackageManager.enableComponent(componentName: ComponentName) {

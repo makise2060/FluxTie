@@ -108,11 +108,36 @@ class App : Application(), SketchFactory {
         super.onCreate()
         StartupMetrics.mark("application_created")
         val startupScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+        val startedActivities = java.util.concurrent.atomic.AtomicInteger(0)
+        registerActivityLifecycleCallbacks(object : ActivityLifecycleCallbacks {
+            override fun onActivityCreated(activity: Activity, savedInstanceState: android.os.Bundle?) = Unit
+            override fun onActivityStarted(activity: Activity) {
+                startedActivities.incrementAndGet()
+            }
+            override fun onActivityResumed(activity: Activity) = Unit
+            override fun onActivityPaused(activity: Activity) = Unit
+            override fun onActivityStopped(activity: Activity) {
+                if (startedActivities.decrementAndGet() <= 0) {
+                    startedActivities.set(0)
+                    if (!activity.isChangingConfigurations) {
+                        startupScope.launch { AppIconUtil.syncIconInBackground() }
+                    }
+                }
+            }
+            override fun onActivitySaveInstanceState(activity: Activity, outState: android.os.Bundle) = Unit
+            override fun onActivityDestroyed(activity: Activity) = Unit
+        })
         ContextCompat.registerReceiver(
             this,
             object : BroadcastReceiver() {
                 override fun onReceive(context: Context, intent: Intent) {
-                    startupScope.launch { AppIconUtil.setIcon() }
+                    startupScope.launch {
+                        if (startedActivities.get() > 0) {
+                            AppIconUtil.syncIconOnForeground()
+                        } else {
+                            AppIconUtil.syncIconInBackground()
+                        }
+                    }
                 }
             },
             IntentFilter(Intent.ACTION_CONFIGURATION_CHANGED),
@@ -145,8 +170,8 @@ class App : Application(), SketchFactory {
             ImManager.onAppStart()
         }
         thread {
-            // 图标组件切换涉及多次 PackageManager IPC，移出主线程避免拖慢冷启动
-            AppIconUtil.setIcon()
+            // 冷启动期间不禁用当前 launcher alias，避免跨日夜切换时触发系统弹回桌面（issue #68）
+            AppIconUtil.syncIconOnForeground()
             runBlocking { BlockManager.init() }
             EmoticonManager.init(this@App)
         }

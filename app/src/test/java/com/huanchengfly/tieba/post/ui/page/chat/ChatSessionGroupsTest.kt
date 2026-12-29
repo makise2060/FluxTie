@@ -50,5 +50,19 @@ class ChatSessionGroupsTest {
         assertNull(parseChatKeywords((0..CHAT_KEYWORD_MAX_COUNT).joinToString("\n")))
     }
 
+    @Test
+    fun mergesBuiltinSpamKeywordsWithoutDuplicatesAndRespectsLimit() {
+        val first = mergeBuiltinChatKeywords("自定义\n加V\n")
+        assertEquals(BUILTIN_CHAT_SPAM_KEYWORDS.size - 1, first.addedCount)
+        val parsed = requireNotNull(parseChatKeywords(first.mergedText))
+        assertEquals("自定义", parsed.first())
+        assertTrue(parsed.contains("加V"))
+        assertEquals(BUILTIN_CHAT_SPAM_KEYWORDS.size + 1, parsed.size)
+
+        val second = mergeBuiltinChatKeywords(first.mergedText)
+        assertEquals(0, second.addedCount)
+        assertEquals(first.mergedText, second.mergedText)
+    }
+
     private fun session(peer: Long, account: String = "self") = ImSession(uid = account, peerUid = peer, unreadCount = 2)
 }

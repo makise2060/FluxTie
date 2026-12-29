@@ -27,4 +27,11 @@ class ThreadReplyBadgeTest {
         assertNull(replyBadgeLabel(Post(is_top_agree_post = 1)))
         assertNull(replyBadgeLabel(Post(floor = 2)))
     }
+
+    @Test
+    fun disablesAllReplyBadgesWhenPreferenceTurnedOff() {
+        assertNull(replyBadgeLabel(Post(floor = 2, is_hot_post = 1), showHotReplyBadge = false))
+        assertNull(replyBadgeLabel(Post(floor = 2, is_top_agree_post = 1), showHotReplyBadge = false))
+        assertNull(replyBadgeLabel(Post(floor = 2, is_wonderful_post = 1), showHotReplyBadge = false))
+    }
 }

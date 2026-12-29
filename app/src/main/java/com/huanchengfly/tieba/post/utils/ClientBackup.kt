@@ -41,7 +41,8 @@ internal object ClientBackup {
         "auto_hide_bottom_bar", "hideExplore", "listSingle", "use_webview", "use_custom_tabs",
         "hideMedia", "imageDarkenWhenNightMode", "hideBlockedContent", "blockVideo", "showFollowedOnly",
         "collect_thread_see_lz", "collect_thread_desc_sort", "incognitoMode", "hideReply",
-        "show_both_username_and_nickname", "postOrReplyWarning", "predictive_back", KEY_REDUCED_MOTION,
+        "show_both_username_and_nickname", "show_hot_reply_badge", "hide_chat_entry",
+        "postOrReplyWarning", "predictive_back", KEY_REDUCED_MOTION,
     ) + ThreadFilterKind.entries.map { it.preferenceKey }
     private val textChoices = mapOf(
         "dark_theme" to setOf("grey_dark", "amoled_dark"),

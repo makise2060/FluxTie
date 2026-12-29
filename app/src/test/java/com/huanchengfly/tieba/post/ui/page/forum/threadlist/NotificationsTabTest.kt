@@ -13,6 +13,8 @@ class NotificationsTabTest {
         assertEquals("at", notificationTabId("1"))
         assertEquals("chat", notificationTabId("2"))
         assertEquals("likes", notificationTabId("likes"))
+        assertEquals("reply", notificationTabId("chat", hideChatEntry = true))
+        assertEquals("reply", notificationTabId("2", hideChatEntry = true))
     }
 
     @Test

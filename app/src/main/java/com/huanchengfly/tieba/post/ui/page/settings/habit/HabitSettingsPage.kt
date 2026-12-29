@@ -6,12 +6,14 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.Sort
 import androidx.compose.material.icons.rounded.AddPhotoAlternate
 import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.ChatBubbleOutline
 import androidx.compose.material.icons.rounded.ViewCompact
 import androidx.compose.material.icons.rounded.Explore
 import androidx.compose.material.icons.rounded.HideImage
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.Image
+import androidx.compose.material.icons.rounded.LocalFireDepartment
 import androidx.compose.material.icons.rounded.NightsStay
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.Schedule
@@ -56,6 +58,14 @@ fun HabitSettingsPage(navigator: DestinationsNavigator, anchor: String = "") {
                 CardDivider()
                 SwitchSettingRow(Icons.Rounded.Explore, stringResource(R.string.title_hide_explore), key = "hideExplore", defaultValue = false)
                 CardDivider()
+                SwitchSettingRow(
+                    icon = Icons.Rounded.ChatBubbleOutline,
+                    title = stringResource(R.string.title_hide_chat_entry),
+                    summary = stringResource(R.string.summary_hide_chat_entry),
+                    key = "hide_chat_entry",
+                    defaultValue = false,
+                )
+                CardDivider()
                 SwitchSettingRow(Icons.Rounded.History, stringResource(R.string.settings_home_page_show_history_forum), key = "homePageShowHistoryForum", defaultValue = true)
                 CardDivider()
                 SwitchSettingRow(Icons.Rounded.ViewAgenda, stringResource(R.string.settings_forum_single), key = "listSingle", defaultValue = false)
@@ -97,6 +107,14 @@ fun HabitSettingsPage(navigator: DestinationsNavigator, anchor: String = "") {
                 SwitchSettingRow(
                     Icons.Rounded.Person, stringResource(R.string.title_show_both_username_and_nickname),
                     key = "show_both_username_and_nickname", defaultValue = false,
+                )
+                CardDivider()
+                SwitchSettingRow(
+                    icon = Icons.Rounded.LocalFireDepartment,
+                    title = stringResource(R.string.title_show_hot_reply_badge),
+                    summary = stringResource(R.string.summary_show_hot_reply_badge),
+                    key = "show_hot_reply_badge",
+                    defaultValue = true,
                 )
             }
         }

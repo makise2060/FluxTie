@@ -1,8 +1,12 @@
 package com.huanchengfly.tieba.post.ui.page.chat
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.AlertDialog
 import androidx.compose.material.MaterialTheme
@@ -18,6 +22,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -73,6 +78,30 @@ internal fun ChatKeywordEditor(uid: String, keywords: List<String>, onDismiss: (
                     color = colors.textSecondary,
                     fontSize = 13.sp,
                 )
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(100))
+                        .background(colors.primaryContainer)
+                        .clickable(enabled = !saving) {
+                            val result = mergeBuiltinChatKeywords(draft)
+                            draft = result.mergedText
+                            if (result.addedCount > 0) {
+                                context.toastShort(
+                                    context.getString(R.string.chat_keyword_import_builtin_added, result.addedCount)
+                                )
+                            } else {
+                                context.toastShort(R.string.chat_keyword_import_builtin_none)
+                            }
+                        }
+                        .padding(horizontal = 12.dp, vertical = 6.dp),
+                ) {
+                    Text(
+                        text = stringResource(R.string.chat_keyword_import_builtin),
+                        color = colors.onPrimaryContainer,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Medium,
+                    )
+                }
                 OutlinedTextField(
                     value = draft,
                     onValueChange = { if (it.length <= CHAT_KEYWORD_INPUT_LIMIT) draft = it },

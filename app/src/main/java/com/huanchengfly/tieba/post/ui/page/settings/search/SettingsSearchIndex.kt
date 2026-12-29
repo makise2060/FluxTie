@@ -85,6 +85,7 @@ internal object SettingsSearchIndex {
 
         SettingsSearchEntry(R.string.settings_default_start, SettingsDestination.HABIT, keywords = listOf("首页", "启动"), anchor = "home"),
         SettingsSearchEntry(R.string.title_hide_explore, SettingsDestination.HABIT, keywords = listOf("动态", "首页"), anchor = "home"),
+        SettingsSearchEntry(R.string.title_hide_chat_entry, SettingsDestination.HABIT, R.string.summary_hide_chat_entry, keywords = listOf("私信", "消息", "隐藏", "骚扰"), anchor = "home"),
         SettingsSearchEntry(R.string.settings_forum_single, SettingsDestination.HABIT, keywords = listOf("单列", "双列"), anchor = "home"),
         SettingsSearchEntry(R.string.title_compact_feed_card, SettingsDestination.HABIT, keywords = listOf("布局", "信息流"), anchor = "home"),
         SettingsSearchEntry(R.string.settings_home_page_show_history_forum, SettingsDestination.HABIT, keywords = listOf("经过贴吧", "最近逛的吧"), anchor = "home"),
@@ -92,6 +93,7 @@ internal object SettingsSearchIndex {
         SettingsSearchEntry(R.string.settings_forum_fab_function, SettingsDestination.HABIT, keywords = listOf("悬浮按钮", "回到顶部"), anchor = "reading"),
         SettingsSearchEntry(R.string.title_hide_reply, SettingsDestination.HABIT, anchor = "reading"),
         SettingsSearchEntry(R.string.title_show_both_username_and_nickname, SettingsDestination.HABIT, anchor = "reading"),
+        SettingsSearchEntry(R.string.title_show_hot_reply_badge, SettingsDestination.HABIT, R.string.summary_show_hot_reply_badge, keywords = listOf("热门回帖", "高赞", "精彩回帖", "标签"), anchor = "reading"),
         SettingsSearchEntry(R.string.title_settings_image_load_type, SettingsDestination.HABIT, keywords = listOf("图片", "省流量", "无图"), anchor = "media"),
         SettingsSearchEntry(R.string.settings_image_darken_when_night_mode, SettingsDestination.HABIT, anchor = "media"),
         SettingsSearchEntry(R.string.title_hide_media, SettingsDestination.HABIT, keywords = listOf("图片", "视频"), anchor = "media"),

@@ -12,4 +12,9 @@
     <string name="chat_keyword_save_failed">未保存私信关键词，请确认账号后重试。</string>
     <string name="chat_filtered_message">已过滤的消息</string>
     <string name="chat_reveal_filtered_message">此消息已折叠，点按查看</string>
+    <string name="chat_keyword_import_builtin">导入常用广告词</string>
+    <string name="chat_keyword_import_builtin_added">已填入 %d 条常用广告词，点确定保存生效</string>
+    <string name="chat_keyword_import_builtin_none">常用广告词已全部在列表中</string>
+    <string name="title_hide_chat_entry">隐藏私信入口</string>
+    <string name="summary_hide_chat_entry">在消息页隐藏私信标签，不需要私信时可开启</string>
 </resources>

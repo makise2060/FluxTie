@@ -11,10 +11,13 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -22,8 +25,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.datastore.preferences.core.booleanPreferencesKey
 import com.huanchengfly.tieba.post.R
 import com.huanchengfly.tieba.post.arch.BaseComposeActivity.Companion.LocalWindowSizeClass
+import com.huanchengfly.tieba.post.rememberPreferenceAsState
+import com.huanchengfly.tieba.post.utils.appPreferences
 import com.huanchengfly.tieba.post.ui.common.anim.LocalReducedMotion
 import com.huanchengfly.tieba.post.ui.common.theme.compose.ExtendedTheme
 import com.huanchengfly.tieba.post.ui.common.windowsizeclass.WindowWidthSizeClass
@@ -71,16 +77,27 @@ private fun NotificationsPageContent(initialTab: String, showBack: Boolean) {
     val navigator = LocalNavigator.current
     val colors = ExtendedTheme.colors
     val isCompact = LocalWindowSizeClass.current.widthSizeClass == WindowWidthSizeClass.Compact
-    val pages = listOf(
-        NotificationTab("reply", stringResource(R.string.title_reply_me)) { NotificationsListPage(NotificationsType.ReplyMe) },
-        NotificationTab("at", stringResource(R.string.title_at_me)) { NotificationsListPage(NotificationsType.AtMe) },
-        NotificationTab("likes", stringResource(R.string.title_notifications_likes)) { LikesNotificationsPage() },
-        NotificationTab("chat", stringResource(R.string.title_chat)) { ChatListPage() },
+    val hideChatEntry by rememberPreferenceAsState(
+        key = booleanPreferencesKey("hide_chat_entry"),
+        defaultValue = LocalContext.current.appPreferences.hideChatEntry,
     )
-    val startPage = notificationTabId(initialTab)
+    val pages = buildList {
+        add(NotificationTab("reply", stringResource(R.string.title_reply_me)) { NotificationsListPage(NotificationsType.ReplyMe) })
+        add(NotificationTab("at", stringResource(R.string.title_at_me)) { NotificationsListPage(NotificationsType.AtMe) })
+        add(NotificationTab("likes", stringResource(R.string.title_notifications_likes)) { LikesNotificationsPage() })
+        if (!hideChatEntry) {
+            add(NotificationTab("chat", stringResource(R.string.title_chat)) { ChatListPage() })
+        }
+    }
+    val startPage = notificationTabId(initialTab, hideChatEntry = hideChatEntry)
     val pagerState = rememberPagerState(initialPage = pages.indexOfFirst { it.id == startPage }.coerceAtLeast(0)) { pages.size }
     val coroutineScope = rememberCoroutineScope()
     val reducedMotion = LocalReducedMotion.current
+    LaunchedEffect(hideChatEntry, pages.size) {
+        if (pagerState.currentPage >= pages.size) {
+            pagerState.scrollToPage((pages.size - 1).coerceAtLeast(0))
+        }
+    }
 
     if (showBack) {
         MyScaffold(
@@ -158,10 +175,10 @@ private fun NotificationsPageContent(initialTab: String, showBack: Boolean) {
 
 private data class NotificationTab(val id: String, val title: String, val content: @Composable () -> Unit)
 
-internal fun notificationTabId(initialTab: String): String = when (initialTab) {
+internal fun notificationTabId(initialTab: String, hideChatEntry: Boolean = false): String = when (initialTab) {
     "0", "reply" -> "reply"
     "1", "at" -> "at"
-    "2", "chat" -> "chat"
+    "2", "chat" -> if (hideChatEntry) "reply" else "chat"
     "likes" -> "likes"
     else -> "reply"
 }

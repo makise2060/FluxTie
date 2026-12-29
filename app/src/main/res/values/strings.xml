@@ -815,4 +815,6 @@
     <string name="title_oksign_group_background">后台运行</string>
     <string name="title_account_group_manage">账号操作</string>
     <string name="title_account_group_personal">个性化</string>
+    <string name="title_show_hot_reply_badge">显示热门回帖标签</string>
+    <string name="summary_show_hot_reply_badge">在楼层时间旁显示服务端标记的热门、高赞与精彩回帖</string>
 </resources>

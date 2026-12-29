@@ -91,6 +91,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.util.fastForEach
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.datastore.preferences.core.booleanPreferencesKey
 import com.airbnb.lottie.compose.LottieAnimation
 import com.airbnb.lottie.compose.LottieCompositionSpec
 import com.airbnb.lottie.compose.LottieConstants
@@ -115,6 +116,7 @@ import com.huanchengfly.tieba.post.arch.onEvent
 import com.huanchengfly.tieba.post.arch.onGlobalEvent
 import com.huanchengfly.tieba.post.arch.pageViewModel
 import com.huanchengfly.tieba.post.arch.wrapImmutable
+import com.huanchengfly.tieba.post.rememberPreferenceAsState
 import com.huanchengfly.tieba.post.models.ThreadHistoryInfoBean
 import com.huanchengfly.tieba.post.models.database.History
 import com.huanchengfly.tieba.post.toJson
@@ -1429,6 +1431,11 @@ fun ThreadPage(
             content.withPostGallery(post.id, post.floor, threadId, curForumId ?: 0L, curForumName.orEmpty(), isSeeLz)
         }
 
+    val showHotReplyBadge by rememberPreferenceAsState(
+        key = booleanPreferencesKey("show_hot_reply_badge"),
+        defaultValue = LocalContext.current.appPreferences.showHotReplyBadge,
+    )
+
     @Composable
     fun PostCard(
         item: ImmutableHolder<Post>,
@@ -1443,6 +1450,7 @@ fun ThreadPage(
             threadAuthorId = author?.get { id } ?: 0L,
             levelFilterEnabled = true,
             levelFilterTarget = levelFilterTarget,
+            showHotReplyBadge = showHotReplyBadge,
             blocked = blocked,
             canDelete = { it.author_id == user.get { id } },
             immersiveMode = isImmersiveMode,
@@ -2261,6 +2269,7 @@ fun PostCard(
     immersiveMode: Boolean = false,
     isCollected: (Post) -> Boolean = { false },
     showSubPosts: Boolean = true,
+    showHotReplyBadge: Boolean = true,
     levelFilterEnabled: Boolean = false,
     levelFilterTarget: Long = 0L,
     onUserClick: (User) -> Unit = {},
@@ -2411,7 +2420,7 @@ fun PostCard(
                             },
                             desc = {
                                 val desc = getDescText(post.time.toLong(), post.floor, author.ip_address)
-                                val badge = replyBadgeLabel(post)
+                                val badge = replyBadgeLabel(post, showHotReplyBadge = showHotReplyBadge)
                                 if (badge == null) {
                                     Text(desc)
                                 } else {

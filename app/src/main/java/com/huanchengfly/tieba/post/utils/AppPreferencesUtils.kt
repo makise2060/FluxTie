@@ -285,6 +285,16 @@ open class AppPreferencesUtils private constructor(ctx: Context) {
         key = "show_both_username_and_nickname"
     )
 
+    var showHotReplyBadge by DataStoreDelegates.boolean(
+        defaultValue = true,
+        key = "show_hot_reply_badge"
+    )
+
+    var hideChatEntry by DataStoreDelegates.boolean(
+        defaultValue = false,
+        key = "hide_chat_entry"
+    )
+
 
     var showShortcutInThread by DataStoreDelegates.boolean(defaultValue = true)
 

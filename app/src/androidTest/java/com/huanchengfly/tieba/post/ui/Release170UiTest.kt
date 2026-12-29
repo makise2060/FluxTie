@@ -12,6 +12,9 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
@@ -174,7 +177,7 @@ class Release170UiTest {
     }
 
     @Test
-    fun runningSignCapsuleShowsThreeRealCountsAndOpensDetails() {
+    fun runningSignCapsuleUsesColorBlocksAndWaveAnimationAndOpensDetails() {
         var opened = false
         compose.mainClock.autoAdvance = false
         compose.setContent {
@@ -184,21 +187,23 @@ class Release170UiTest {
                 }
             }
         }
-        compose.mainClock.advanceTimeBy(800)
-        compose.onNodeWithText("自动签到中", useUnmergedTree = true).assertIsDisplayed()
-        compose.onNodeWithText("已签 31", useUnmergedTree = true).assertIsDisplayed()
-        compose.onNodeWithText("未签 11", useUnmergedTree = true).assertIsDisplayed()
-        compose.onNodeWithText("异常 2", useUnmergedTree = true).assertIsDisplayed()
-        val first = compose.onNodeWithContentDescription("查看今日签到进度").captureToImage().asAndroidBitmap().copy(Bitmap.Config.ARGB_8888, false)
-        compose.mainClock.advanceTimeBy(1600)
-        val second = compose.onNodeWithContentDescription("查看今日签到进度").captureToImage().asAndroidBitmap()
-        assertFalse("跑马灯边框应随进度动画移动", first.sameAs(second))
+        compose.mainClock.advanceTimeBy(300)
+        val capsule = compose.onNodeWithContentDescription("查看今日签到进度")
+        capsule.assertIsDisplayed()
+        capsule.assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "已签 31 个吧，未签 11 个吧，异常 2 个吧"))
+        compose.onNodeWithText("已签 31", useUnmergedTree = true).assertDoesNotExist()
+        compose.onNodeWithText("未签 11", useUnmergedTree = true).assertDoesNotExist()
+        compose.onNodeWithText("异常 2", useUnmergedTree = true).assertDoesNotExist()
+        val first = capsule.captureToImage().asAndroidBitmap().copy(Bitmap.Config.ARGB_8888, false)
+        compose.mainClock.advanceTimeBy(450)
+        val second = capsule.captureToImage().asAndroidBitmap()
+        assertFalse("执行中波浪进度条应随时间流动", first.sameAs(second))
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val directory = File(checkNotNull(context.getExternalFilesDir(null)), "fluxtie-170-evidence")
         check(directory.isDirectory || directory.mkdirs())
         File(directory, "sign-capsule.png").outputStream().use { check(first.compress(Bitmap.CompressFormat.PNG, 100, it)) }
         File(directory, "sign-capsule-next.png").outputStream().use { check(second.compress(Bitmap.CompressFormat.PNG, 100, it)) }
-        compose.onNodeWithContentDescription("查看今日签到进度").performClick()
+        capsule.performClick()
         compose.runOnIdle { assertTrue(opened) }
     }
 }

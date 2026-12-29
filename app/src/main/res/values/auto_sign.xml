@@ -28,4 +28,16 @@
     <string name="auto_sign_finished">签到已完成</string>
     <string name="auto_sign_retry">重试未签到的吧</string>
     <string name="auto_sign_start_now">立即签到</string>
+    <string name="auto_sign_retry_with_count">重试未签到的吧 (%1$d)</string>
+    <string name="auto_sign_start_with_count">立即签到 (%1$d)</string>
+    <string name="auto_sign_total_forums">/ %1$d 个关注吧</string>
+    <string name="auto_sign_summary_compact">每天首次打开时在后台自动签到</string>
+    <string name="auto_sign_summary_compact_on">已开启 · 每天首次打开时后台签到</string>
+    <string name="auto_sign_disabled_label">未开启</string>
+    <string name="auto_sign_pending_badge">待签到</string>
+    <string name="auto_sign_completed_badge">已全部签到</string>
+    <string name="auto_sign_finished_partial_hint">今日签到已完成，其中 %1$d 个贴吧异常，可按需重试</string>
+    <string name="auto_sign_retry_failed_with_count">重试异常的吧 (%1$d)</string>
+    <string name="home_switch_to_grid">切换至双列</string>
+    <string name="home_forum_count">%1$d 个</string>
 </resources>

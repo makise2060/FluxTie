@@ -1,36 +1,41 @@
 package com.huanchengfly.tieba.post.ui.page.main.home
 
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.AlertDialog
 import androidx.compose.material.Button
 import androidx.compose.material.ButtonDefaults
-import androidx.compose.material.Divider
 import androidx.compose.material.Icon
 import androidx.compose.material.IconButton
 import androidx.compose.material.MaterialTheme
 import androidx.compose.material.Surface
 import androidx.compose.material.Text
-import androidx.compose.material.TextButton
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.CheckCircle
-import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.ErrorOutline
-import androidx.compose.material.icons.rounded.Schedule
+import androidx.compose.material.icons.rounded.EventAvailable
+import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material3.BottomSheetDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -43,15 +48,16 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.geometry.RoundRect
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.PathMeasure
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -60,6 +66,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.datastore.preferences.core.booleanPreferencesKey
@@ -72,8 +79,10 @@ import com.huanchengfly.tieba.post.ui.common.anim.LocalReducedMotion
 import com.huanchengfly.tieba.post.ui.common.anim.MotionTokens
 import com.huanchengfly.tieba.post.ui.common.theme.compose.ExtendedTheme
 import com.huanchengfly.tieba.post.ui.page.settings.oksign.AutoSignEnableDialog
-import com.huanchengfly.tieba.post.ui.page.settings.oksign.AutoSignSettingRow
 import com.huanchengfly.tieba.post.ui.page.settings.oksign.autoSignIntroKey
+import com.huanchengfly.tieba.post.ui.widgets.compose.PageIconBadge
+import com.huanchengfly.tieba.post.ui.widgets.compose.Switch
+import com.huanchengfly.tieba.post.utils.AccountUtil
 import com.huanchengfly.tieba.post.utils.AutoSignDashboard
 import com.huanchengfly.tieba.post.utils.AutoSignPhase
 import com.huanchengfly.tieba.post.utils.AutoSignScheduler
@@ -82,6 +91,14 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlin.math.PI
+import kotlin.math.roundToInt
+import kotlin.math.sin
+
+private val SignSuccessLight = Color(0xFF15803D)
+private val SignSuccessDark = Color(0xFF4ADE80)
+private val SignSuccessBgLight = Color(0xFFDCFCE7)
+private val SignSuccessBgDark = Color(0x294ADE80)
 
 @Composable
 internal fun HomeAutoSignStatus(uid: String, onManualSign: () -> Unit, onSettings: () -> Unit) {
@@ -107,9 +124,13 @@ internal fun HomeAutoSignStatus(uid: String, onManualSign: () -> Unit, onSetting
                     intro = false
                     details = true
                     context.toastShort(R.string.auto_sign_enabled_first_open)
-                } catch (cancelled: CancellationException) { throw cancelled }
-                catch (_: Exception) { context.toastShort(R.string.settings_save_error) }
-                finally { enabling = false }
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (_: Exception) {
+                    context.toastShort(R.string.settings_save_error)
+                } finally {
+                    enabling = false
+                }
             }
         },
         onOnce = {
@@ -122,136 +143,590 @@ internal fun HomeAutoSignStatus(uid: String, onManualSign: () -> Unit, onSetting
         },
         enabling = enabling,
     )
-    if (details) HomeSignDetails(snapshot, onDismiss = { details = false }, onManualSign = onManualSign, onSettings = { details = false; onSettings() })
+    if (details) {
+        HomeSignDetailsSheet(
+            snapshot = snapshot,
+            enabled = enabled,
+            onDismiss = { details = false },
+            onManualSign = onManualSign,
+            onSettings = {
+                details = false
+                onSettings()
+            },
+        )
+    }
 }
 
 @Composable
-internal fun HomeAutoSignCapsule(snapshot: AutoSignSnapshot, enabled: Boolean, onClick: () -> Unit) {
+internal fun HomeAutoSignCapsule(
+    snapshot: AutoSignSnapshot,
+    enabled: Boolean,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit,
+) {
     val colors = ExtendedTheme.colors
     val running = snapshot.isRunning
+    val total = (snapshot.signed + snapshot.pending + snapshot.failed).coerceAtLeast(0)
+    val finished = !running && total > 0 && snapshot.pending == 0
+    val allSuccess = finished && snapshot.failed == 0 && snapshot.message.isBlank()
     val reducedMotion = LocalReducedMotion.current
-    val phase = if (running && !reducedMotion) {
-        rememberInfiniteTransition(label = "SignMarquee").animateFloat(
-            initialValue = 0f,
-            targetValue = 1f,
-            animationSpec = infiniteRepeatable(tween(MotionTokens.DurationSignMarquee, easing = MotionTokens.EasingLinear)),
-            label = "SignMarqueePhase",
-        )
-    } else rememberUpdatedState(0f)
-    val background = if (enabled || running) colors.primaryContainer else colors.chip
-    val ink = if (enabled || running) colors.onPrimaryContainer else colors.text
+    val successColor = if (colors.isNightMode) SignSuccessDark else SignSuccessLight
+    val surfaceBase = if (colors.card == colors.background) colors.floorCard else colors.card
+
+    val targetContainer = when {
+        running -> colors.primaryContainer.copy(alpha = if (colors.isNightMode) 0.52f else 0.68f)
+            .compositeOver(surfaceBase)
+        else -> surfaceBase
+    }
+    val containerColor by animateColorAsState(
+        targetValue = targetContainer,
+        animationSpec = if (reducedMotion) snap() else tween(MotionTokens.DurationNormal, easing = MotionTokens.EasingStandard),
+        label = "SignCapsuleContainer",
+    )
+
+    val iconTint = when {
+        running -> colors.primary
+        finished -> successColor
+        enabled -> colors.primary
+        else -> colors.textSecondary
+    }
+    val iconVector = when {
+        finished -> Icons.Rounded.CheckCircle
+        else -> Icons.Rounded.EventAvailable
+    }
+
     val description = stringResource(R.string.auto_sign_status_description)
     val status = stringResource(R.string.auto_sign_state_description, snapshot.signed, snapshot.pending, snapshot.failed)
+
     Box(
-        Modifier.padding(end = 4.dp).width(152.dp).heightIn(min = 48.dp).clip(RoundedCornerShape(16.dp))
-            .background(background)
+        modifier = modifier
+            .height(34.dp)
+            .clip(RoundedCornerShape(100))
+            .background(containerColor)
             .clickable(role = Role.Button, onClick = onClick)
-            .semantics { contentDescription = description; stateDescription = status }
-            .drawWithCache {
-                val inset = 1.dp.toPx()
-                val outline = Path().apply {
-                    addRoundRect(RoundRect(Rect(inset, inset, size.width - inset, size.height - inset), CornerRadius(16.dp.toPx())))
-                }
-                val measure = PathMeasure().apply { setPath(outline, true) }
-                val length = measure.length
-                val segment = Path()
-                onDrawWithContent {
-                    drawContent()
-                    if (running) {
-                        drawPath(outline, colors.primary.copy(alpha = 0.18f), style = Stroke(1.5.dp.toPx()))
-                        val start = phase.value * length
-                        val end = start + length * 0.3f
-                        segment.reset()
-                        measure.getSegment(start, minOf(end, length), segment, true)
-                        if (end > length) measure.getSegment(0f, end - length, segment, true)
-                        drawPath(segment, colors.primary, style = Stroke(1.5.dp.toPx()))
-                    }
-                }
-            },
+            .semantics(mergeDescendants = true) {
+                contentDescription = description
+                stateDescription = status
+            }
+            .padding(horizontal = 10.dp),
         contentAlignment = Alignment.Center,
     ) {
-        Column(Modifier.padding(horizontal = 8.dp, vertical = 5.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(3.dp)) {
-            Text(
-                stringResource(when {
-                    running && snapshot.automatic -> R.string.auto_sign_running
-                    running -> R.string.auto_sign_manual_running
-                    snapshot.message.isNotBlank() || snapshot.failed > 0 -> R.string.auto_sign_needs_retry
-                    enabled -> R.string.title_auto_sign
-                    else -> R.string.auto_sign_status_title
-                }),
-                color = ink,
-                fontSize = 10.sp,
-                lineHeight = 12.sp,
-                fontWeight = FontWeight.Medium,
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(7.dp),
+        ) {
+            Icon(
+                imageVector = iconVector,
+                contentDescription = null,
+                modifier = Modifier.size(15.dp),
+                tint = iconTint,
             )
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Text(stringResource(R.string.auto_sign_signed_count, snapshot.signed), color = ink, fontSize = 10.sp, lineHeight = 13.sp)
-                Text(stringResource(R.string.auto_sign_pending_count, snapshot.pending), color = ink, fontSize = 10.sp, lineHeight = 13.sp)
-                Text(stringResource(R.string.auto_sign_failed_count, snapshot.failed), color = if (snapshot.failed > 0) MaterialTheme.colors.error else ink, fontSize = 10.sp, lineHeight = 13.sp)
+            SignProgressBlocks(
+                signed = snapshot.signed,
+                pending = snapshot.pending,
+                failed = snapshot.failed,
+                running = running,
+                allSuccess = allSuccess,
+                enabled = enabled,
+                compact = true,
+                modifier = Modifier
+                    .width(44.dp)
+                    .height(10.dp),
+            )
+        }
+    }
+}
+
+@Composable
+private fun SignProgressBlocks(
+    signed: Int,
+    pending: Int,
+    failed: Int,
+    running: Boolean,
+    allSuccess: Boolean,
+    enabled: Boolean,
+    compact: Boolean,
+    modifier: Modifier = Modifier,
+) {
+    val colors = ExtendedTheme.colors
+    val reducedMotion = LocalReducedMotion.current
+    val successColor = if (colors.isNightMode) SignSuccessDark else SignSuccessLight
+    val errorColor = MaterialTheme.colors.error
+    val trackColor = colors.textSecondary.copy(alpha = if (colors.isNightMode) 0.22f else 0.16f)
+    val signedColor = when {
+        allSuccess -> successColor
+        enabled || running || signed > 0 -> colors.primary
+        else -> colors.textSecondary.copy(alpha = 0.65f)
+    }
+
+    val wavePhase = if (running && !reducedMotion) {
+        rememberInfiniteTransition(label = "SignWave").animateFloat(
+            initialValue = 0f,
+            targetValue = 1f,
+            animationSpec = infiniteRepeatable(
+                tween(MotionTokens.DurationSignWave, easing = MotionTokens.EasingLinear)
+            ),
+            label = "SignWavePhase",
+        )
+    } else {
+        rememberUpdatedState(0f)
+    }
+
+    val wavePath = remember { Path() }
+    val barThickness: Dp = if (compact) 5.dp else 9.dp
+    val waveStroke: Dp = if (compact) 2.2.dp else 3.dp
+    val waveAmplitude: Dp = if (compact) 2.2.dp else 3.6.dp
+    val waveLength: Dp = if (compact) 11.dp else 16.dp
+    val segmentGap: Dp = if (compact) 1.5.dp else 2.5.dp
+
+    Canvas(modifier = modifier) {
+        val total = (signed + pending + failed).coerceAtLeast(0)
+        val width = size.width
+        val height = size.height
+        val centerY = height / 2f
+
+        if (running) {
+            val rawRatio = if (total > 0) signed.toFloat() / total else 0.65f
+            val waveWidth = (width * rawRatio.coerceIn(if (compact) 0.52f else 0.18f, 1f))
+            val ampPx = waveAmplitude.toPx().coerceAtMost((height - waveStroke.toPx()) / 2f)
+            val wlPx = waveLength.toPx().coerceAtLeast(1f)
+            val strokePx = waveStroke.toPx()
+            val gapPx = segmentGap.toPx()
+
+            // Remaining track on the right of the wave
+            val trackStart = (waveWidth + gapPx * 1.5f).coerceAtMost(width)
+            if (width - trackStart > strokePx) {
+                val failWidth = if (failed > 0 && total > 0) {
+                    (width * (failed.toFloat() / total)).coerceIn(strokePx * 2f, width - trackStart)
+                } else 0f
+                val pendingWidth = (width - trackStart - failWidth - if (failWidth > 0f) gapPx else 0f).coerceAtLeast(0f)
+                val pillH = if (compact) 4.dp.toPx() else 6.dp.toPx()
+                val pillTop = centerY - pillH / 2f
+                val pillRadius = CornerRadius(pillH / 2f)
+                if (pendingWidth > 1f) {
+                    drawRoundRect(
+                        color = trackColor,
+                        topLeft = Offset(trackStart, pillTop),
+                        size = Size(pendingWidth, pillH),
+                        cornerRadius = pillRadius,
+                    )
+                }
+                if (failWidth > 1f) {
+                    val failLeft = width - failWidth
+                    drawRoundRect(
+                        color = errorColor,
+                        topLeft = Offset(failLeft, pillTop),
+                        size = Size(failWidth, pillH),
+                        cornerRadius = pillRadius,
+                    )
+                }
+            }
+
+            // M3 Expressive continuous flowing sinusoidal wave
+            val phaseRad = wavePhase.value * (2f * PI.toFloat())
+            val pad = strokePx / 2f
+            val usableEnd = (waveWidth - pad).coerceAtLeast(pad)
+            wavePath.reset()
+            var x = pad
+            val step = 1.5f
+            var first = true
+            while (x <= usableEnd) {
+                val y = centerY + sin((x / wlPx) * (2f * PI.toFloat()) - phaseRad) * ampPx
+                if (first) {
+                    wavePath.moveTo(x, y)
+                    first = false
+                } else {
+                    wavePath.lineTo(x, y)
+                }
+                x += step
+            }
+            if (!first && usableEnd > pad) {
+                val endY = centerY + sin((usableEnd / wlPx) * (2f * PI.toFloat()) - phaseRad) * ampPx
+                wavePath.lineTo(usableEnd, endY)
+            }
+            clipRect(left = 0f, top = 0f, right = waveWidth, bottom = height) {
+                drawPath(
+                    path = wavePath,
+                    color = colors.primary,
+                    style = Stroke(width = strokePx, cap = StrokeCap.Round, join = StrokeJoin.Round),
+                )
+            }
+            return@Canvas
+        }
+
+        // Static segmented color blocks
+        val barH = barThickness.toPx().coerceAtMost(height)
+        val top = centerY - barH / 2f
+        val radius = CornerRadius(barH / 2f)
+        if (total == 0) {
+            drawRoundRect(
+                color = trackColor,
+                topLeft = Offset(0f, top),
+                size = Size(width, barH),
+                cornerRadius = radius,
+            )
+            return@Canvas
+        }
+
+        val gapPx = segmentGap.toPx()
+        val activeSegments = (if (signed > 0) 1 else 0) + (if (pending > 0) 1 else 0) + (if (failed > 0) 1 else 0)
+        val totalGap = gapPx * (activeSegments - 1).coerceAtLeast(0)
+        val avail = (width - totalGap).coerceAtLeast(0f)
+        val minSeg = if (compact) 3.5.dp.toPx() else 6.dp.toPx()
+
+        var signedW = if (signed > 0) (avail * signed / total).coerceAtLeast(minSeg) else 0f
+        var pendingW = if (pending > 0) (avail * pending / total).coerceAtLeast(minSeg) else 0f
+        var failedW = if (failed > 0) (avail * failed / total).coerceAtLeast(minSeg) else 0f
+        val sumW = signedW + pendingW + failedW
+        if (sumW > avail && sumW > 0f) {
+            val scale = avail / sumW
+            signedW *= scale
+            pendingW *= scale
+            failedW *= scale
+        }
+
+        var cursor = 0f
+        if (signedW > 0f) {
+            drawRoundRect(signedColor, Offset(cursor, top), Size(signedW, barH), radius)
+            cursor += signedW + gapPx
+        }
+        if (pendingW > 0f) {
+            drawRoundRect(trackColor, Offset(cursor, top), Size(pendingW, barH), radius)
+            cursor += pendingW + gapPx
+        }
+        if (failedW > 0f) {
+            drawRoundRect(errorColor, Offset(cursor, top), Size(failedW, barH), radius)
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun HomeSignDetailsSheet(
+    snapshot: AutoSignSnapshot,
+    enabled: Boolean,
+    onDismiss: () -> Unit,
+    onManualSign: () -> Unit,
+    onSettings: () -> Unit,
+) {
+    val colors = ExtendedTheme.colors
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val successColor = if (colors.isNightMode) SignSuccessDark else SignSuccessLight
+    val successBg = if (colors.isNightMode) SignSuccessBgDark else SignSuccessBgLight
+    val errorColor = MaterialTheme.colors.error
+    val errorBg = errorColor.copy(alpha = if (colors.isNightMode) 0.18f else 0.12f)
+    val trackColor = colors.textSecondary.copy(alpha = if (colors.isNightMode) 0.28f else 0.22f)
+
+    val total = (snapshot.signed + snapshot.pending + snapshot.failed).coerceAtLeast(0)
+    val percent = if (total > 0) ((snapshot.signed * 100f) / total).roundToInt() else 0
+    val remaining = snapshot.pending + snapshot.failed
+    val finished = !snapshot.isRunning && total > 0 && snapshot.pending == 0
+    val allSuccess = finished && snapshot.failed == 0 && snapshot.message.isBlank()
+    val signedAccent = if (allSuccess) successColor else colors.primary
+
+    val (badgeText, badgeBg, badgeFg) = when {
+        snapshot.isRunning && snapshot.automatic -> Triple(stringResource(R.string.auto_sign_running), colors.primaryContainer, colors.onPrimaryContainer)
+        snapshot.isRunning -> Triple(stringResource(R.string.auto_sign_manual_running), colors.primaryContainer, colors.onPrimaryContainer)
+        allSuccess -> Triple(stringResource(R.string.auto_sign_completed_badge), successBg, successColor)
+        finished -> Triple(stringResource(R.string.auto_sign_finished), colors.primaryContainer, colors.onPrimaryContainer)
+        snapshot.message.isNotBlank() -> Triple(stringResource(R.string.auto_sign_needs_retry), errorBg, errorColor)
+        enabled -> Triple(stringResource(R.string.auto_sign_pending_badge), colors.chip, colors.textSecondary)
+        else -> Triple(stringResource(R.string.auto_sign_disabled_label), colors.chip, colors.textSecondary)
+    }
+
+    val hintMessage = when {
+        snapshot.phase == AutoSignPhase.WAITING -> stringResource(R.string.auto_sign_waiting_network)
+        snapshot.isRunning -> stringResource(if (snapshot.automatic) R.string.auto_sign_running else R.string.auto_sign_manual_running)
+        snapshot.message.isNotBlank() -> snapshot.message
+        finished && snapshot.failed > 0 -> stringResource(R.string.auto_sign_finished_partial_hint, snapshot.failed)
+        allSuccess -> stringResource(R.string.auto_sign_finished)
+        else -> stringResource(R.string.auto_sign_counts_scope)
+    }
+    val isErrorHint = !snapshot.isRunning && !finished && snapshot.message.isNotBlank()
+
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = sheetState,
+        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+        containerColor = colors.card,
+        contentColor = colors.text,
+        dragHandle = { BottomSheetDefaults.DragHandle(color = colors.textDisabled.copy(alpha = 0.45f)) },
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .navigationBarsPadding()
+                .padding(horizontal = 20.dp)
+                .padding(bottom = 20.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
+            // Header: Title + Status Badge + Settings Icon
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Row(
+                    modifier = Modifier.weight(1f),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    Text(
+                        text = stringResource(R.string.auto_sign_status_title),
+                        color = colors.text,
+                        fontSize = 20.sp,
+                        fontWeight = FontWeight.Bold,
+                    )
+                    Surface(
+                        color = badgeBg,
+                        shape = RoundedCornerShape(100),
+                    ) {
+                        Text(
+                            text = badgeText,
+                            color = badgeFg,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Medium,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                        )
+                    }
+                }
+                IconButton(
+                    onClick = onSettings,
+                    modifier = Modifier
+                        .size(40.dp)
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(colors.floorCard),
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Settings,
+                        contentDescription = stringResource(R.string.title_settings),
+                        modifier = Modifier.size(20.dp),
+                        tint = colors.textSecondary,
+                    )
+                }
+            }
+
+            // Hero Progress Block: Big Number + Expressive Progress Bar + Single-Row Color Legend
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.Bottom,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text(
+                            text = snapshot.signed.toString(),
+                            color = colors.text,
+                            fontSize = 34.sp,
+                            lineHeight = 36.sp,
+                            fontWeight = FontWeight.Bold,
+                        )
+                        Text(
+                            text = stringResource(R.string.auto_sign_total_forums, total),
+                            color = colors.textSecondary,
+                            fontSize = 13.sp,
+                            modifier = Modifier.padding(bottom = 4.dp),
+                        )
+                    }
+                    Text(
+                        text = "$percent%",
+                        color = signedAccent,
+                        fontSize = 16.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier.padding(bottom = 3.dp),
+                    )
+                }
+
+                SignProgressBlocks(
+                    signed = snapshot.signed,
+                    pending = snapshot.pending,
+                    failed = snapshot.failed,
+                    running = snapshot.isRunning,
+                    allSuccess = allSuccess,
+                    enabled = enabled,
+                    compact = false,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(14.dp),
+                )
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    SignLegendItem(
+                        color = signedAccent,
+                        label = stringResource(R.string.tip_signed),
+                        count = snapshot.signed,
+                    )
+                    SignLegendItem(
+                        color = trackColor,
+                        label = stringResource(R.string.auto_sign_pending_label),
+                        count = snapshot.pending,
+                    )
+                    SignLegendItem(
+                        color = if (snapshot.failed > 0) errorColor else trackColor,
+                        label = stringResource(R.string.auto_sign_failed_label),
+                        count = snapshot.failed,
+                        highlightColor = if (snapshot.failed > 0) errorColor else colors.text,
+                    )
+                }
+            }
+
+            // Contextual Hint Banner
+            Surface(
+                color = if (isErrorHint) errorBg else colors.floorCard,
+                shape = RoundedCornerShape(16.dp),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Text(
+                    text = hintMessage,
+                    color = if (isErrorHint) errorColor else colors.textSecondary,
+                    fontSize = 12.sp,
+                    lineHeight = 18.sp,
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                )
+            }
+
+            // Compact Auto-Sign Switch Card
+            CompactAutoSignToggleCard(enabled = enabled)
+
+            // Full-Width Primary Action Button
+            val actionLabel = when {
+                snapshot.isRunning && snapshot.automatic -> stringResource(R.string.auto_sign_running)
+                snapshot.isRunning -> stringResource(R.string.auto_sign_manual_running)
+                finished && snapshot.failed > 0 -> stringResource(R.string.auto_sign_retry_failed_with_count, snapshot.failed)
+                remaining > 0 && (snapshot.failed > 0 || snapshot.message.isNotBlank() || snapshot.signed > 0) ->
+                    stringResource(R.string.auto_sign_retry_with_count, remaining)
+                remaining > 0 -> stringResource(R.string.auto_sign_start_with_count, remaining)
+                else -> stringResource(R.string.auto_sign_start_now)
+            }
+            Button(
+                enabled = !snapshot.isRunning,
+                onClick = onManualSign,
+                shape = RoundedCornerShape(25.dp),
+                elevation = null,
+                colors = ButtonDefaults.buttonColors(
+                    backgroundColor = colors.primary,
+                    contentColor = colors.onPrimary,
+                    disabledBackgroundColor = colors.chip,
+                    disabledContentColor = colors.textSecondary,
+                ),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(50.dp),
+            ) {
+                Text(
+                    text = actionLabel,
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.SemiBold,
+                )
             }
         }
     }
 }
 
 @Composable
-private fun HomeSignDetails(snapshot: AutoSignSnapshot, onDismiss: () -> Unit, onManualSign: () -> Unit, onSettings: () -> Unit) {
-    val colors = ExtendedTheme.colors
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        shape = RoundedCornerShape(28.dp),
-        backgroundColor = colors.card,
-        title = {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(stringResource(R.string.auto_sign_status_title), Modifier.weight(1f), color = colors.text, style = MaterialTheme.typography.h6, fontWeight = FontWeight.SemiBold)
-                IconButton(onClick = onDismiss) { Icon(Icons.Rounded.Close, stringResource(R.string.btn_close), tint = colors.textSecondary) }
-            }
-        },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    SignTotal(snapshot.signed, stringResource(R.string.tip_signed), Icons.Rounded.CheckCircle, colors.primary, Modifier.weight(1f))
-                    SignTotal(snapshot.pending, stringResource(R.string.auto_sign_pending_label), Icons.Rounded.Schedule, colors.textSecondary, Modifier.weight(1f))
-                    SignTotal(snapshot.failed, stringResource(R.string.auto_sign_failed_label), Icons.Rounded.ErrorOutline, MaterialTheme.colors.error, Modifier.weight(1f))
-                }
-                Text(
-                    when {
-                        snapshot.phase == AutoSignPhase.WAITING -> stringResource(R.string.auto_sign_waiting_network)
-                        snapshot.isRunning -> stringResource(if (snapshot.automatic) R.string.auto_sign_running else R.string.auto_sign_manual_running)
-                        snapshot.message.isNotBlank() -> snapshot.message
-                        snapshot.completed -> stringResource(R.string.auto_sign_finished)
-                        else -> stringResource(R.string.auto_sign_counts_scope)
-                    },
-                    color = colors.textSecondary,
-                    style = MaterialTheme.typography.body2,
-                )
-                Divider(color = colors.divider)
-                AutoSignSettingRow()
-            }
-        },
-        confirmButton = {
-            Button(
-                enabled = !snapshot.isRunning,
-                onClick = onManualSign,
-                shape = RoundedCornerShape(24.dp),
-                elevation = null,
-                colors = ButtonDefaults.buttonColors(backgroundColor = colors.primary, contentColor = colors.onPrimary),
-                modifier = Modifier.heightIn(min = 48.dp),
-            ) {
-                Text(stringResource(if (snapshot.pending > 0 || snapshot.failed > 0 || snapshot.message.isNotBlank()) R.string.auto_sign_retry else R.string.auto_sign_start_now))
-            }
-        },
-        dismissButton = { TextButton(onClick = onSettings) { Text(stringResource(R.string.title_settings)) } },
-    )
+private fun SignLegendItem(
+    color: Color,
+    label: String,
+    count: Int,
+    highlightColor: Color = ExtendedTheme.colors.text,
+) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Box(
+            modifier = Modifier
+                .size(9.dp)
+                .clip(RoundedCornerShape(3.dp))
+                .background(color),
+        )
+        Text(
+            text = label,
+            color = ExtendedTheme.colors.textSecondary,
+            fontSize = 13.sp,
+        )
+        Text(
+            text = count.toString(),
+            color = highlightColor,
+            fontSize = 14.sp,
+            fontWeight = FontWeight.SemiBold,
+        )
+    }
 }
 
 @Composable
-private fun SignTotal(count: Int, label: String, icon: ImageVector, tint: Color, modifier: Modifier) {
+private fun CompactAutoSignToggleCard(enabled: Boolean) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     val colors = ExtendedTheme.colors
-    Surface(color = colors.chip, shape = RoundedCornerShape(16.dp), modifier = modifier) {
-        Column(Modifier.padding(horizontal = 6.dp, vertical = 12.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Icon(icon, null, Modifier.size(20.dp), tint = tint)
-            Text(count.toString(), color = colors.text, style = MaterialTheme.typography.h6, fontWeight = FontWeight.SemiBold)
-            Text(label, color = colors.textSecondary, style = MaterialTheme.typography.caption, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    var confirming by rememberSaveable { mutableStateOf(false) }
+    var saving by rememberSaveable { mutableStateOf(false) }
+
+    fun changeEnabled(value: Boolean) {
+        saving = true
+        scope.launch {
+            try {
+                withContext(Dispatchers.IO) { AutoSignScheduler.setEnabled(context, value) }
+                confirming = false
+                context.toastShort(if (value) R.string.auto_sign_enabled_first_open else R.string.toast_auto_sign_disabled)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                context.toastShort(R.string.settings_save_error)
+            } finally {
+                saving = false
+            }
         }
+    }
+
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(18.dp))
+            .background(colors.floorCard)
+            .clickable(enabled = !saving, role = Role.Switch) {
+                if (enabled) changeEnabled(false) else confirming = true
+            }
+            .padding(horizontal = 14.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        PageIconBadge(icon = Icons.Rounded.EventAvailable, size = 38.dp)
+        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(
+                text = stringResource(R.string.title_auto_sign),
+                color = colors.text,
+                fontSize = 15.sp,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                text = stringResource(
+                    when {
+                        enabled && !AccountUtil.isLoggedIn() -> R.string.auto_sign_enabled_after_login
+                        enabled -> R.string.auto_sign_summary_compact_on
+                        else -> R.string.auto_sign_summary_compact
+                    }
+                ),
+                color = colors.textSecondary,
+                fontSize = 12.sp,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        Spacer(Modifier.width(4.dp))
+        Switch(checked = enabled, onCheckedChange = null, enabled = !saving)
+    }
+
+    if (confirming) {
+        AutoSignEnableDialog(
+            onDismiss = { confirming = false },
+            onEnable = { changeEnabled(true) },
+            enabling = saving,
+        )
     }
 }

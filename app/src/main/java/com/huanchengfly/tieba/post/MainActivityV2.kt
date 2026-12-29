@@ -17,7 +17,6 @@ import androidx.compose.animation.ExperimentalAnimationApi
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.AnimationSpec
-import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -686,9 +685,10 @@ class MainActivityV2 : BaseComposeActivity() {
                 val navController = rememberNavController()
                 val engine = TiebaNavHostDefaults.rememberNavHostEngine(LocalReducedMotion.current)
                 val navigator = TiebaNavHostDefaults.rememberBottomSheetNavigator()
+                remember(navController, navigator) {
+                    navController.navigatorProvider += navigator
+                }
                 val currentDestination by navController.currentDestinationAsState()
-
-                navController.navigatorProvider += navigator
 
                 // 预测性返回开关:关闭时以高优先级回调接管返回,直接执行导航弹栈
                 // (无手势预览),系统级 predictive back 预览由 manifest 的
@@ -825,41 +825,47 @@ class MainActivityV2 : BaseComposeActivity() {
 
 private object TiebaNavHostDefaults {
     private val SlideSpec = tween<IntOffset>(MotionTokens.DurationHandover, easing = MotionTokens.EasingStandard)
-    private val FadeSpec = tween<Float>(MotionTokens.DurationHandover, easing = MotionTokens.EasingStandard)
+    private val FadeInSpec = tween<Float>(MotionTokens.DurationNormal, easing = MotionTokens.EasingEnter)
+    private val FadeOutSpec = tween<Float>(MotionTokens.DurationExit, easing = MotionTokens.EasingExit)
+    private val BottomSheetSpec = spring<Float>(dampingRatio = 1f, stiffness = 500f)
 
     @Composable
     @OptIn(ExperimentalMaterialApi::class, ExperimentalAnimationApi::class)
     fun rememberNavHostEngine(reducedMotion: Boolean): NavHostEngine {
         val reducedMotionState = rememberUpdatedState(reducedMotion)
-        return rememberAnimatedNavHostEngine(
-            navHostContentAlignment = Alignment.TopStart,
-            rootDefaultAnimations = RootNavGraphDefaultAnimations(
+        val rootDefaultAnimations = remember(reducedMotionState) {
+            RootNavGraphDefaultAnimations(
                 enterTransition = {
                     if (reducedMotionState.value) EnterTransition.None
-                    else slideInHorizontally(SlideSpec) { it / 6 } + fadeIn(FadeSpec)
+                    else slideInHorizontally(SlideSpec) { it / 6 } + fadeIn(FadeInSpec)
                 },
                 exitTransition = {
                     if (reducedMotionState.value) ExitTransition.None
-                    else slideOutHorizontally(SlideSpec) { -it / 10 }
+                    else slideOutHorizontally(SlideSpec) { -it / 10 } + fadeOut(FadeOutSpec)
                 },
                 popEnterTransition = {
                     if (reducedMotionState.value) EnterTransition.None
-                    else slideInHorizontally(SlideSpec) { -it / 10 }
+                    else slideInHorizontally(SlideSpec) { -it / 10 } + fadeIn(FadeInSpec)
                 },
                 popExitTransition = {
                     if (reducedMotionState.value) ExitTransition.None
-                    else slideOutHorizontally(SlideSpec) { it / 6 } + fadeOut(FadeSpec)
+                    else slideOutHorizontally(SlideSpec) { it / 6 } + fadeOut(FadeOutSpec)
                 },
-            ),
+            )
+        }
+        return rememberAnimatedNavHostEngine(
+            navHostContentAlignment = Alignment.TopStart,
+            rootDefaultAnimations = rootDefaultAnimations,
         )
     }
 
     @OptIn(ExperimentalMaterialApi::class)
     @Composable
     fun rememberBottomSheetNavigator(): BottomSheetNavigator {
-        val reducedMotion = LocalReducedMotion.current
+        // animationSpec 必须保持稳定：Compose Material 的 rememberModalBottomSheetState 会以
+        // animationSpec 为 key 重建实例，导致 BottomSheetNavigator 重建并触发 NavController 崩溃（issue #70）。
         return rememberBottomSheetNavigator(
-            animationSpec = if (reducedMotion) snap() else spring(dampingRatio = 1f, stiffness = 500f),
+            animationSpec = BottomSheetSpec,
             skipHalfExpanded = true
         )
     }

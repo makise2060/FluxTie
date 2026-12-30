@@ -37,6 +37,7 @@ import com.huanchengfly.tieba.post.models.MyInfoBean
 import com.huanchengfly.tieba.post.models.PhotoInfoBean
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.flow.Flow
+import okhttp3.ResponseBody
 import retrofit2.Call
 import java.io.File
 
@@ -1749,4 +1750,7 @@ interface ITiebaApi {
         picIds: List<String>,
         diyPicUpdateTime: Long = System.currentTimeMillis(),
     ): Flow<MemeResponse>
+
+    /** 拉取官方表情包商店列表原始响应（需登录） */
+    fun getMemeShopRawFlow(): Flow<ResponseBody>
 }

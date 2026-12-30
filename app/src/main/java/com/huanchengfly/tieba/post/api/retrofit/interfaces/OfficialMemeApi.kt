@@ -4,8 +4,10 @@ import com.huanchengfly.tieba.post.api.Header
 import com.huanchengfly.tieba.post.api.models.MemeResponse
 import com.huanchengfly.tieba.post.api.models.Pic2IdResponse
 import kotlinx.coroutines.flow.Flow
+import okhttp3.ResponseBody
 import retrofit2.http.Field
 import retrofit2.http.FormUrlEncoded
+import retrofit2.http.GET
 import retrofit2.http.Headers
 import retrofit2.http.POST
 
@@ -53,4 +55,9 @@ interface OfficialMemeApi {
         @Field("is_diy") isDiy: Int,
         @Field("diy_pic_update_time") diyPicUpdateTime: Long,
     ): Flow<MemeResponse>
+
+    /** 拉取官方表情包商店列表原始 JSON（`/c/e/meme/shop`，避免服务端数字/字符串混用导致严格反序列化失败） */
+    @Headers("${Header.FORCE_LOGIN}: ${Header.FORCE_LOGIN_TRUE}")
+    @GET("/c/e/meme/shop")
+    fun getMemeShopRawFlow(): Flow<ResponseBody>
 }

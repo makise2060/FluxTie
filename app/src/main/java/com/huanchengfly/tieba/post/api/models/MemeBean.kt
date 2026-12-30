@@ -92,3 +92,61 @@ data class Pic2IdData(
     @SerializedName("pics")
     val pics: List<MemePic> = emptyList(),
 )
+
+@Serializable
+data class MemeShopResponse(
+    @SerialName("error_code")
+    @SerializedName("error_code")
+    val errorCode: Int = 0,
+    @SerialName("error_msg")
+    @SerializedName("error_msg")
+    val errorMsg: String = "",
+    @SerialName("data")
+    @SerializedName("data")
+    val data: MemeShopData? = null,
+)
+
+@Serializable
+data class MemeShopData(
+    @SerialName("package_list")
+    @SerializedName("package_list")
+    val packageList: List<MemeShopPackage> = emptyList(),
+)
+
+@Serializable
+data class MemeShopPackage(
+    @SerialName("id")
+    @SerializedName("id")
+    val id: String = "",
+    @SerialName("name")
+    @SerializedName("name")
+    val name: String = "",
+    @SerialName("cover")
+    @SerializedName("cover")
+    val cover: String = "",
+    @SerialName("num")
+    @SerializedName("num")
+    val num: Int = 0,
+    @SerialName("pics")
+    @SerializedName("pics")
+    val pics: List<MemeShopPic> = emptyList(),
+)
+
+@Serializable
+data class MemeShopPic(
+    @SerialName("id")
+    @SerializedName("id")
+    val id: String = "",
+    @SerialName("url")
+    @SerializedName("url")
+    val url: String = "",
+    @SerialName("thumbnail")
+    @SerializedName("thumbnail")
+    val thumbnail: String? = null,
+    @SerialName("width")
+    @SerializedName("width")
+    val width: Int = 0,
+    @SerialName("height")
+    @SerializedName("height")
+    val height: Int = 0,
+)

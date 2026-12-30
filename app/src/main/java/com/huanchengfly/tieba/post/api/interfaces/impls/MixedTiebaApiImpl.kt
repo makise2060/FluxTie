@@ -32,6 +32,7 @@ import com.huanchengfly.tieba.post.api.models.LikeForumResultBean
 import com.huanchengfly.tieba.post.api.models.LoginBean
 import com.huanchengfly.tieba.post.api.models.MSignBean
 import com.huanchengfly.tieba.post.api.models.MemeResponse
+import okhttp3.ResponseBody
 import com.huanchengfly.tieba.post.api.models.MessageListBean
 import com.huanchengfly.tieba.post.api.models.MsgBean
 import com.huanchengfly.tieba.post.api.models.Pic2IdResponse
@@ -1814,6 +1815,9 @@ object MixedTiebaApiImpl : ITiebaApi {
             isDiy = 1,
             diyPicUpdateTime = diyPicUpdateTime
         )
+
+    override fun getMemeShopRawFlow(): Flow<ResponseBody> =
+        RetrofitTiebaApi.OFFICIAL_MEME_API.getMemeShopRawFlow()
 
     private fun buildMemePicsParam(picIds: List<String>): String =
         if (picIds.isEmpty()) {

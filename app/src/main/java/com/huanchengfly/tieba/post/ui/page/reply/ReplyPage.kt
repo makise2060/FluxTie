@@ -149,8 +149,12 @@ import kotlin.math.max
 
 import com.huanchengfly.tieba.post.arch.BaseComposeActivity.Companion.LocalRootWindowSizeClass
 import com.huanchengfly.tieba.post.ui.common.windowsizeclass.WindowWidthSizeClass
+import com.huanchengfly.tieba.post.ui.page.LocalNavigator
+import com.huanchengfly.tieba.post.ui.page.destinations.MemeEmoticonPageDestination
+import com.huanchengfly.tieba.post.ui.page.destinations.SettingsPageDestination
 import com.huanchengfly.tieba.post.ui.page.main.adaptive.ContentWidth
 import com.huanchengfly.tieba.post.ui.page.main.adaptive.resolveAdaptiveSpec
+import com.huanchengfly.tieba.post.ui.page.settings.search.SettingsDestination
 import com.huanchengfly.tieba.post.ui.widgets.compose.dialogs.DirectionState
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.imePadding
@@ -177,6 +181,7 @@ fun ReplyDialog(
     val adaptiveSpec = remember(rootSizeClass) { resolveAdaptiveSpec(rootSizeClass) }
     val isCompact = rootSizeClass.widthSizeClass == WindowWidthSizeClass.Compact
     val useFormSheet = adaptiveSpec.allowFormSheet
+    val navigator = LocalNavigator.current
     BaseDialog(
         dialogState = state,
         direction = if (useFormSheet) DirectionState.CENTER else DirectionState.BOTTOM,
@@ -189,8 +194,8 @@ fun ReplyDialog(
                         Modifier.fillMaxWidth()
                     } else {
                         Modifier
-                            .padding(horizontal = 24.dp, vertical = if (useFormSheet) 24.dp else 0.dp)
-                            .widthIn(max = ContentWidth.OverlayForm)
+                            .padding(horizontal = 24.dp, vertical = if (useFormSheet) 20.dp else 0.dp)
+                            .widthIn(max = 640.dp)
                             .fillMaxWidth()
                     }
                 ),
@@ -205,6 +210,14 @@ fun ReplyDialog(
             ReplyPageContent(
                 viewModel = pageViewModel(),
                 onBack = { dismiss() },
+                onOpenEmoticonSettings = {
+                    dismiss()
+                    if (adaptiveSpec.allowSplitPane) {
+                        navigator.navigate(SettingsPageDestination(initialDest = SettingsDestination.MEME.name))
+                    } else {
+                        navigator.navigate(MemeEmoticonPageDestination)
+                    }
+                },
                 forumId = args.forumId,
                 forumName = args.forumName,
                 threadId = args.threadId,
@@ -230,6 +243,7 @@ fun ReplyDialog(
 internal fun ReplyPageContent(
     viewModel: ReplyViewModel,
     onBack: () -> Unit,
+    onOpenEmoticonSettings: () -> Unit = {},
     forumId: Long,
     forumName: String,
     threadId: Long,
@@ -460,8 +474,13 @@ internal fun ReplyPageContent(
             }
     }
 
-    val panelHeight by remember {
-        derivedStateOf { max(imeVisibleHeightPx.pxToDpFloat(), 150f).dp }
+    val screenHeightDp = LocalConfiguration.current.screenHeightDp
+    val panelHeight by remember(screenHeightDp) {
+        derivedStateOf {
+            val imeDp = max(imeVisibleHeightPx.pxToDpFloat(), 220f)
+            val maxAllowed = (screenHeightDp * 0.46f).coerceIn(200f, 340f)
+            imeDp.coerceAtMost(maxAllowed).dp
+        }
     }
 
     LaunchedEffect(closingPanel, imeAnimationEnd) {
@@ -489,6 +508,38 @@ internal fun ReplyPageContent(
             .fillMaxWidth()
             .navigationBarsPadding()
             .consumeWindowInsets(WindowInsets.ime)
+    }
+
+    val submitReply = {
+        val replyContent = if (subPostId == null || subPostId == 0L) {
+            getText()
+        } else {
+            "回复 #(reply, ${replyUserPortrait}, ${replyUserName}) :${getText()}"
+        }
+        if (selectedImageList.isEmpty()) {
+            viewModel.send(
+                ReplyUiIntent.Send(
+                    content = replyContent,
+                    forumId = forumId,
+                    forumName = forumName,
+                    threadId = threadId,
+                    tbs = curTbs,
+                    title = threadTitle.takeIf { isTopicThread },
+                    postId = postId,
+                    subPostId = subPostId,
+                    replyUserId = replyUserId
+                )
+            )
+        } else {
+            waitUploadSuccessToSend = true
+            viewModel.send(
+                ReplyUiIntent.UploadImages(
+                    forumName,
+                    selectedImageList,
+                    isOriginImage
+                )
+            )
+        }
     }
 
     Column(
@@ -543,38 +594,7 @@ internal fun ReplyPageContent(
             },
             onPanel = ::switchToPanel,
             onRemoveImage = { viewModel.send(ReplyUiIntent.RemoveImage(it)) },
-            onSend = {
-                val replyContent = if (subPostId == null || subPostId == 0L) {
-                    getText()
-                } else {
-                    "回复 #(reply, ${replyUserPortrait}, ${replyUserName}) :${getText()}"
-                }
-                if (selectedImageList.isEmpty()) {
-                    viewModel.send(
-                        ReplyUiIntent.Send(
-                            content = replyContent,
-                            forumId = forumId,
-                            forumName = forumName,
-                            threadId = threadId,
-                            tbs = curTbs,
-                            title = threadTitle.takeIf { isTopicThread },
-                            postId = postId,
-                            subPostId = subPostId,
-                            replyUserId = replyUserId
-                        )
-                    )
-                } else {
-                    waitUploadSuccessToSend = true
-                    viewModel.send(
-                        ReplyUiIntent.UploadImages(
-                            forumName,
-                            selectedImageList,
-                            isOriginImage
-                        )
-                    )
-                }
-
-            },
+            onSend = submitReply,
         ) {
             Box(
                 Modifier.fillMaxWidth().padding(top = 8.dp)
@@ -600,6 +620,19 @@ internal fun ReplyPageContent(
                     setOnFocusChangeListener { _, hasFocus ->
                         if (hasFocus) {
                             switchToPanel(NONE)
+                        }
+                    }
+                    setOnKeyListener { _, keyCode, event ->
+                        if (event?.action == android.view.KeyEvent.ACTION_DOWN &&
+                            event.isCtrlPressed &&
+                            (keyCode == android.view.KeyEvent.KEYCODE_ENTER || keyCode == android.view.KeyEvent.KEYCODE_NUMPAD_ENTER) &&
+                            canSend &&
+                            !isReplying
+                        ) {
+                            submitReply()
+                            true
+                        } else {
+                            false
                         }
                     }
                     addTextChangedListener(
@@ -632,15 +665,15 @@ internal fun ReplyPageContent(
             Column(modifier = Modifier.height(panelHeight)) {
                 when (curKeyboardType) {
                     EMOJI -> {
-                        EmoticonPanel(
+                        EnhancedEmoticonPanel(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .padding(horizontal = 8.dp),
                             onEmoticonClick = { emoticon ->
                                 insertEmoticon("#(${emoticon.name})")
                             },
-                            onMemeClick = { meme ->
-                                insertEmoticon(MemeRepository.buildSharpText(meme))
+                            onSharpTextClick = { sharpText, _ ->
+                                insertEmoticon(sharpText)
                             },
                             onLocalStickerClick = { uri ->
                                 if (selectedImageList.size < 9 && uri.toString() !in selectedImageList) {
@@ -648,6 +681,26 @@ internal fun ReplyPageContent(
                                     switchToPanel(IMAGE)
                                 }
                             },
+                            onOpenSettings = {
+                                coroutineScope.launch {
+                                    DatabaseUtil.saveDraft(hash, getText())
+                                    if (isTopicThread) DatabaseUtil.saveDraft(titleDraftHash, threadTitle)
+                                    onOpenEmoticonSettings()
+                                }
+                            },
+                        )
+                    }
+
+                    ReplyPanelType.MENTION -> {
+                        MentionSearchPanel(
+                            threadId = threadId,
+                            replyUserName = replyUserName,
+                            replyUserPortrait = replyUserPortrait,
+                            onSelect = { candidate ->
+                                insertEmoticon("@${candidate.insertName} ")
+                                switchToPanel(NONE)
+                            },
+                            modifier = Modifier.fillMaxSize(),
                         )
                     }
 
@@ -712,7 +765,9 @@ fun ReplyPage(
     tbs: String? = null,
     viewModel: ReplyViewModel = pageViewModel(),
 ) {
-    val isCompact = LocalRootWindowSizeClass.current.widthSizeClass == WindowWidthSizeClass.Compact
+    val rootSizeClass = LocalRootWindowSizeClass.current
+    val adaptiveSpec = remember(rootSizeClass) { resolveAdaptiveSpec(rootSizeClass) }
+    val isCompact = rootSizeClass.widthSizeClass == WindowWidthSizeClass.Compact
     Box(
         modifier = Modifier.fillMaxWidth(),
         contentAlignment = Alignment.BottomCenter,
@@ -723,7 +778,7 @@ fun ReplyPage(
             } else {
                 Modifier
                     .padding(horizontal = 24.dp)
-                    .widthIn(max = ContentWidth.OverlayForm)
+                    .widthIn(max = 640.dp)
                     .fillMaxWidth()
             },
             shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
@@ -733,6 +788,14 @@ fun ReplyPage(
             ReplyPageContent(
                 viewModel = viewModel,
                 onBack = { navigator.navigateUp() },
+                onOpenEmoticonSettings = {
+                    navigator.navigateUp()
+                    if (adaptiveSpec.allowSplitPane) {
+                        navigator.navigate(SettingsPageDestination(initialDest = SettingsDestination.MEME.name))
+                    } else {
+                        navigator.navigate(MemeEmoticonPageDestination)
+                    }
+                },
                 forumId = forumId,
                 forumName = forumName,
                 threadId = threadId,
@@ -744,301 +807,6 @@ fun ReplyPage(
                 tbs = tbs
             )
         }
-    }
-}
-
-@OptIn(ExperimentalFoundationApi::class)
-@Composable
-private fun EmoticonPanel(
-    modifier: Modifier = Modifier,
-    onEmoticonClick: (Emoticon) -> Unit,
-    onMemeClick: (MemeEmoticon) -> Unit,
-    onLocalStickerClick: (Uri) -> Unit,
-) {
-    val uid = AccountUtil.LocalAccount.current?.uid
-    val memes by produceState(initialValue = emptyList<MemeEmoticon>(), uid) {
-        if (uid != null) {
-            MemeRepository.memeFlow(uid).collect { value = it }
-        }
-    }
-    val collectList = remember(memes) {
-        memes.filter { it.type == MemeEmoticon.TYPE_COLLECT }
-    }
-    val diyList = remember(memes) {
-        memes.filter { it.type == MemeEmoticon.TYPE_DIY }
-    }
-
-    Column(
-        modifier = modifier.fillMaxHeight()
-    ) {
-        if (uid == null) {
-            ClassicEmoticonGrid(onEmoticonClick = onEmoticonClick)
-        } else {
-            val coroutineScope = rememberCoroutineScope()
-            val pagerState = rememberPagerState { 4 }
-            TabRow(
-                selectedTabIndex = pagerState.currentPage,
-                indicator = { tabPositions ->
-                    PagerTabIndicator(pagerState = pagerState, tabPositions = tabPositions)
-                },
-                divider = {},
-                backgroundColor = Color.Transparent,
-                contentColor = ExtendedTheme.colors.primary,
-            ) {
-                Tab(
-                    selected = pagerState.currentPage == 0,
-                    onClick = { coroutineScope.launch { pagerState.animateScrollToPage(0) } },
-                    selectedContentColor = ExtendedTheme.colors.primary,
-                    unselectedContentColor = ExtendedTheme.colors.textSecondary,
-                ) {
-                    Box(
-                        modifier = Modifier.height(48.dp),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Text(
-                            text = stringResource(id = R.string.title_meme_classic),
-                            fontSize = 13.sp
-                        )
-                    }
-                }
-                Tab(
-                    selected = pagerState.currentPage == 1,
-                    onClick = { coroutineScope.launch { pagerState.animateScrollToPage(1) } },
-                    selectedContentColor = ExtendedTheme.colors.primary,
-                    unselectedContentColor = ExtendedTheme.colors.textSecondary,
-                ) {
-                    Box(
-                        modifier = Modifier.height(48.dp),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Text(
-                            text = stringResource(id = R.string.title_meme_collect),
-                            fontSize = 13.sp
-                        )
-                    }
-                }
-                Tab(
-                    selected = pagerState.currentPage == 2,
-                    onClick = { coroutineScope.launch { pagerState.animateScrollToPage(2) } },
-                    selectedContentColor = ExtendedTheme.colors.primary,
-                    unselectedContentColor = ExtendedTheme.colors.textSecondary,
-                ) {
-                    Box(
-                        modifier = Modifier.height(48.dp),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Text(
-                            text = stringResource(id = R.string.title_meme_diy),
-                            fontSize = 13.sp
-                        )
-                    }
-                }
-                Tab(
-                    selected = pagerState.currentPage == 3,
-                    onClick = { coroutineScope.launch { pagerState.animateScrollToPage(3) } },
-                    selectedContentColor = ExtendedTheme.colors.primary,
-                    unselectedContentColor = ExtendedTheme.colors.textSecondary,
-                ) {
-                    Box(modifier = Modifier.height(48.dp), contentAlignment = Alignment.Center) {
-                        Text(text = stringResource(R.string.local_sticker_title), fontSize = 13.sp)
-                    }
-                }
-            }
-            HorizontalPager(
-                state = pagerState,
-                modifier = Modifier.weight(1f),
-                key = { it },
-            ) { page ->
-                when (page) {
-                    1 -> MemeEmoticonGrid(memes = collectList, onClick = onMemeClick)
-                    2 -> MemeEmoticonGrid(memes = diyList, onClick = onMemeClick)
-                    3 -> LocalStickerGrid(uid) { _, uri -> onLocalStickerClick(uri) }
-                    else -> ClassicEmoticonGrid(onEmoticonClick = onEmoticonClick)
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun ClassicEmoticonGrid(
-    onEmoticonClick: (Emoticon) -> Unit,
-) {
-    // mappingRevision 为 key：服务端覆盖同名表情 id 时（issue #36），格子列表立即重组，
-    // 保证「格子显示的图片」与「点击后按名字解析出的 id」始终一致。
-    val mappingRevision = EmoticonManager.mappingRevision
-    val emoticons = remember(mappingRevision) {
-        EmoticonManager.getAllEmoticon()
-            .filter { it.name.isNotEmpty() }
-    }
-    val hapticFeedback = LocalHapticFeedback.current
-    LazyVerticalGrid(
-        columns = GridCells.Adaptive(48.dp),
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(top = 16.dp)
-    ) {
-        items(emoticons) { emoticon ->
-            Image(
-                painter = rememberDrawablePainter(
-                    drawable = EmoticonManager.getEmoticonDrawable(
-                        LocalContext.current,
-                        emoticon.id
-                    )
-                ),
-                contentDescription = stringResource(
-                    id = R.string.emoticon,
-                    emoticon.name
-                ),
-                contentScale = ContentScale.Fit,
-                modifier = Modifier
-                    .size(48.dp)
-                    .padding(8.dp)
-                    .clickable {
-                        // 与全站触感口径一致：插入表情轻震一下
-                        hapticFeedback.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                        onEmoticonClick(emoticon)
-                    },
-            )
-        }
-    }
-}
-
-private data class MemePreviewState(
-    val meme: MemeEmoticon,
-    /** 按压点（窗口坐标，px） */
-    val pressPosition: IntOffset,
-)
-
-@Composable
-private fun MemeEmoticonGrid(
-    memes: List<MemeEmoticon>,
-    onClick: (MemeEmoticon) -> Unit,
-) {
-    if (memes.isEmpty()) {
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(top = 32.dp),
-            contentAlignment = Alignment.Center
-        ) {
-            Text(
-                text = stringResource(id = R.string.tip_meme_empty),
-                style = MaterialTheme.typography.body2,
-                color = ExtendedTheme.colors.textSecondary
-            )
-        }
-    } else {
-        val hapticFeedback = LocalHapticFeedback.current
-        var preview by remember { mutableStateOf<MemePreviewState?>(null) }
-
-        Box(modifier = Modifier.fillMaxSize()) {
-            LazyVerticalGrid(
-                columns = GridCells.Adaptive(48.dp),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(top = 16.dp)
-            ) {
-                items(memes, key = { it.id }) { meme ->
-                    var positionInWindow by remember { mutableStateOf(IntOffset.Zero) }
-                    AsyncImage(
-                        imageUri = meme.thumbnail?.takeIf { it.isNotEmpty() } ?: meme.picUrl,
-                        contentDescription = stringResource(id = R.string.emoticon, ""),
-                        contentScale = ContentScale.Fit,
-                        modifier = Modifier
-                            .size(48.dp)
-                            .onGloballyPositioned { coordinates ->
-                                val position = coordinates.positionInWindow()
-                                positionInWindow =
-                                    IntOffset(position.x.toInt(), position.y.toInt())
-                            }
-                            .pointerInput(meme.id) {
-                                detectTapGestures(
-                                    onTap = {
-                                        // 与经典表情网格同口径：插入轻震
-                                        hapticFeedback.performHapticFeedback(
-                                            HapticFeedbackType.TextHandleMove
-                                        )
-                                        onClick(meme)
-                                    },
-                                    onLongPress = { offset ->
-                                        hapticFeedback.performHapticFeedback(
-                                            HapticFeedbackType.LongPress
-                                        )
-                                        preview = MemePreviewState(
-                                            meme = meme,
-                                            pressPosition = positionInWindow + IntOffset(
-                                                offset.x.toInt(),
-                                                offset.y.toInt()
-                                            )
-                                        )
-                                    },
-                                    onPress = {
-                                        tryAwaitRelease()
-                                        preview = null
-                                    }
-                                )
-                            }
-                            .padding(8.dp),
-                    )
-                }
-            }
-            preview?.let { state ->
-                MemePreviewPopup(state = state, onDismiss = { preview = null })
-            }
-        }
-    }
-}
-
-@Composable
-private fun MemePreviewPopup(
-    state: MemePreviewState,
-    onDismiss: () -> Unit,
-) {
-    val gapPx = with(LocalDensity.current) { 12.dp.toPx().toInt() }
-    Popup(
-        popupPositionProvider = remember(state.pressPosition, gapPx) {
-            MemePreviewPositionProvider(state.pressPosition, gapPx)
-        },
-        properties = PopupProperties(focusable = false),
-        onDismissRequest = onDismiss,
-    ) {
-        Surface(
-            shape = RoundedCornerShape(12.dp),
-            color = ExtendedTheme.colors.windowBackground,
-            elevation = 8.dp,
-        ) {
-            AsyncImage(
-                imageUri = state.meme.thumbnail?.takeIf { it.isNotEmpty() } ?: state.meme.picUrl,
-                contentDescription = stringResource(id = R.string.emoticon, ""),
-                contentScale = ContentScale.Fit,
-                modifier = Modifier
-                    .size(140.dp)
-                    .padding(8.dp),
-            )
-        }
-    }
-}
-
-/**
- * 预览浮层定位：水平居中对准按压点，垂直置于按压点上方（避免被手指遮挡），
- * 并按窗口边缘钳制。
- */
-private class MemePreviewPositionProvider(
-    private val pressPosition: IntOffset,
-    private val verticalGap: Int,
-) : PopupPositionProvider {
-    override fun calculatePosition(
-        anchorBounds: IntRect,
-        windowSize: IntSize,
-        layoutDirection: LayoutDirection,
-        popupContentSize: IntSize,
-    ): IntOffset {
-        val x = (pressPosition.x - popupContentSize.width / 2)
-            .coerceIn(0, (windowSize.width - popupContentSize.width).coerceAtLeast(0))
-        val y = (pressPosition.y - popupContentSize.height - verticalGap)
-            .coerceIn(0, (windowSize.height - popupContentSize.height).coerceAtLeast(0))
-        return IntOffset(x, y)
     }
 }
 

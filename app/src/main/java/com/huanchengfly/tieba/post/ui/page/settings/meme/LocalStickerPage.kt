@@ -18,6 +18,7 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.AlertDialog
 import androidx.compose.material.CircularProgressIndicator
+import androidx.compose.material.MaterialTheme
 import androidx.compose.material.Surface
 import androidx.compose.material.Text
 import androidx.compose.material.TextButton
@@ -141,7 +142,12 @@ fun LocalStickerPage(navigator: DestinationsNavigator) {
 }
 
 @Composable
-internal fun LocalStickerGrid(uid: String, modifier: Modifier = Modifier, onClick: (LocalSticker, Uri) -> Unit) {
+internal fun LocalStickerGrid(
+    uid: String,
+    modifier: Modifier = Modifier,
+    compactEmpty: Boolean = false,
+    onClick: (LocalSticker, Uri) -> Unit,
+) {
     val context = LocalContext.current
     val repository = remember(context) { LocalStickerRepository(context.applicationContext) }
     var failed by remember(uid) { mutableStateOf(false) }
@@ -162,6 +168,11 @@ internal fun LocalStickerGrid(uid: String, modifier: Modifier = Modifier, onClic
             when {
                 failed -> Text(stringResource(R.string.local_sticker_storage_failure))
                 dataSnapshot == null -> CircularProgressIndicator()
+                compactEmpty -> Text(
+                    text = stringResource(R.string.local_sticker_empty),
+                    style = MaterialTheme.typography.body2,
+                    color = ExtendedTheme.colors.textSecondary,
+                )
                 else -> EmptyState(title = stringResource(R.string.local_sticker_empty), illustration = EmptyIllustration.Hide, scrollable = false)
             }
         }

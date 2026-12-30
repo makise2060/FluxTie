@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 增强回复：表情 5 Tab 与同步 -->
+    <string name="reply_tab_recent">最近</string>
+    <string name="reply_tab_emoji">表情</string>
+    <string name="reply_tab_favorite_meme">收藏表情</string>
+    <string name="reply_tab_meme_pack">表情包</string>
+    <string name="reply_tab_local">本地</string>
+    <string name="reply_emoticon_settings_desc">表情与同步设置</string>
+    <string name="reply_recent_emoji_section">最近使用的表情</string>
+    <string name="reply_recent_meme_section">最近使用的表情包</string>
+    <string name="reply_recent_empty">还没有最近使用记录，点选表情后会自动出现在这里</string>
+    <string name="reply_favorite_emoji_section">常用收藏</string>
+    <string name="reply_all_emoji_section">全部表情</string>
+    <string name="reply_emoji_fav_add">收藏表情</string>
+    <string name="reply_emoji_fav_remove">取消收藏</string>
+    <string name="reply_meme_collect_section">云端收藏</string>
+    <string name="reply_meme_diy_section">自定义表情</string>
+    <string name="reply_meme_shop_collected_tag">已添加</string>
+    <string name="reply_meme_shop_loading">正在同步表情包…</string>
+    <string name="reply_meme_shop_empty">暂无可用表情包，点击刷新重试</string>
+    <string name="reply_local_sync_tip">支持 WebDAV 自动同步</string>
+    <string name="reply_local_sync_now">立即同步</string>
+    <string name="reply_local_syncing">同步中…</string>
+    <string name="reply_local_manage">管理本地</string>
+
+    <!-- 增强回复：搜索与 @人 -->
+    <string name="reply_insert_mention">提及用户</string>
+    <string name="reply_mention_search_hint">搜索贴吧用户昵称或用户名…</string>
+    <string name="reply_mention_thread_section">本帖参与</string>
+    <string name="reply_mention_following_section">我的关注</string>
+    <string name="reply_mention_search_section">搜索结果</string>
+    <string name="reply_mention_searching">正在搜索用户…</string>
+    <string name="reply_mention_empty">未找到匹配用户</string>
+    <string name="reply_mention_idle_hint">输入关键词搜索全站贴吧用户</string>
+</resources>

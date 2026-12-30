@@ -47,6 +47,7 @@ import javax.inject.Inject
 enum class ReplyPanelType {
     NONE,
     EMOJI,
+    MENTION,
     IMAGE,
     VOICE
 }

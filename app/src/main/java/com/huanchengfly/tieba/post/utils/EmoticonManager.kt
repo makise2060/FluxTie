@@ -187,6 +187,15 @@ object EmoticonManager {
         memeVersion++
     }
 
+    /** 注册单个表情包图片 URL（用于商店表情包等未入个人收藏的贴纸实时预览） */
+    fun registerMemeUrl(rawKey: String, url: String) {
+        if (rawKey.isBlank() || url.isBlank()) return
+        if (memeEmoticonMap[rawKey] != url) {
+            memeEmoticonMap[rawKey] = url
+            memeVersion++
+        }
+    }
+
     /** 按 sharpKey 获取个人表情图片 URL */
     fun getMemeUrl(key: String): String? = memeEmoticonMap[key]
 
@@ -194,13 +203,14 @@ object EmoticonManager {
      * 将文本中的表情标识归一化为本地映射 key。
      *
      * 服务端下发的文本可能不带 `collect_`/`diy_` 前缀（发送时被去除），
-     * 此时依次尝试收藏 / DIY 映射；均无对应表情时返回 null（不渲染）。
+     * 此时依次尝试原样（如商店表情包）、收藏 / DIY 映射；均无对应表情时返回 null（不渲染）。
      */
     fun resolveMemeKey(rawKey: String): String? {
         if (rawKey.startsWith("collect_") || rawKey.startsWith("diy_")) {
             return rawKey.takeIf { memeEmoticonMap.containsKey(it) }
         }
-        return ("collect_$rawKey").takeIf { memeEmoticonMap.containsKey(it) }
+        return rawKey.takeIf { memeEmoticonMap.containsKey(it) }
+            ?: ("collect_$rawKey").takeIf { memeEmoticonMap.containsKey(it) }
             ?: ("diy_$rawKey").takeIf { memeEmoticonMap.containsKey(it) }
     }
 

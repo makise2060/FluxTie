@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
@@ -33,9 +34,12 @@ import androidx.compose.material.TextFieldDefaults
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.Send
 import androidx.compose.material.icons.rounded.AddPhotoAlternate
+import androidx.compose.material.icons.rounded.AlternateEmail
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.EmojiEmotions
 import androidx.compose.material.icons.rounded.Forum
+import androidx.compose.ui.window.DialogProperties
+import com.huanchengfly.tieba.post.ui.page.main.adaptive.ContentWidth
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -179,6 +183,7 @@ internal fun PostComposer(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 ComposerTool(Icons.Rounded.EmojiEmotions, stringResource(R.string.insert_emotions), panel == ReplyPanelType.EMOJI, !busy) { onPanel(ReplyPanelType.EMOJI) }
+                ComposerTool(Icons.Rounded.AlternateEmail, stringResource(R.string.reply_insert_mention), panel == ReplyPanelType.MENTION, !busy) { onPanel(ReplyPanelType.MENTION) }
                 ComposerTool(Icons.Rounded.AddPhotoAlternate, stringResource(R.string.insert_photo), panel == ReplyPanelType.IMAGE, !busy) { onPanel(ReplyPanelType.IMAGE) }
                 Column(Modifier.weight(1f).padding(horizontal = 2.dp)) {
                     Text(stringResource(R.string.composer_draft_local), style = MaterialTheme.typography.caption, color = colors.textSecondary)
@@ -207,6 +212,8 @@ internal fun PostComposer(
     }
     if (confirmClear) AlertDialog(
         onDismissRequest = { confirmClear = false },
+        properties = DialogProperties(usePlatformDefaultWidth = false),
+        modifier = Modifier.padding(horizontal = 24.dp).widthIn(max = ContentWidth.OverlayDialog).fillMaxWidth(),
         shape = RoundedCornerShape(28.dp),
         backgroundColor = colors.card,
         title = { Text(stringResource(R.string.composer_clear_title), color = colors.text) },

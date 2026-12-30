@@ -334,18 +334,20 @@ fun NavigationRail(
         contentColor = ExtendedTheme.colors.unselected,
         modifier = Modifier
             .fillMaxHeight()
-            .statusBarsPadding(),
+            .background(ExtendedTheme.colors.bottomBar)
+            .statusBarsPadding()
+            .navigationBarsPadding(),
         elevation = 0.dp,
         header = {
             AccountNavIcon(spacer = false)
         }
     ) {
-        Column(modifier = Modifier.fillMaxHeight()) {
-            Column(
-                modifier = Modifier.fillMaxWidth().weight(1f),
-                verticalArrangement = if (navigationContentPosition == MainNavigationContentPosition.TOP) Arrangement.Top else Arrangement.Center,
-            ) {
-                navigationItems.forEachIndexed { index, navigationItem ->
+        Column(
+            modifier = Modifier.weight(1f),
+            verticalArrangement = if (navigationContentPosition == MainNavigationContentPosition.TOP) Arrangement.Top else Arrangement.Center,
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            navigationItems.forEachIndexed { index, navigationItem ->
                 NavigationRailItem(
                     selected = index == currentPosition,
                     onClick = {
@@ -355,6 +357,8 @@ fun NavigationRail(
                             onChangePosition(index)
                         }
                     },
+                    selectedContentColor = ExtendedTheme.colors.primary,
+                    unselectedContentColor = ExtendedTheme.colors.unselected,
                     icon = {
                         Box {
                             NavigationItemIcon(
@@ -382,15 +386,16 @@ fun NavigationRail(
                         }
                     }
                 )
-                }
             }
-            NavigationRailItem(
-                selected = false,
-                onClick = onSearchClick,
-                icon = { Icon(Icons.Rounded.Search, contentDescription = null) },
-                label = { Text(stringResource(R.string.title_search)) },
-            )
         }
+        NavigationRailItem(
+            selected = false,
+            onClick = onSearchClick,
+            selectedContentColor = ExtendedTheme.colors.primary,
+            unselectedContentColor = ExtendedTheme.colors.unselected,
+            icon = { Icon(Icons.Rounded.Search, contentDescription = null) },
+            label = { Text(stringResource(R.string.title_search)) },
+        )
     }
 }
 

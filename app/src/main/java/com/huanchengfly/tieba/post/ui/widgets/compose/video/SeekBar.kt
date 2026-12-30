@@ -105,7 +105,7 @@ fun SeekBar(
                 // it negatively to the left.
                 val popupSeekerOffsetXDp = with(LocalDensity.current) {
                     (finalIndicatorOffset.x - popupSize.width / 2)
-                        .coerceIn(0f, (boxWidth - popupSize.width))
+                        .coerceIn(0f, (boxWidth - popupSize.width).coerceAtLeast(0f))
                         .toDp()
                 }
 

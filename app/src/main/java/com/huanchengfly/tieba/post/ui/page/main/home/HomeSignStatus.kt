@@ -237,6 +237,39 @@ internal fun HomeAutoSignCapsule(
     }
 }
 
+internal data class RunningSignTrackLayout(
+    val waveWidth: Float,
+    val trackStart: Float,
+    val pendingWidth: Float,
+    val failWidth: Float,
+)
+
+internal fun computeRunningSignTrackLayout(
+    width: Float,
+    signed: Int,
+    pending: Int,
+    failed: Int,
+    compact: Boolean,
+    strokePx: Float,
+    gapPx: Float,
+): RunningSignTrackLayout {
+    if (width <= 0f) return RunningSignTrackLayout(0f, 0f, 0f, 0f)
+    val total = (signed + pending + failed).coerceAtLeast(0)
+    val rawRatio = if (total > 0) signed.toFloat() / total else 0.65f
+    val waveWidth = width * rawRatio.coerceIn(if (compact) 0.52f else 0.18f, 1f)
+    val trackStart = (waveWidth + gapPx * 1.5f).coerceAtMost(width)
+    val remaining = (width - trackStart).coerceAtLeast(0f)
+    if (remaining <= strokePx) {
+        return RunningSignTrackLayout(waveWidth, trackStart, 0f, 0f)
+    }
+    val failWidth = if (failed > 0 && total > 0) {
+        val minFailWidth = minOf(strokePx * 2f, remaining)
+        (width * (failed.toFloat() / total)).coerceIn(minFailWidth, remaining)
+    } else 0f
+    val pendingWidth = (remaining - failWidth - if (failWidth > 0f) gapPx else 0f).coerceAtLeast(0f)
+    return RunningSignTrackLayout(waveWidth, trackStart, pendingWidth, failWidth)
+}
+
 @Composable
 private fun SignProgressBlocks(
     signed: Int,
@@ -283,23 +316,30 @@ private fun SignProgressBlocks(
         val total = (signed + pending + failed).coerceAtLeast(0)
         val width = size.width
         val height = size.height
+        if (width <= 0f || height <= 0f) return@Canvas
         val centerY = height / 2f
 
         if (running) {
-            val rawRatio = if (total > 0) signed.toFloat() / total else 0.65f
-            val waveWidth = (width * rawRatio.coerceIn(if (compact) 0.52f else 0.18f, 1f))
-            val ampPx = waveAmplitude.toPx().coerceAtMost((height - waveStroke.toPx()) / 2f)
-            val wlPx = waveLength.toPx().coerceAtLeast(1f)
             val strokePx = waveStroke.toPx()
             val gapPx = segmentGap.toPx()
+            val ampPx = waveAmplitude.toPx().coerceAtMost((height - strokePx) / 2f).coerceAtLeast(0f)
+            val wlPx = waveLength.toPx().coerceAtLeast(1f)
+            val layout = computeRunningSignTrackLayout(
+                width = width,
+                signed = signed,
+                pending = pending,
+                failed = failed,
+                compact = compact,
+                strokePx = strokePx,
+                gapPx = gapPx,
+            )
+            val waveWidth = layout.waveWidth
+            val trackStart = layout.trackStart
+            val failWidth = layout.failWidth
+            val pendingWidth = layout.pendingWidth
 
             // Remaining track on the right of the wave
-            val trackStart = (waveWidth + gapPx * 1.5f).coerceAtMost(width)
-            if (width - trackStart > strokePx) {
-                val failWidth = if (failed > 0 && total > 0) {
-                    (width * (failed.toFloat() / total)).coerceIn(strokePx * 2f, width - trackStart)
-                } else 0f
-                val pendingWidth = (width - trackStart - failWidth - if (failWidth > 0f) gapPx else 0f).coerceAtLeast(0f)
+            if (pendingWidth > 1f || failWidth > 1f) {
                 val pillH = if (compact) 4.dp.toPx() else 6.dp.toPx()
                 val pillTop = centerY - pillH / 2f
                 val pillRadius = CornerRadius(pillH / 2f)

@@ -1,5 +1,6 @@
 package com.huanchengfly.tieba.post.ui.widgets.compose
 
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.PaddingValues
@@ -55,9 +56,20 @@ private fun SwipeToDismissSnackbarHost(hostState: SnackbarHostState) {
             dismissState.reset()
         }
     }
-    SwipeToDismiss(state = dismissState, background = {}) {
-        SnackbarHost(hostState = hostState) { data ->
-            UnifiedFeedbackSnackbar(data)
+    // Material2 SwipeToDismiss 在 constraints.maxWidth == 0 时会以 0f 覆盖 Default 锚点，
+    // 导致 SwipeableState.ensureInit 抛出 IllegalArgumentException（#74）。
+    // 极窄分屏或布局过渡帧中可能出现 0 宽约束，此处仅在宽度有效时启用滑动关闭。
+    BoxWithConstraints {
+        if (constraints.maxWidth > 0) {
+            SwipeToDismiss(state = dismissState, background = {}) {
+                SnackbarHost(hostState = hostState) { data ->
+                    UnifiedFeedbackSnackbar(data)
+                }
+            }
+        } else {
+            SnackbarHost(hostState = hostState) { data ->
+                UnifiedFeedbackSnackbar(data)
+            }
         }
     }
 }

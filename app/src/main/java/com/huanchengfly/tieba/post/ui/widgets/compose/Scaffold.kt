@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.ButtonDefaults
 import androidx.compose.material.DismissValue
@@ -40,7 +41,10 @@ import com.huanchengfly.tieba.post.ui.feedback.FeedbackText
 
 @OptIn(ExperimentalMaterialApi::class)
 @Composable
-private fun SwipeToDismissSnackbarHost(hostState: SnackbarHostState) {
+private fun SwipeToDismissSnackbarHost(
+    hostState: SnackbarHostState,
+    bottomPadding: Dp = 0.dp,
+) {
     val dismissState = rememberDismissState(
         confirmStateChange = { value ->
             if (value != DismissValue.Default) {
@@ -59,7 +63,12 @@ private fun SwipeToDismissSnackbarHost(hostState: SnackbarHostState) {
     // Material2 SwipeToDismiss 在 constraints.maxWidth == 0 时会以 0f 覆盖 Default 锚点，
     // 导致 SwipeableState.ensureInit 抛出 IllegalArgumentException（#74）。
     // 极窄分屏或布局过渡帧中可能出现 0 宽约束，此处仅在宽度有效时启用滑动关闭。
-    BoxWithConstraints {
+    val hostModifier = if (bottomPadding > 0.dp) {
+        Modifier.navigationBarsPadding().padding(bottom = bottomPadding)
+    } else {
+        Modifier
+    }
+    BoxWithConstraints(modifier = hostModifier) {
         if (constraints.maxWidth > 0) {
             SwipeToDismiss(state = dismissState, background = {}) {
                 SnackbarHost(hostState = hostState) { data ->
@@ -101,7 +110,10 @@ fun MyScaffold(
     scaffoldState: ScaffoldState = rememberScaffoldState(),
     topBar: @Composable () -> Unit = {},
     bottomBar: @Composable () -> Unit = {},
-    snackbarHost: @Composable (SnackbarHostState) -> Unit = { SwipeToDismissSnackbarHost(it) },
+    snackbarBottomPadding: Dp = 0.dp,
+    snackbarHost: @Composable (SnackbarHostState) -> Unit = {
+        SwipeToDismissSnackbarHost(it, bottomPadding = snackbarBottomPadding)
+    },
     floatingActionButton: @Composable () -> Unit = {},
     floatingActionButtonPosition: FabPosition = FabPosition.End,
     isFloatingActionButtonDocked: Boolean = false,

@@ -75,6 +75,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.huanchengfly.tieba.post.R
+import com.huanchengfly.tieba.post.arch.BaseComposeActivity.Companion.LocalRootWindowSizeClass
 import com.huanchengfly.tieba.post.arch.BaseComposeActivity.Companion.LocalWindowSizeClass
 import com.huanchengfly.tieba.post.arch.GlobalEvent
 import com.huanchengfly.tieba.post.arch.onGlobalEvent
@@ -89,6 +90,9 @@ import com.huanchengfly.tieba.post.ui.page.destinations.ForumPageDestination
 import com.huanchengfly.tieba.post.ui.page.destinations.LoginPageDestination
 import com.huanchengfly.tieba.post.ui.page.destinations.OKSignSettingsPageDestination
 import com.huanchengfly.tieba.post.ui.page.destinations.SearchPageDestination
+import com.huanchengfly.tieba.post.ui.page.destinations.SettingsPageDestination
+import com.huanchengfly.tieba.post.ui.page.main.adaptive.resolveAdaptiveSpec
+import com.huanchengfly.tieba.post.ui.page.settings.search.SettingsDestination
 import com.huanchengfly.tieba.post.ui.page.main.LocalMainBottomInsets
 import com.huanchengfly.tieba.post.ui.page.main.LocalShowMainPageSearch
 import com.huanchengfly.tieba.post.ui.widgets.compose.AccountNavIcon
@@ -612,10 +616,22 @@ fun HomePage(
                     horizontalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
                     if (account != null) {
+                        val rootSizeClass = LocalRootWindowSizeClass.current
+                        val allowSplitSettings = remember(rootSizeClass) {
+                            resolveAdaptiveSpec(rootSizeClass).allowSplitPane
+                        }
                         HomeAutoSignStatus(
                             uid = account.uid,
                             onManualSign = { TiebaUtil.startSign(context) },
-                            onSettings = { navigator.navigate(OKSignSettingsPageDestination) },
+                            onSettings = {
+                                if (allowSplitSettings) {
+                                    navigator.navigate(
+                                        SettingsPageDestination(initialDest = SettingsDestination.OKSIGN.name)
+                                    )
+                                } else {
+                                    navigator.navigate(OKSignSettingsPageDestination)
+                                }
+                            },
                         )
                     }
                     IconButton(

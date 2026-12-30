@@ -16,11 +16,14 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.Button
 import androidx.compose.material.ButtonDefaults
 import androidx.compose.material.Icon
@@ -58,6 +61,7 @@ import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -484,9 +488,15 @@ private fun HomeSignDetailsSheet(
     }
     val isErrorHint = !snapshot.isRunning && !finished && snapshot.message.isNotBlank()
 
+    val config = LocalConfiguration.current
+    val compactHeight = config.screenHeightDp < 680
+    val maxSheetHeight = (config.screenHeightDp * 0.74f).coerceAtLeast(320f).dp
+    val contentSpacing = if (compactHeight) 11.dp else 16.dp
+
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
+        sheetMaxWidth = 440.dp,
         shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
         containerColor = colors.card,
         contentColor = colors.text,
@@ -495,10 +505,12 @@ private fun HomeSignDetailsSheet(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .heightIn(max = maxSheetHeight)
+                .verticalScroll(rememberScrollState())
                 .navigationBarsPadding()
                 .padding(horizontal = 20.dp)
-                .padding(bottom = 20.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
+                .padding(bottom = if (compactHeight) 14.dp else 20.dp),
+            verticalArrangement = Arrangement.spacedBy(contentSpacing),
         ) {
             // Header: Title + Status Badge + Settings Icon
             Row(
@@ -513,7 +525,7 @@ private fun HomeSignDetailsSheet(
                     Text(
                         text = stringResource(R.string.auto_sign_status_title),
                         color = colors.text,
-                        fontSize = 20.sp,
+                        fontSize = if (compactHeight) 18.sp else 20.sp,
                         fontWeight = FontWeight.Bold,
                     )
                     Surface(
@@ -532,21 +544,21 @@ private fun HomeSignDetailsSheet(
                 IconButton(
                     onClick = onSettings,
                     modifier = Modifier
-                        .size(40.dp)
-                        .clip(RoundedCornerShape(14.dp))
+                        .size(if (compactHeight) 36.dp else 40.dp)
+                        .clip(RoundedCornerShape(12.dp))
                         .background(colors.floorCard),
                 ) {
                     Icon(
                         imageVector = Icons.Rounded.Settings,
                         contentDescription = stringResource(R.string.title_settings),
-                        modifier = Modifier.size(20.dp),
+                        modifier = Modifier.size(19.dp),
                         tint = colors.textSecondary,
                     )
                 }
             }
 
             // Hero Progress Block: Big Number + Expressive Progress Bar + Single-Row Color Legend
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(if (compactHeight) 8.dp else 12.dp)) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.Bottom,
@@ -556,23 +568,23 @@ private fun HomeSignDetailsSheet(
                         Text(
                             text = snapshot.signed.toString(),
                             color = colors.text,
-                            fontSize = 34.sp,
-                            lineHeight = 36.sp,
+                            fontSize = if (compactHeight) 28.sp else 34.sp,
+                            lineHeight = if (compactHeight) 30.sp else 36.sp,
                             fontWeight = FontWeight.Bold,
                         )
                         Text(
                             text = stringResource(R.string.auto_sign_total_forums, total),
                             color = colors.textSecondary,
                             fontSize = 13.sp,
-                            modifier = Modifier.padding(bottom = 4.dp),
+                            modifier = Modifier.padding(bottom = 3.dp),
                         )
                     }
                     Text(
                         text = "$percent%",
                         color = signedAccent,
-                        fontSize = 16.sp,
+                        fontSize = 15.sp,
                         fontWeight = FontWeight.SemiBold,
-                        modifier = Modifier.padding(bottom = 3.dp),
+                        modifier = Modifier.padding(bottom = 2.dp),
                     )
                 }
 
@@ -586,7 +598,7 @@ private fun HomeSignDetailsSheet(
                     compact = false,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(14.dp),
+                        .height(if (compactHeight) 11.dp else 14.dp),
                 )
 
                 Row(
@@ -654,7 +666,7 @@ private fun HomeSignDetailsSheet(
                 ),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(50.dp),
+                    .height(if (compactHeight) 44.dp else 50.dp),
             ) {
                 Text(
                     text = actionLabel,

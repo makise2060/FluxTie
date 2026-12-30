@@ -17,9 +17,11 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.Surface
 import androidx.compose.material.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -31,6 +33,7 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
@@ -38,11 +41,34 @@ import com.huanchengfly.tieba.post.findActivity
 import com.huanchengfly.tieba.post.utils.ThemeUtil
 import kotlinx.coroutines.delay
 import java.lang.ref.WeakReference
+import java.util.UUID
 
 object AppFeedback {
     private val mainHandler by lazy { Handler(Looper.getMainLooper()) }
     private var foreground: WeakReference<ComponentActivity>? = null
     private var overlay: FeedbackOverlay? = null
+    private val bottomClearances = LinkedHashMap<String, Dp>()
+    internal var bottomClearanceDp by mutableStateOf(0.dp)
+        private set
+
+    internal fun setBottomClearance(token: String, clearance: Dp) {
+        synchronized(bottomClearances) {
+            if (clearance > 0.dp) {
+                bottomClearances[token] = clearance
+            } else {
+                bottomClearances.remove(token)
+            }
+            bottomClearanceDp = bottomClearances.values.maxOrNull() ?: 0.dp
+        }
+    }
+
+    internal fun removeBottomClearance(token: String) {
+        synchronized(bottomClearances) {
+            if (bottomClearances.remove(token) != null) {
+                bottomClearanceDp = bottomClearances.values.maxOrNull() ?: 0.dp
+            }
+        }
+    }
 
     internal fun onResume(activity: ComponentActivity) {
         if (foreground?.get() !== activity) {
@@ -114,7 +140,11 @@ private class FeedbackOverlay(private val view: ComposeView) {
                     if (message === current) message = null
                 }
                 Box(
-                    Modifier.fillMaxWidth().navigationBarsPadding().imePadding(),
+                    Modifier
+                        .fillMaxWidth()
+                        .navigationBarsPadding()
+                        .imePadding()
+                        .padding(bottom = AppFeedback.bottomClearanceDp),
                     contentAlignment = Alignment.Center,
                 ) {
                     FeedbackSurface(dark = ThemeUtil.isNightMode(ThemeUtil.themeState.value)) {
@@ -142,6 +172,17 @@ private class FeedbackOverlay(private val view: ComposeView) {
             val overlay = FeedbackOverlay(view)
             decor.addView(view, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM))
             return overlay
+        }
+    }
+}
+
+@Composable
+fun RegisterFeedbackBottomClearance(clearance: Dp) {
+    val token = remember { UUID.randomUUID().toString() }
+    DisposableEffect(token, clearance) {
+        AppFeedback.setBottomClearance(token, clearance)
+        onDispose {
+            AppFeedback.removeBottomClearance(token)
         }
     }
 }

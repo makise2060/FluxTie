@@ -8,9 +8,11 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.wrapContentHeight
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -388,6 +390,7 @@ fun Dialog(
 ) {
     val windowWidthSizeClass = LocalRootWindowSizeClass.current.widthSizeClass
     val isCompact = windowWidthSizeClass == WindowWidthSizeClass.Compact
+    val maxDialogHeight = (LocalConfiguration.current.screenHeightDp * 0.84f).coerceAtLeast(320f).dp
     BaseDialog(
         modifier = modifier,
         dialogState = dialogState,
@@ -403,14 +406,15 @@ fun Dialog(
         ConstraintLayout(
             modifier = modifier
                 .wrapContentHeight()
+                .heightIn(max = maxDialogHeight)
                 .animateContentSize()
                 .then(
                     if (isCompact) {
                         Modifier.fillMaxWidth()
                     } else {
                         Modifier
-                            .widthIn(max = ContentWidth.OverlayDialog)
-                            .fillMaxWidth(0.88f)
+                            .widthIn(max = 460.dp)
+                            .fillMaxWidth(0.86f)
                     }
                 )
                 // 底部弹层贴屏幕底，导航栏区域需自行避让，否则三键导航下按钮被压住（issue #41）

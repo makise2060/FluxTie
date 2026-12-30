@@ -46,6 +46,11 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModelStore
 import androidx.lifecycle.ViewModelStoreOwner
 import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.rememberNavController
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
 import com.huanchengfly.tieba.post.LocalDestination
 import com.huanchengfly.tieba.post.R
 import com.huanchengfly.tieba.post.ui.common.theme.compose.ExtendedTheme
@@ -110,11 +115,20 @@ internal val settingsCategoryEntries: List<SettingsSearchEntry>
 
 @Destination
 @Composable
-fun SettingsPage(navigator: DestinationsNavigator) {
+fun SettingsPage(
+    navigator: DestinationsNavigator,
+    initialDest: String? = null,
+    initialAnchor: String = "",
+) {
     val currentDestination = LocalDestination.current
     val isActive = currentDestination?.baseRoute == SettingsPageDestination.baseRoute
-    // 大屏双栏下默认选中「外观」，避免右侧留大片空白
-    var selectedDestName by rememberSaveable { mutableStateOf<String?>(SettingsDestination.CUSTOM.name) }
+    // 大屏双栏下优先选中外部指定子页，否则默认选中「外观」，避免右侧留大片空白
+    var selectedDestName by rememberSaveable(initialDest) {
+        mutableStateOf<String?>(initialDest ?: SettingsDestination.CUSTOM.name)
+    }
+    var selectedAnchor by rememberSaveable(initialDest, initialAnchor) {
+        mutableStateOf(initialAnchor)
+    }
     val selectedDest = remember(selectedDestName) {
         selectedDestName?.let { name -> SettingsDestination.entries.firstOrNull { it.name == name } }
     }
@@ -192,6 +206,7 @@ fun SettingsPage(navigator: DestinationsNavigator) {
                                                 onClick = {
                                                     if (isSplit) {
                                                         selectedDestName = link.entry.destination.name
+                                                        selectedAnchor = link.entry.anchor
                                                     } else {
                                                         link.entry.destination.navigate(navigator, link.entry.anchor)
                                                     }
@@ -209,7 +224,11 @@ fun SettingsPage(navigator: DestinationsNavigator) {
         detailContent = {
             selectedDest?.let { dest ->
                 key(dest.name) {
-                    SettingsSplitDetailPane(dest = dest, outerNavigator = navigator)
+                    SettingsSplitDetailPane(
+                        dest = dest,
+                        anchor = selectedAnchor,
+                        outerNavigator = navigator,
+                    )
                 }
             }
         },
@@ -219,6 +238,7 @@ fun SettingsPage(navigator: DestinationsNavigator) {
 @Composable
 private fun SettingsSplitDetailPane(
     dest: SettingsDestination,
+    anchor: String = "",
     outerNavigator: DestinationsNavigator,
 ) {
     val storeOwner = remember(dest.name) {
@@ -233,17 +253,27 @@ private fun SettingsSplitDetailPane(
         }
     }
     CompositionLocalProvider(LocalViewModelStoreOwner provides storeOwner) {
-        when (dest) {
-            SettingsDestination.CUSTOM -> CustomSettingsPage(navigator = detailNavigator)
-            SettingsDestination.HABIT -> HabitSettingsPage(navigator = detailNavigator)
-            SettingsDestination.BLOCK -> BlockSettingsPage(navigator = detailNavigator)
-            SettingsDestination.OKSIGN -> OKSignSettingsPage(navigator = detailNavigator)
-            SettingsDestination.MEME -> MemeEmoticonPage(navigator = detailNavigator)
-            SettingsDestination.LINKS -> LinkSettingsPage(navigator = detailNavigator)
-            SettingsDestination.DATA -> DataSettingsPage(navigator = detailNavigator)
-            SettingsDestination.UPDATE -> UpdateSettingsPage(navigator = detailNavigator)
-            SettingsDestination.PRIVACY_GUIDE -> PrivacyGuidePage(navigator = detailNavigator)
-            else -> CustomSettingsPage(navigator = detailNavigator)
+        val navController = rememberNavController()
+        NavHost(
+            navController = navController,
+            startDestination = "settings_detail_${dest.name}",
+            enterTransition = { EnterTransition.None },
+            exitTransition = { ExitTransition.None },
+        ) {
+            composable("settings_detail_${dest.name}") {
+                when (dest) {
+                    SettingsDestination.CUSTOM -> CustomSettingsPage(navigator = detailNavigator, anchor = anchor)
+                    SettingsDestination.HABIT -> HabitSettingsPage(navigator = detailNavigator, anchor = anchor)
+                    SettingsDestination.BLOCK -> BlockSettingsPage(navigator = detailNavigator)
+                    SettingsDestination.OKSIGN -> OKSignSettingsPage(navigator = detailNavigator)
+                    SettingsDestination.MEME -> MemeEmoticonPage(navigator = detailNavigator)
+                    SettingsDestination.LINKS -> LinkSettingsPage(navigator = detailNavigator)
+                    SettingsDestination.DATA -> DataSettingsPage(navigator = detailNavigator)
+                    SettingsDestination.UPDATE -> UpdateSettingsPage(navigator = detailNavigator, anchor = anchor)
+                    SettingsDestination.PRIVACY_GUIDE -> PrivacyGuidePage(navigator = detailNavigator)
+                    else -> CustomSettingsPage(navigator = detailNavigator, anchor = anchor)
+                }
+            }
         }
     }
 }

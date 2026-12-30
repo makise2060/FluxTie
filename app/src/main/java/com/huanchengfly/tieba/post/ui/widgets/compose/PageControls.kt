@@ -19,6 +19,8 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.ui.window.DialogProperties
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.selection.selectable
@@ -318,6 +320,8 @@ fun PageConfirmDialog(
     val colors = ExtendedTheme.colors
     AlertDialog(
         onDismissRequest = { if (!busy) onDismiss() },
+        properties = DialogProperties(usePlatformDefaultWidth = false),
+        modifier = Modifier.padding(horizontal = 24.dp).widthIn(max = 460.dp).fillMaxWidth(),
         shape = RoundedCornerShape(28.dp),
         containerColor = colors.card,
         icon = { PageIconBadge(icon, size = 48.dp) },

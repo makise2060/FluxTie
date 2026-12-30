@@ -9,6 +9,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.ui.platform.LocalConfiguration
+import com.huanchengfly.tieba.post.ui.page.main.adaptive.ContentWidth
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -99,11 +102,24 @@ internal fun rememberPostingRiskNoticeCleared(): Boolean {
 internal fun PostingRiskNoticeDialog(saving: Boolean, onAcknowledge: (skipUpdates: Boolean) -> Unit) {
     val colors = ExtendedTheme.colors
     var skipUpdates by rememberSaveable { mutableStateOf(false) }
+    val maxHeight = (LocalConfiguration.current.screenHeightDp * 0.84f).coerceAtLeast(320f).dp
     WindowDialog(
         onDismissRequest = {},
-        properties = DialogProperties(dismissOnBackPress = false, dismissOnClickOutside = false),
+        properties = DialogProperties(
+            dismissOnBackPress = false,
+            dismissOnClickOutside = false,
+            usePlatformDefaultWidth = false,
+        ),
     ) {
-        Surface(shape = RoundedCornerShape(28.dp), color = colors.card) {
+        Surface(
+            modifier = Modifier
+                .padding(horizontal = 24.dp)
+                .widthIn(max = ContentWidth.OverlayDialog)
+                .heightIn(max = maxHeight)
+                .fillMaxWidth(),
+            shape = RoundedCornerShape(28.dp),
+            color = colors.card,
+        ) {
             Column(
                 modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(24.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp),

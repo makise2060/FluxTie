@@ -13,10 +13,13 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.staggeredgrid.LazyStaggeredGridState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.CircularProgressIndicator
 import androidx.compose.material.ExperimentalMaterialApi
 import androidx.compose.material.FractionalThreshold
+import androidx.compose.material.MaterialTheme
+import androidx.compose.material.ProvideTextStyle
 import androidx.compose.material.Surface
 import androidx.compose.material.Text
 import androidx.compose.runtime.Composable
@@ -39,13 +42,16 @@ import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.huanchengfly.tieba.post.R
 import com.huanchengfly.tieba.post.ui.common.theme.compose.ExtendedTheme
 import com.huanchengfly.tieba.post.ui.common.theme.compose.loadMoreIndicator
+import com.huanchengfly.tieba.post.ui.common.theme.compose.loadMoreIndicatorContent
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -73,7 +79,10 @@ fun LoadMoreLayout(
         )
     },
     lazyListState: LazyListState? = null,
-    isEmpty: Boolean = lazyListState?.layoutInfo?.totalItemsCount == 0,
+    staggeredGridState: LazyStaggeredGridState? = null,
+    isEmpty: Boolean = (lazyListState?.layoutInfo?.totalItemsCount
+        ?: staggeredGridState?.layoutInfo?.totalItemsCount
+        ?: 0) == 0,
     preloadCount: Int = 3,
     // 指示器展开位:胶囊底边停在容器底缘之上该距离。
     // 容器底部有底栏/悬浮元素(回复栏、悬浮底栏胶囊)时传入其高度,胶囊即从底栏后滑出、停在其上沿;
@@ -114,26 +123,32 @@ fun LoadMoreLayout(
     val curCanLoadMore by rememberUpdatedState(newValue = canLoadMore)
     val curPreloadCount by rememberUpdatedState(newValue = preloadCount)
 
-    // 处理列表滚动到底部时自动加载更多
+    // 处理列表 / 瀑布流滚动到底部时自动加载更多
     val curLazyListState by rememberUpdatedState(newValue = lazyListState)
-    LaunchedEffect(curLazyListState) {
-        curLazyListState?.let { state ->
-            snapshotFlow {
-                val shouldPreload =
-                    !curIsEmpty && !curIsLoading && curCanLoadMore && curPreloadCount > 0
-                val isInPreloadRange =
-                    state.firstVisibleItemIndex + state.layoutInfo.visibleItemsInfo.size - 1 >= state.layoutInfo.totalItemsCount - curPreloadCount
-                shouldPreload && isInPreloadRange && state.layoutInfo.totalItemsCount > 0
-            }
-                .distinctUntilChanged()
-                .collect {
-                    if (it && !curIsLoading) {
-                        coroutineScope.launch {
-                            loadMoreFlow.emit(System.currentTimeMillis())
-                        }
+    val curStaggeredGridState by rememberUpdatedState(newValue = staggeredGridState)
+    LaunchedEffect(curLazyListState, curStaggeredGridState) {
+        snapshotFlow {
+            val shouldPreload =
+                !curIsEmpty && !curIsLoading && curCanLoadMore && curPreloadCount > 0
+            if (!shouldPreload) return@snapshotFlow false
+            val listState = curLazyListState
+            val gridState = curStaggeredGridState
+            val listReady = listState != null && listState.layoutInfo.totalItemsCount > 0 &&
+                (listState.firstVisibleItemIndex + listState.layoutInfo.visibleItemsInfo.size - 1 >=
+                    listState.layoutInfo.totalItemsCount - curPreloadCount)
+            val gridReady = gridState != null && gridState.layoutInfo.totalItemsCount > 0 &&
+                ((gridState.layoutInfo.visibleItemsInfo.maxOfOrNull { it.index } ?: -1) >=
+                    gridState.layoutInfo.totalItemsCount - curPreloadCount)
+            listReady || gridReady
+        }
+            .distinctUntilChanged()
+            .collect {
+                if (it && !curIsLoading) {
+                    coroutineScope.launch {
+                        loadMoreFlow.emit(System.currentTimeMillis())
                     }
                 }
-        }
+            }
     }
 
     val swipeableState = rememberSwipeableState(false) { newValue ->
@@ -204,34 +219,42 @@ fun DefaultIndicator(
     pullToLoadText: String = stringResource(id = R.string.pull_to_load),
     releaseToLoadText: String = stringResource(id = R.string.release_to_load),
 ) {
+    val contentColor = ExtendedTheme.colors.loadMoreIndicatorContent
     Surface(
-        elevation = 8.dp,
+        elevation = 4.dp,
         shape = RoundedCornerShape(100),
         color = ExtendedTheme.colors.loadMoreIndicator,
-        contentColor = ExtendedTheme.colors.text
+        contentColor = contentColor
     ) {
-        Row(
-            modifier = Modifier
-                .height(IntrinsicSize.Min)
-                .padding(10.dp)
-                .animateContentSize(),
-            verticalAlignment = Alignment.CenterVertically
+        ProvideTextStyle(
+            value = MaterialTheme.typography.body2.copy(
+                fontSize = 13.sp,
+                fontWeight = FontWeight.Medium,
+            )
         ) {
-            if (isLoading) {
-                CircularProgressIndicator(
-                    modifier = Modifier.size(24.dp),
-                    strokeWidth = 3.dp,
-                    color = ExtendedTheme.colors.primary
-                )
-                Spacer(modifier = Modifier.width(8.dp))
-                Text(text = loadingText, modifier = Modifier.padding(horizontal = 8.dp))
-            } else if (loadEnd) {
-                Text(text = loadEndText, modifier = Modifier.padding(horizontal = 8.dp))
-            } else {
-                Text(
-                    text = if (willLoad) releaseToLoadText else pullToLoadText,
-                    modifier = Modifier.padding(horizontal = 8.dp)
-                )
+            Row(
+                modifier = Modifier
+                    .height(IntrinsicSize.Min)
+                    .padding(horizontal = 14.dp, vertical = 9.dp)
+                    .animateContentSize(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                if (isLoading) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(18.dp),
+                        strokeWidth = 2.dp,
+                        color = contentColor
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(text = loadingText, modifier = Modifier.padding(horizontal = 4.dp))
+                } else if (loadEnd) {
+                    Text(text = loadEndText, modifier = Modifier.padding(horizontal = 4.dp))
+                } else {
+                    Text(
+                        text = if (willLoad) releaseToLoadText else pullToLoadText,
+                        modifier = Modifier.padding(horizontal = 4.dp)
+                    )
+                }
             }
         }
     }

@@ -20,13 +20,17 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Explore
 import androidx.compose.runtime.Composable
@@ -77,8 +81,11 @@ import com.huanchengfly.tieba.post.ui.common.theme.compose.ExtendedTheme
 import com.huanchengfly.tieba.post.ui.common.windowsizeclass.WindowHeightSizeClass
 import com.huanchengfly.tieba.post.ui.common.windowsizeclass.WindowWidthSizeClass
 import com.huanchengfly.tieba.post.ui.page.ProvideNavigator
+import com.huanchengfly.tieba.post.ui.page.destinations.MainPageDestination
 import com.huanchengfly.tieba.post.ui.page.destinations.SearchPageDestination
 import com.huanchengfly.tieba.post.ui.page.main.adaptive.AdaptiveExploreReader
+import com.huanchengfly.tieba.post.ui.page.main.adaptive.AdaptiveNotificationsSplitHost
+import com.huanchengfly.tieba.post.ui.page.main.adaptive.resolveAdaptiveSpec
 import com.huanchengfly.tieba.post.ui.page.main.explore.ExplorePage
 import com.huanchengfly.tieba.post.ui.page.main.home.HomePage
 import com.huanchengfly.tieba.post.ui.page.main.home.HomeViewModel
@@ -116,28 +123,19 @@ private fun NavigationWrapper(
     onReselected: (position: Int) -> Unit,
     navigationItems: ImmutableList<NavigationItem>,
     navigationType: MainNavigationType,
-    navigationContentPosition: MainNavigationContentPosition,
+    compactRail: Boolean,
     onSearchClick: () -> Unit,
     content: @Composable () -> Unit,
 ) {
+    val usesRail = navigationType == MainNavigationType.NAVIGATION_RAIL
     Row(modifier = Modifier.fillMaxSize()) {
-        AnimatedVisibility(visible = navigationType == MainNavigationType.PERMANENT_NAVIGATION_DRAWER) {
-            NavigationDrawerContent(
+        AnimatedVisibility(visible = usesRail) {
+            FloatingGlassNavigationRail(
                 currentPosition = currentPosition,
                 onChangePosition = onChangePosition,
                 onReselected = onReselected,
                 navigationItems = navigationItems,
-                navigationContentPosition = navigationContentPosition,
-                onSearchClick = onSearchClick,
-            )
-        }
-        AnimatedVisibility(visible = navigationType == MainNavigationType.NAVIGATION_RAIL) {
-            NavigationRail(
-                currentPosition = currentPosition,
-                onChangePosition = onChangePosition,
-                onReselected = onReselected,
-                navigationItems = navigationItems,
-                navigationContentPosition = navigationContentPosition,
+                compact = compactRail,
                 onSearchClick = onSearchClick,
             )
         }
@@ -145,6 +143,11 @@ private fun NavigationWrapper(
             modifier = Modifier
                 .weight(1f)
                 .fillMaxHeight()
+                .windowInsetsPadding(
+                    WindowInsets.displayCutout.only(
+                        if (usesRail) WindowInsetsSides.End else WindowInsetsSides.Horizontal
+                    )
+                )
         ) {
             content()
         }
@@ -254,7 +257,9 @@ fun MainPage(
                         viewModel.send(MainUiIntent.NewMessage.Clear)
                     },
                     content = {
-                        NotificationsPage()
+                        AdaptiveNotificationsSplitHost(navigator, MainPageDestination) {
+                            NotificationsPage()
+                        }
                     }
                 ),
                 NavigationItem(
@@ -288,54 +293,10 @@ fun MainPage(
     // hideExplore 变化或进程恢复时 currentPosition 可能短暂越界（如保存了 3 但列表已缩到 3 项），
     // 复位 LaunchedEffect 要到组合之后才跑；所有读取统一走安全夹取，避免绘制期越界闪退（issue #8）
     val safeCurrentPosition = currentPosition.coerceIn(0, navigationItems.lastIndex)
-    val navigationType by remember {
-        derivedStateOf {
-            when (windowWidthSizeClass) {
-                WindowWidthSizeClass.Compact -> {
-                    MainNavigationType.BOTTOM_NAVIGATION
-                }
-
-                WindowWidthSizeClass.Medium -> {
-                    MainNavigationType.NAVIGATION_RAIL
-                }
-
-                WindowWidthSizeClass.Expanded -> {
-                    if (foldingDevicePosture is DevicePosture.BookPosture) {
-                        MainNavigationType.NAVIGATION_RAIL
-                    } else {
-                        MainNavigationType.PERMANENT_NAVIGATION_DRAWER
-                    }
-                }
-
-                else -> {
-                    MainNavigationType.BOTTOM_NAVIGATION
-                }
-            }
-        }
+    val adaptiveSpec = remember(windowSizeClass, foldingDevicePosture) {
+        resolveAdaptiveSpec(windowSizeClass, foldingDevicePosture)
     }
-
-    /**
-     * Content inside Navigation Rail/Drawer can also be positioned at top, bottom or center for
-     * ergonomics and reachability depending upon the height of the device.
-     */
-    val navigationContentPosition by remember {
-        derivedStateOf {
-            when (windowHeightSizeClass) {
-                WindowHeightSizeClass.Compact -> {
-                    MainNavigationContentPosition.TOP
-                }
-
-                WindowHeightSizeClass.Medium,
-                WindowHeightSizeClass.Expanded -> {
-                    MainNavigationContentPosition.CENTER
-                }
-
-                else -> {
-                    MainNavigationContentPosition.TOP
-                }
-            }
-        }
-    }
+    val navigationType = adaptiveSpec.navigationType
     val onReselected: (Int) -> Unit = {
         coroutineScope.emitGlobalEvent(
             GlobalEvent.Refresh(key = navigationItems[it.coerceIn(0, navigationItems.lastIndex)].id)
@@ -408,7 +369,7 @@ fun MainPage(
             onReselected = onReselected,
             navigationItems = navigationItems,
             navigationType = navigationType,
-            navigationContentPosition = navigationContentPosition,
+            compactRail = adaptiveSpec.compactRail,
             onSearchClick = { navigator.navigate(SearchPageDestination) },
         ) {
             CompositionLocalProvider(

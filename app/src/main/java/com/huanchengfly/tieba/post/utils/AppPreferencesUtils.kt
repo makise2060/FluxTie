@@ -29,6 +29,18 @@ import kotlin.properties.ReadWriteProperty
 import kotlin.reflect.KProperty
 
 internal const val REPLY_SEND_INTERVAL_KEY = "reply_send_interval_seconds"
+internal const val KEY_ADAPTIVE_SPLIT_ENABLED = "adaptive_split_enabled"
+internal const val KEY_ADAPTIVE_THREAD_SPLIT_MODE = "adaptive_thread_split_mode"
+internal const val KEY_ADAPTIVE_THREAD_REPLY_SINGLE_COLUMN = "adaptive_thread_reply_single_column"
+internal const val KEY_ADAPTIVE_FEED_DENSITY = "adaptive_feed_density"
+internal const val KEY_ADAPTIVE_LIST_PANE_WIDTH = "adaptive_list_pane_width"
+
+internal const val THREAD_SPLIT_MODE_SPLIT = "split"
+internal const val THREAD_SPLIT_MODE_READING_COLUMN = "reading_column"
+
+internal const val FEED_DENSITY_AUTO = "auto"
+internal const val FEED_DENSITY_SINGLE = "single"
+internal const val FEED_DENSITY_GRID = "grid"
 
 internal val Preferences.replySendIntervalSeconds: Int
     get() = this[stringPreferencesKey(REPLY_SEND_INTERVAL_KEY)]?.toIntOrNull() ?: 0
@@ -205,6 +217,28 @@ open class AppPreferencesUtils private constructor(ctx: Context) {
 
     var liftUpBottomBar by DataStoreDelegates.boolean(defaultValue = true)
     var floatingBottomNav by DataStoreDelegates.boolean(defaultValue = true)
+
+    // 平板 / 折叠屏 / 横屏自适应布局偏好
+    var adaptiveSplitEnabled by DataStoreDelegates.boolean(
+        defaultValue = true,
+        key = KEY_ADAPTIVE_SPLIT_ENABLED
+    )
+    var adaptiveThreadSplitMode by DataStoreDelegates.string(
+        defaultValue = THREAD_SPLIT_MODE_SPLIT,
+        key = KEY_ADAPTIVE_THREAD_SPLIT_MODE
+    )
+    var adaptiveThreadReplySingleColumn by DataStoreDelegates.boolean(
+        defaultValue = false,
+        key = KEY_ADAPTIVE_THREAD_REPLY_SINGLE_COLUMN
+    )
+    var adaptiveFeedDensity by DataStoreDelegates.string(
+        defaultValue = FEED_DENSITY_AUTO,
+        key = KEY_ADAPTIVE_FEED_DENSITY
+    )
+    var adaptiveListPaneWidth by DataStoreDelegates.float(
+        defaultValue = 0f,
+        key = KEY_ADAPTIVE_LIST_PANE_WIDTH
+    )
 
     var listItemsBackgroundIntermixed by DataStoreDelegates.boolean(defaultValue = true)
 

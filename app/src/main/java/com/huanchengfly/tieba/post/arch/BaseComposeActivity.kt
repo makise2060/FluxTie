@@ -106,8 +106,10 @@ abstract class BaseComposeActivity : BaseActivity<Nothing>() {
                 }
 
                 LocalAccountProvider {
+                    val windowSizeClass = calculateWindowSizeClass(activity = this)
                     CompositionLocalProvider(
-                        LocalWindowSizeClass provides calculateWindowSizeClass(activity = this)
+                        LocalRootWindowSizeClass provides windowSizeClass,
+                        LocalWindowSizeClass provides windowSizeClass,
                     ) {
                         Content()
                     }
@@ -139,6 +141,11 @@ abstract class BaseComposeActivity : BaseActivity<Nothing>() {
     }
 
     companion object {
+        val LocalRootWindowSizeClass =
+            staticCompositionLocalOf<WindowSizeClass> {
+                WindowSizeClass.calculateFromSize(DpSize(0.dp, 0.dp))
+            }
+
         val LocalWindowSizeClass =
             staticCompositionLocalOf<WindowSizeClass> {
                 WindowSizeClass.calculateFromSize(DpSize(0.dp, 0.dp))

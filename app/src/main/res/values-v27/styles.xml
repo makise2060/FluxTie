@@ -11,6 +11,7 @@
         <item name="android:windowLightNavigationBar">false</item>
         <item name="android:navigationBarColor">?colorNavBar</item>
         <item name="android:windowDrawsSystemBarBackgrounds">true</item>
+        <item name="android:windowLayoutInDisplayCutoutMode">shortEdges</item>
     </style>
 
     <style name="Base.AppTheme" parent="Theme.MaterialComponents.Light.NoActionBar">
@@ -23,6 +24,7 @@
         <item name="android:windowLightNavigationBar">true</item>
         <item name="android:navigationBarColor">?colorNavBar</item>
         <item name="android:windowDrawsSystemBarBackgrounds">true</item>
+        <item name="android:windowLayoutInDisplayCutoutMode">shortEdges</item>
     </style>
 
     <style name="AppTheme.PhotoView" parent="Theme.MaterialComponents.Light.NoActionBar">

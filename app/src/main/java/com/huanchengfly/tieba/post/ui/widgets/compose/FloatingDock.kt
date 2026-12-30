@@ -49,6 +49,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.dropShadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.shadow.Shadow
 import androidx.compose.ui.layout.onSizeChanged
@@ -203,23 +204,24 @@ internal fun Modifier.dockShell(
     backdrop: Backdrop,
     themeColors: ExtendedColors,
     isBlurEnabled: Boolean,
+    shape: Shape = CircleShape,
     pressProgress: () -> Float = { 0f },
 ): Modifier {
     val containerColor = themeColors.dockShellColor(isBlurEnabled)
     val shell = dropShadow(
-        shape = CircleShape,
+        shape = shape,
         shadow = Shadow(
             radius = 10.dp,
             color = Color.Black,
             alpha = if (themeColors.isNightMode) 0.2f else 0.1f,
         ),
     )
-    if (!isBlurEnabled) return shell.background(containerColor, CircleShape)
+    if (!isBlurEnabled) return shell.background(containerColor, shape)
 
     val highlight = rememberGravityRotatedHighlight(indicatorSpecular, extraDegrees = -45f)
     return shell.drawBackdrop(
         backdrop = backdrop,
-        shape = { CircleShape },
+        shape = { shape },
         effects = {
             padding = maxOf(padding, 40.dp.toPx())
             vibrancy()

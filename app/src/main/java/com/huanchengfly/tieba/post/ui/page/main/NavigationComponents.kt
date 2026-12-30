@@ -7,23 +7,32 @@ import androidx.compose.animation.graphics.ExperimentalAnimationGraphicsApi
 import androidx.compose.animation.graphics.res.rememberAnimatedVectorPainter
 import androidx.compose.animation.graphics.vector.AnimatedImageVector
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.BottomNavigation
 import androidx.compose.material.BottomNavigationItem
@@ -50,10 +59,17 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.Measurable
 import androidx.compose.ui.layout.layoutId
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -69,8 +85,12 @@ import com.huanchengfly.tieba.post.ui.utils.MainNavigationContentPosition
 import com.huanchengfly.tieba.post.ui.widgets.compose.AccountNavIcon
 import com.huanchengfly.tieba.post.ui.widgets.compose.Avatar
 import com.huanchengfly.tieba.post.ui.widgets.compose.Sizes
+import com.huanchengfly.tieba.post.ui.widgets.compose.dockShell
 import com.huanchengfly.tieba.post.utils.AccountUtil.LocalAccount
 import kotlinx.collections.immutable.ImmutableList
+import top.yukonga.miuix.kmp.blur.isRuntimeShaderSupported
+import top.yukonga.miuix.kmp.blur.layerBackdrop
+import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
 
 enum class LayoutType {
     HEADER, CONTENT
@@ -319,6 +339,246 @@ private fun PositionLayout(
     )
 }
 
+/**
+ * 悬浮液态玻璃侧边导航栏（与手机端 FloatingDock 共用同一液态玻璃管线与降级策略）：
+ * - 手机横屏（compact=true，高 <480dp）：无文字紧凑胶囊（宽 ~72dp），防挤占矮屏高度；
+ * - 平板 / 大折叠（compact=false，高 >=480dp）：图标+文字垂直居中胶囊（宽 ~92dp），双手横握时左手拇指自然落区即可覆盖全 Tab + 搜索钮；
+ * - 自动避让系统状态栏、导航栏与左侧挖孔安全区（displayCutout）。
+ */
+@OptIn(ExperimentalAnimationGraphicsApi::class)
+@Composable
+fun FloatingGlassNavigationRail(
+    currentPosition: Int,
+    onChangePosition: (position: Int) -> Unit,
+    onReselected: (position: Int) -> Unit,
+    navigationItems: ImmutableList<NavigationItem>,
+    compact: Boolean,
+    onSearchClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    themeColors: ExtendedColors = ExtendedTheme.colors,
+) {
+    val isBlurEnabled = isRuntimeShaderSupported()
+    val haptic = LocalHapticFeedback.current
+    val railBackdropColor = themeColors.windowBackground
+    val railBackdrop = rememberLayerBackdrop {
+        drawRect(railBackdropColor)
+        drawContent()
+    }
+    val capsuleShape = remember(compact) { RoundedCornerShape(if (compact) 28.dp else 32.dp) }
+    val indicatorShape = remember(compact) { RoundedCornerShape(if (compact) 20.dp else 24.dp) }
+    val borderColor = if (themeColors.isNightMode) {
+        Color.White.copy(alpha = 0.10f)
+    } else {
+        themeColors.divider.copy(alpha = 0.6f)
+    }
+    val itemWidth = if (compact) 48.dp else 64.dp
+    val itemHeight = if (compact) 44.dp else 54.dp
+    val searchSize = if (compact) 48.dp else 56.dp
+
+    Box(
+        modifier = modifier
+            .fillMaxHeight()
+            .windowInsetsPadding(
+                WindowInsets.displayCutout.only(WindowInsetsSides.Start + WindowInsetsSides.Vertical)
+            )
+            .statusBarsPadding()
+            .navigationBarsPadding(),
+    ) {
+        // 独立的背景采样源，供侧栏玻璃壳安全折射采样（不与滚动内容/SurfaceView 冲突）
+        Box(
+            modifier = Modifier
+                .matchParentSize()
+                .then(if (isBlurEnabled) Modifier.layerBackdrop(railBackdrop) else Modifier)
+        )
+
+        Column(
+            modifier = Modifier
+                .fillMaxHeight()
+                .padding(
+                    start = if (compact) 8.dp else 12.dp,
+                    end = if (compact) 6.dp else 8.dp,
+                    top = if (compact) 8.dp else 12.dp,
+                    bottom = if (compact) 8.dp else 12.dp,
+                ),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            if (!compact) {
+                Box(
+                    modifier = Modifier
+                        .size(48.dp)
+                        .dockShell(
+                            backdrop = railBackdrop,
+                            themeColors = themeColors,
+                            isBlurEnabled = isBlurEnabled,
+                            shape = CircleShape,
+                        )
+                        .then(
+                            if (!isBlurEnabled) Modifier.border(0.5.dp, borderColor, CircleShape)
+                            else Modifier
+                        ),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    AccountNavIcon(spacer = false, size = Sizes.Small)
+                }
+            }
+
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(if (compact) 8.dp else 12.dp, Alignment.CenterVertically),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                if (compact) {
+                    Box(
+                        modifier = Modifier
+                            .size(42.dp)
+                            .dockShell(
+                                backdrop = railBackdrop,
+                                themeColors = themeColors,
+                                isBlurEnabled = isBlurEnabled,
+                                shape = CircleShape,
+                            )
+                            .then(
+                                if (!isBlurEnabled) Modifier.border(0.5.dp, borderColor, CircleShape)
+                                else Modifier
+                            ),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        AccountNavIcon(spacer = false, size = Sizes.Small)
+                    }
+                }
+
+                Column(
+                    modifier = Modifier
+                        .selectableGroup()
+                        .dockShell(
+                            backdrop = railBackdrop,
+                            themeColors = themeColors,
+                            isBlurEnabled = isBlurEnabled,
+                            shape = capsuleShape,
+                        )
+                        .then(
+                            if (!isBlurEnabled) Modifier.border(0.5.dp, borderColor, capsuleShape)
+                            else Modifier
+                        )
+                        .padding(4.dp),
+                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    navigationItems.fastForEachIndexed { index, navigationItem ->
+                        val selected = index == currentPosition
+                        val title = navigationItem.title(selected)
+                        val contentColor = if (selected) themeColors.primary else themeColors.unselected
+                        val indicatorColor = if (selected) {
+                            themeColors.primary.copy(alpha = if (themeColors.isNightMode) 0.22f else 0.14f)
+                        } else {
+                            Color.Transparent
+                        }
+                        Box(
+                            modifier = Modifier
+                                .width(itemWidth)
+                                .height(itemHeight)
+                                .clip(indicatorShape)
+                                .background(indicatorColor)
+                                .clickable(
+                                    interactionSource = remember { MutableInteractionSource() },
+                                    indication = null,
+                                ) {
+                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    if (selected) {
+                                        onReselected(index)
+                                    } else {
+                                        onChangePosition(index)
+                                    }
+                                    navigationItem.onClick?.invoke()
+                                }
+                                .semantics(mergeDescendants = true) {
+                                    this.selected = selected
+                                    role = Role.Tab
+                                },
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            CompositionLocalProvider(LocalContentColor provides contentColor) {
+                                Column(
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterVertically),
+                                ) {
+                                    Box {
+                                        NavigationItemIcon(
+                                            item = navigationItem,
+                                            selected = selected,
+                                            contentDescription = title,
+                                            modifier = Modifier.size(22.dp),
+                                        )
+                                        if (navigationItem.badge) {
+                                            Text(
+                                                textAlign = TextAlign.Center,
+                                                fontSize = 9.sp,
+                                                color = themeColors.onPrimary,
+                                                text = navigationItem.badgeText ?: "",
+                                                modifier = Modifier
+                                                    .size(14.dp)
+                                                    .clip(CircleShape)
+                                                    .align(Alignment.TopEnd)
+                                                    .background(
+                                                        color = themeColors.primary,
+                                                        shape = CircleShape,
+                                                    ),
+                                            )
+                                        }
+                                    }
+                                    if (!compact) {
+                                        Text(
+                                            text = title,
+                                            fontSize = 11.sp,
+                                            lineHeight = 13.sp,
+                                            fontWeight = if (selected) FontWeight.Medium else FontWeight.Normal,
+                                            maxLines = 1,
+                                            softWrap = false,
+                                            overflow = TextOverflow.Ellipsis,
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // 独立圆形液态玻璃搜索按钮，紧贴主导航胶囊下方处于左手拇指自然落区
+                Box(
+                    modifier = Modifier
+                        .size(searchSize)
+                        .dockShell(
+                            backdrop = railBackdrop,
+                            themeColors = themeColors,
+                            isBlurEnabled = isBlurEnabled,
+                            shape = CircleShape,
+                        )
+                        .then(
+                            if (!isBlurEnabled) Modifier.border(0.5.dp, borderColor, CircleShape)
+                            else Modifier
+                        )
+                        .clip(CircleShape)
+                        .clickable {
+                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            onSearchClick()
+                        }
+                        .semantics { role = Role.Button },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Search,
+                        contentDescription = stringResource(R.string.title_search),
+                        tint = MaterialTheme.colors.onSurface,
+                        modifier = Modifier.size(22.dp),
+                    )
+                }
+            }
+        }
+    }
+}
+
 @OptIn(ExperimentalAnimationGraphicsApi::class)
 @Composable
 fun NavigationRail(
@@ -329,74 +589,14 @@ fun NavigationRail(
     navigationContentPosition: MainNavigationContentPosition,
     onSearchClick: () -> Unit,
 ) {
-    NavigationRail(
-        backgroundColor = ExtendedTheme.colors.bottomBar,
-        contentColor = ExtendedTheme.colors.unselected,
-        modifier = Modifier
-            .fillMaxHeight()
-            .background(ExtendedTheme.colors.bottomBar)
-            .statusBarsPadding()
-            .navigationBarsPadding(),
-        elevation = 0.dp,
-        header = {
-            AccountNavIcon(spacer = false)
-        }
-    ) {
-        Column(
-            modifier = Modifier.weight(1f),
-            verticalArrangement = if (navigationContentPosition == MainNavigationContentPosition.TOP) Arrangement.Top else Arrangement.Center,
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            navigationItems.forEachIndexed { index, navigationItem ->
-                NavigationRailItem(
-                    selected = index == currentPosition,
-                    onClick = {
-                        if (index == currentPosition) {
-                            onReselected(index)
-                        } else {
-                            onChangePosition(index)
-                        }
-                    },
-                    selectedContentColor = ExtendedTheme.colors.primary,
-                    unselectedContentColor = ExtendedTheme.colors.unselected,
-                    icon = {
-                        Box {
-                            NavigationItemIcon(
-                                item = navigationItem,
-                                selected = index == currentPosition,
-                                contentDescription = navigationItem.title(index == currentPosition),
-                                modifier = Modifier.size(16.dp),
-                            )
-                            if (navigationItem.badge) {
-                                Text(
-                                    textAlign = TextAlign.Center,
-                                    fontSize = 10.sp,
-                                    color = ExtendedTheme.colors.onPrimary,
-                                    text = navigationItem.badgeText ?: "",
-                                    modifier = Modifier
-                                        .size(14.dp)
-                                        .clip(CircleShape)
-                                        .align(Alignment.TopEnd)
-                                        .background(
-                                            color = ExtendedTheme.colors.primary,
-                                            shape = CircleShape
-                                        ),
-                                )
-                            }
-                        }
-                    }
-                )
-            }
-        }
-        NavigationRailItem(
-            selected = false,
-            onClick = onSearchClick,
-            selectedContentColor = ExtendedTheme.colors.primary,
-            unselectedContentColor = ExtendedTheme.colors.unselected,
-            icon = { Icon(Icons.Rounded.Search, contentDescription = null) },
-            label = { Text(stringResource(R.string.title_search)) },
-        )
-    }
+    FloatingGlassNavigationRail(
+        currentPosition = currentPosition,
+        onChangePosition = onChangePosition,
+        onReselected = onReselected,
+        navigationItems = navigationItems,
+        compact = navigationContentPosition == MainNavigationContentPosition.TOP,
+        onSearchClick = onSearchClick,
+    )
 }
 
 @Composable

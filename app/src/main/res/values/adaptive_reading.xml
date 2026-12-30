@@ -1,4 +1,32 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="adaptive_reader_prompt">选择左侧的帖子开始阅读</string>
+    <string name="adaptive_chat_prompt">选择左侧的消息或会话</string>
+    <string name="adaptive_settings_prompt">选择左侧设置分类</string>
+    <string name="adaptive_expand_list">展开列表</string>
+    <string name="adaptive_collapse_list">收起列表</string>
+    <string name="adaptive_divider_desc">拖动调整分栏宽度，双击恢复默认</string>
+
+    <!-- 大屏与横屏布局设置 -->
+    <string name="settings_large_screen_section">大屏与横屏布局</string>
+    <string name="settings_adaptive_split_title">宽屏双栏浏览</string>
+    <string name="settings_adaptive_split_summary">平板与折叠屏展开时，发现、吧页、搜索、消息和设置自动左列表右详情</string>
+    <string name="settings_adaptive_thread_layout_title">独立看帖布局</string>
+    <string name="settings_adaptive_thread_layout_split">左右分栏（主楼与回复同屏）</string>
+    <string name="settings_adaptive_thread_layout_single">居中阅读列（680dp 单列）</string>
+    <string name="settings_adaptive_reply_single_title">分栏回复单列</string>
+    <string name="settings_adaptive_reply_single_summary">开启后主楼与回复约 1:1 排布且回复单列，适合长文精读</string>
+    <string name="settings_adaptive_feed_density_title">大屏列表密度</string>
+    <string name="settings_adaptive_feed_density_auto">自动（竖屏 2 列 / 横屏 3 列）</string>
+    <string name="settings_adaptive_feed_density_single">舒适单列居中</string>
+    <string name="settings_adaptive_feed_density_grid">始终多列网格</string>
+
+    <!-- 独立看帖左侧栏辅助卡片 -->
+    <string name="adaptive_thread_album_title">本帖图片（%1$d）</string>
+    <string name="adaptive_thread_album_more">查看全部</string>
+    <string name="adaptive_thread_stats_title">本帖概览</string>
+    <string name="adaptive_thread_stats_summary">已加载 %1$d 层 · %2$d 位吧友参与</string>
+    <string name="adaptive_thread_stats_hot_floors">高赞楼层</string>
+    <string name="adaptive_thread_stats_floor_item">%1$d 楼 · %2$s · %3$d 赞</string>
+    <string name="adaptive_thread_open_fullscreen">全屏阅读</string>
 </resources>

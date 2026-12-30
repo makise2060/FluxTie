@@ -147,6 +147,15 @@ import kotlinx.coroutines.launch
 import java.util.UUID
 import kotlin.math.max
 
+import com.huanchengfly.tieba.post.arch.BaseComposeActivity.Companion.LocalRootWindowSizeClass
+import com.huanchengfly.tieba.post.ui.common.windowsizeclass.WindowWidthSizeClass
+import com.huanchengfly.tieba.post.ui.page.main.adaptive.ContentWidth
+import com.huanchengfly.tieba.post.ui.page.main.adaptive.resolveAdaptiveSpec
+import com.huanchengfly.tieba.post.ui.widgets.compose.dialogs.DirectionState
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
+
 data class ReplyArgs(
     val forumId: Long,
     val forumName: String,
@@ -164,15 +173,34 @@ fun ReplyDialog(
     args: ReplyArgs,
     state: DialogState = rememberDialogState(),
 ) {
+    val rootSizeClass = LocalRootWindowSizeClass.current
+    val adaptiveSpec = remember(rootSizeClass) { resolveAdaptiveSpec(rootSizeClass) }
+    val isCompact = rootSizeClass.widthSizeClass == WindowWidthSizeClass.Compact
+    val useFormSheet = adaptiveSpec.allowFormSheet
     BaseDialog(
         dialogState = state,
-        imePadding = false,
+        direction = if (useFormSheet) DirectionState.CENTER else DirectionState.BOTTOM,
+        imePadding = useFormSheet,
     ) {
         Surface(
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+            modifier = Modifier
+                .then(
+                    if (isCompact) {
+                        Modifier.fillMaxWidth()
+                    } else {
+                        Modifier
+                            .padding(horizontal = 24.dp, vertical = if (useFormSheet) 24.dp else 0.dp)
+                            .widthIn(max = ContentWidth.OverlayForm)
+                            .fillMaxWidth()
+                    }
+                ),
+            shape = if (useFormSheet) {
+                RoundedCornerShape(28.dp)
+            } else {
+                RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
+            },
             color = ExtendedTheme.colors.card,
-            elevation = 0.dp,
+            elevation = if (useFormSheet) 8.dp else 0.dp,
         ) {
             ReplyPageContent(
                 viewModel = pageViewModel(),
@@ -684,19 +712,39 @@ fun ReplyPage(
     tbs: String? = null,
     viewModel: ReplyViewModel = pageViewModel(),
 ) {
-    ReplyPageContent(
-        viewModel = viewModel,
-        onBack = { navigator.navigateUp() },
-        forumId = forumId,
-        forumName = forumName,
-        threadId = threadId,
-        postId = postId,
-        subPostId = subPostId,
-        replyUserId = replyUserId,
-        replyUserName = replyUserName,
-        replyUserPortrait = replyUserPortrait,
-        tbs = tbs
-    )
+    val isCompact = LocalRootWindowSizeClass.current.widthSizeClass == WindowWidthSizeClass.Compact
+    Box(
+        modifier = Modifier.fillMaxWidth(),
+        contentAlignment = Alignment.BottomCenter,
+    ) {
+        Surface(
+            modifier = if (isCompact) {
+                Modifier.fillMaxWidth()
+            } else {
+                Modifier
+                    .padding(horizontal = 24.dp)
+                    .widthIn(max = ContentWidth.OverlayForm)
+                    .fillMaxWidth()
+            },
+            shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+            color = ExtendedTheme.colors.card,
+            elevation = if (isCompact) 0.dp else 8.dp,
+        ) {
+            ReplyPageContent(
+                viewModel = viewModel,
+                onBack = { navigator.navigateUp() },
+                forumId = forumId,
+                forumName = forumName,
+                threadId = threadId,
+                postId = postId,
+                subPostId = subPostId,
+                replyUserId = replyUserId,
+                replyUserName = replyUserName,
+                replyUserPortrait = replyUserPortrait,
+                tbs = tbs
+            )
+        }
+    }
 }
 
 @OptIn(ExperimentalFoundationApi::class)

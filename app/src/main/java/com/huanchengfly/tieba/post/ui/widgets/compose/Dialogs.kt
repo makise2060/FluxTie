@@ -45,7 +45,10 @@ import androidx.constraintlayout.compose.ConstraintLayout
 import androidx.constraintlayout.compose.Dimension
 import androidx.constraintlayout.compose.Visibility
 import com.huanchengfly.tieba.post.R
+import androidx.compose.foundation.layout.widthIn
+import com.huanchengfly.tieba.post.arch.BaseComposeActivity.Companion.LocalRootWindowSizeClass
 import com.huanchengfly.tieba.post.arch.BaseComposeActivity.Companion.LocalWindowSizeClass
+import com.huanchengfly.tieba.post.ui.page.main.adaptive.ContentWidth
 import com.huanchengfly.tieba.post.ui.common.theme.compose.ExtendedTheme
 import com.huanchengfly.tieba.post.ui.common.windowsizeclass.WindowWidthSizeClass
 import com.huanchengfly.tieba.post.ui.widgets.compose.dialogs.AnyPopDialog
@@ -383,12 +386,13 @@ fun Dialog(
     buttons: @Composable (DialogScope.() -> Unit) = {},
     content: @Composable (DialogScope.() -> Unit),
 ) {
-    val windowWidthSizeClass = LocalWindowSizeClass.current.widthSizeClass
+    val windowWidthSizeClass = LocalRootWindowSizeClass.current.widthSizeClass
+    val isCompact = windowWidthSizeClass == WindowWidthSizeClass.Compact
     BaseDialog(
         modifier = modifier,
         dialogState = dialogState,
         onDismiss = onDismiss,
-        direction = if (windowWidthSizeClass == WindowWidthSizeClass.Compact) {
+        direction = if (isCompact) {
             DirectionState.BOTTOM
         } else {
             DirectionState.CENTER
@@ -400,11 +404,13 @@ fun Dialog(
             modifier = modifier
                 .wrapContentHeight()
                 .animateContentSize()
-                .fillMaxWidth(
-                    fraction = if (windowWidthSizeClass == WindowWidthSizeClass.Compact) {
-                        1f
+                .then(
+                    if (isCompact) {
+                        Modifier.fillMaxWidth()
                     } else {
-                        0.6f
+                        Modifier
+                            .widthIn(max = ContentWidth.OverlayDialog)
+                            .fillMaxWidth(0.88f)
                     }
                 )
                 // 底部弹层贴屏幕底，导航栏区域需自行避让，否则三键导航下按钮被压住（issue #41）

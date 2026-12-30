@@ -84,6 +84,8 @@ import com.huanchengfly.tieba.post.models.PhotoViewData
 import com.huanchengfly.tieba.post.models.PicItem
 import com.huanchengfly.tieba.post.models.database.Block
 import com.huanchengfly.tieba.post.toastShort
+import androidx.compose.foundation.layout.widthIn
+import com.huanchengfly.tieba.post.ui.page.main.adaptive.ContentWidth
 import com.huanchengfly.tieba.post.ui.common.theme.compose.ExtendedTheme
 import com.huanchengfly.tieba.post.ui.common.theme.compose.TiebaLiteTheme
 import com.huanchengfly.tieba.post.ui.common.windowsizeclass.WindowWidthSizeClass
@@ -728,7 +730,9 @@ private fun UserProfileContentExpanded(
                     modifier = Modifier
                         .padding(paddingValues)
                         .fillMaxHeight()
-                        .fillMaxWidth(0.75f)
+                        .widthIn(max = ContentWidth.ProfileSplit)
+                        .fillMaxWidth()
+                        .padding(horizontal = 24.dp)
                         .align(Alignment.TopCenter),
                     horizontalArrangement = Arrangement.spacedBy(16.dp)
                 ) {

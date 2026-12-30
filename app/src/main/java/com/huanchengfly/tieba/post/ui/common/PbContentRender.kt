@@ -45,7 +45,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.github.panpf.sketch.compose.AsyncImage
 import com.huanchengfly.tieba.post.R
+import androidx.compose.foundation.layout.widthIn
 import com.huanchengfly.tieba.post.arch.BaseComposeActivity.Companion.LocalWindowSizeClass
+import com.huanchengfly.tieba.post.ui.page.main.adaptive.LocalInSplitDetailPane
 import com.huanchengfly.tieba.post.models.PhotoViewData
 import com.huanchengfly.tieba.post.ui.common.windowsizeclass.WindowWidthSizeClass
 import com.huanchengfly.tieba.post.ui.page.LocalNavigator
@@ -139,8 +141,9 @@ data class PicContentRender(
 ) : PbContentRender {
     @Composable
     override fun Render() {
-        val widthFraction =
-            if (LocalWindowSizeClass.current.widthSizeClass == WindowWidthSizeClass.Compact) 1f else 0.5f
+        val isCompact = LocalWindowSizeClass.current.widthSizeClass == WindowWidthSizeClass.Compact
+        val inSplitDetail = LocalInSplitDetailPane.current
+        val widthFraction = if (isCompact) 1f else 0.55f
         val context = LocalContext.current
 
         NetworkImage(
@@ -149,7 +152,13 @@ data class PicContentRender(
             modifier = Modifier
                 .focusable()
                 .clip(RoundedCornerShape(context.appPreferences.radius.dp))
-                .fillMaxWidth(widthFraction)
+                .then(
+                    if (inSplitDetail || !isCompact) {
+                        Modifier.widthIn(max = 360.dp).fillMaxWidth(widthFraction)
+                    } else {
+                        Modifier.fillMaxWidth()
+                    }
+                )
                 .aspectRatio(MediaDimensions(width, height).aspectRatio),
             photoViewData = photoViewData,
             contentScale = ContentScale.Crop,

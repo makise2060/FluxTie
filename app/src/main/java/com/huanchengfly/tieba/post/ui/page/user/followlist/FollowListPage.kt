@@ -48,6 +48,8 @@ import com.huanchengfly.tieba.post.ui.common.theme.compose.ExtendedTheme
 import com.huanchengfly.tieba.post.ui.common.theme.compose.pullRefreshIndicator
 import com.huanchengfly.tieba.post.ui.page.destinations.UserProfilePageDestination
 import com.huanchengfly.tieba.post.ui.widgets.compose.Avatar
+import androidx.compose.foundation.layout.widthIn
+import com.huanchengfly.tieba.post.ui.page.main.adaptive.ContentWidth
 import com.huanchengfly.tieba.post.ui.widgets.compose.BackNavigationIcon
 import com.huanchengfly.tieba.post.ui.widgets.compose.EmptyIllustration
 import com.huanchengfly.tieba.post.ui.widgets.compose.EmptyState
@@ -155,11 +157,17 @@ fun FollowListPage(
             )
         }
     ) { contentPaddings ->
-        Column(
+        Box(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(contentPaddings)
+                .padding(contentPaddings),
+            contentAlignment = Alignment.TopCenter,
         ) {
+            Column(
+                modifier = Modifier
+                    .widthIn(max = ContentWidth.FeedSingle)
+                    .fillMaxSize()
+            ) {
             FollowListHeader(
                 filter = filter,
                 pagerState = pagerState,
@@ -274,6 +282,7 @@ fun FollowListPage(
                     }
                 }
             }
+        }
         }
     }
 }

@@ -46,6 +46,8 @@ import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.layout.widthIn
+import com.huanchengfly.tieba.post.ui.page.main.adaptive.ContentWidth
 import com.huanchengfly.tieba.post.ui.page.settings.components.settingsListContentPadding
 import com.huanchengfly.tieba.post.R
 import com.huanchengfly.tieba.post.ui.common.theme.compose.ExtendedTheme
@@ -120,24 +122,31 @@ fun SettingsSearchPage(
                     .padding(contentPadding)
             )
         } else {
-            LazyColumn(
+            Box(
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(contentPadding),
-                contentPadding = settingsListContentPadding(),
-                verticalArrangement = Arrangement.spacedBy(6.dp)
+                contentAlignment = Alignment.TopCenter,
             ) {
-                items(
-                    items = results,
-                    key = { "${it.entry.destination.name}_${it.entry.anchor}_${it.title}" }
-                ) { item ->
-                    SettingsSearchResultRow(
-                        title = item.title,
-                        summary = item.summary.ifBlank {
-                            stringResource(R.string.tip_settings_search_in_page, stringResource(item.entry.destination.title))
-                        },
-                        onClick = { item.entry.destination.navigate(navigator, item.entry.anchor) }
-                    )
+                LazyColumn(
+                    modifier = Modifier
+                        .widthIn(max = ContentWidth.Form)
+                        .fillMaxSize(),
+                    contentPadding = settingsListContentPadding(),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    items(
+                        items = results,
+                        key = { "${it.entry.destination.name}_${it.entry.anchor}_${it.title}" }
+                    ) { item ->
+                        SettingsSearchResultRow(
+                            title = item.title,
+                            summary = item.summary.ifBlank {
+                                stringResource(R.string.tip_settings_search_in_page, stringResource(item.entry.destination.title))
+                            },
+                            onClick = { item.entry.destination.navigate(navigator, item.entry.anchor) }
+                        )
+                    }
                 }
             }
         }

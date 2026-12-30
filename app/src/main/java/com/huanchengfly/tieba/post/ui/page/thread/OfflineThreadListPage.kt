@@ -41,6 +41,8 @@ import com.huanchengfly.tieba.post.R
 import com.huanchengfly.tieba.post.toastShort
 import com.huanchengfly.tieba.post.ui.common.theme.compose.ExtendedTheme
 import com.huanchengfly.tieba.post.ui.page.destinations.OfflineThreadReaderPageDestination
+import androidx.compose.foundation.layout.widthIn
+import com.huanchengfly.tieba.post.ui.page.main.adaptive.ContentWidth
 import com.huanchengfly.tieba.post.ui.widgets.compose.BackNavigationIcon
 import com.huanchengfly.tieba.post.ui.widgets.compose.ConfirmDialog
 import com.huanchengfly.tieba.post.ui.widgets.compose.EmptyIllustration
@@ -132,7 +134,17 @@ fun OfflineThreadListPage(
             )
         },
     ) { paddingValues ->
-        Column(Modifier.fillMaxSize().padding(paddingValues)) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(paddingValues),
+            contentAlignment = Alignment.TopCenter,
+        ) {
+            Column(
+                Modifier
+                    .widthIn(max = ContentWidth.FeedSingle)
+                    .fillMaxSize()
+            ) {
             if (snapshots.isNotEmpty()) PageSearchField(query, { query = it }, stringResource(R.string.personal_offline_search), Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
         when {
             isLoading -> {
@@ -188,6 +200,7 @@ fun OfflineThreadListPage(
                     }
                 }
             }
+        }
         }
         }
     }

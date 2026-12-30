@@ -88,6 +88,9 @@ import com.huanchengfly.tieba.post.utils.AccountUtil
 import com.huanchengfly.tieba.post.utils.CuidUtils
 import com.huanchengfly.tieba.post.utils.StringUtil
 
+import androidx.compose.foundation.layout.widthIn
+import com.huanchengfly.tieba.post.ui.page.main.adaptive.ContentWidth
+
 @OptIn(ExperimentalMaterialApi::class)
 @Composable
 fun UserPage(
@@ -108,9 +111,16 @@ fun UserPage(
         }
     }
     val pullRefreshState = rememberPullRefreshState(refreshing = isLoading, onRefresh = { viewModel.send(UserUiIntent.Refresh) })
-    Box(Modifier.fillMaxSize().statusBarsPadding().pullRefresh(pullRefreshState)) {
+    Box(
+        Modifier.fillMaxSize().statusBarsPadding().pullRefresh(pullRefreshState),
+        contentAlignment = Alignment.TopCenter,
+    ) {
         Column(
-            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = LocalMainBottomInsets.current + 24.dp),
+            Modifier
+                .widthIn(max = ContentWidth.Form)
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState())
+                .padding(bottom = LocalMainBottomInsets.current + 24.dp),
         ) {
             Row(
                 Modifier.fillMaxWidth().padding(start = 16.dp, end = 12.dp, top = 10.dp, bottom = 10.dp),

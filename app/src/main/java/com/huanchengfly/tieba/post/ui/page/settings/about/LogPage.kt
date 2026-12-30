@@ -70,6 +70,8 @@ import com.huanchengfly.tieba.post.ui.page.settings.components.AppearanceCard
 import com.huanchengfly.tieba.post.ui.page.settings.components.CardDivider
 import com.huanchengfly.tieba.post.ui.page.settings.components.SectionLabel
 import com.huanchengfly.tieba.post.ui.page.settings.components.SettingRow
+import androidx.compose.foundation.layout.widthIn
+import com.huanchengfly.tieba.post.ui.page.main.adaptive.ContentWidth
 import com.huanchengfly.tieba.post.ui.widgets.compose.BackNavigationIcon
 import com.huanchengfly.tieba.post.ui.widgets.compose.MyScaffold
 import com.huanchengfly.tieba.post.ui.widgets.compose.Switch
@@ -219,11 +221,14 @@ fun LogPage(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(paddingValues),
+            horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             LazyColumn(
                 state = listState,
                 contentPadding = PaddingValues(vertical = 4.dp),
-                modifier = Modifier.fillMaxSize(),
+                modifier = Modifier
+                    .widthIn(max = ContentWidth.Reading)
+                    .fillMaxSize(),
             ) {
                 item(key = "diagnostics") {
                     DiagnosticsSection(

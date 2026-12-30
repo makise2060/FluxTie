@@ -44,6 +44,8 @@ import com.github.panpf.sketch.compose.AsyncImage
 import com.github.panpf.sketch.fetch.newFileUri
 import com.huanchengfly.tieba.post.R
 import com.huanchengfly.tieba.post.ui.common.theme.compose.ExtendedTheme
+import androidx.compose.foundation.layout.widthIn
+import com.huanchengfly.tieba.post.ui.page.main.adaptive.ContentWidth
 import com.huanchengfly.tieba.post.ui.widgets.compose.BackNavigationIcon
 import com.huanchengfly.tieba.post.ui.widgets.compose.EmptyIllustration
 import com.huanchengfly.tieba.post.ui.widgets.compose.EmptyState
@@ -170,11 +172,17 @@ private fun OfflineThreadReaderContent(
         if (targetFloorIndex >= 0) listState.scrollToItem(targetFloorIndex)
     }
 
-    LazyColumn(
-        state = listState,
-        modifier = modifier,
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+    Box(
+        modifier = modifier.fillMaxWidth(),
+        contentAlignment = Alignment.TopCenter,
     ) {
+        LazyColumn(
+            state = listState,
+            modifier = Modifier
+                .widthIn(max = ContentWidth.Reading)
+                .fillMaxSize(),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
         item(key = "OfflineMeta") {
             Column(
                 modifier = Modifier
@@ -248,6 +256,7 @@ private fun OfflineThreadReaderContent(
                 store = store,
             )
         }
+    }
     }
 }
 

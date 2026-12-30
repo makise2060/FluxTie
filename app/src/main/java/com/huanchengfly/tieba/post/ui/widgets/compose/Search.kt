@@ -57,6 +57,9 @@ import com.huanchengfly.tieba.post.R
 import com.huanchengfly.tieba.post.api.models.SearchThreadBean
 import com.huanchengfly.tieba.post.arch.BaseComposeActivity
 import com.huanchengfly.tieba.post.ui.common.PbContentText
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.widthIn
+import com.huanchengfly.tieba.post.ui.page.main.adaptive.ContentWidth
 import com.huanchengfly.tieba.post.ui.common.theme.compose.ExtendedTheme
 import com.huanchengfly.tieba.post.ui.common.windowsizeclass.WindowWidthSizeClass
 import com.huanchengfly.tieba.post.utils.BlockManager
@@ -170,31 +173,38 @@ fun SearchThreadList(
         val snapshot = rules
         if (snapshot == null) emptyList() else data.filterNot { snapshot.forumMatch(it.forumName) != null }
     }
-    MyLazyColumn(
-        state = lazyListState,
-        verticalArrangement = Arrangement.spacedBy(feedCardListSpacing()),
-        contentPadding = PaddingValues(vertical = 8.dp),
-        modifier = modifier
+    Box(
+        modifier = modifier.fillMaxWidth(),
+        contentAlignment = Alignment.TopCenter,
     ) {
-        header()
-        if (rules != null && items.isEmpty() && data.isNotEmpty()) {
-            item { ForumFilteredEmpty() }
-        }
-        itemsIndexed(items) { _, item ->
-            val reason = remember(rules, item) {
-                rules?.keywordMatch(item.title, item.content)
-                    ?: rules?.userMatch(item.user.userId.toLongOrNull() ?: 0L, item.user.userName)
+        MyLazyColumn(
+            state = lazyListState,
+            verticalArrangement = Arrangement.spacedBy(feedCardListSpacing()),
+            contentPadding = PaddingValues(vertical = 8.dp),
+            modifier = Modifier
+                .widthIn(max = ContentWidth.FeedSingle)
+                .fillMaxSize(),
+        ) {
+            header()
+            if (rules != null && items.isEmpty() && data.isNotEmpty()) {
+                item { ForumFilteredEmpty() }
             }
-            BlockableContent(blocked = reason != null, reason = reason) { SearchThreadItem(
-                item = item,
-                onClick = onItemClick,
-                onUserClick = onItemUserClick,
-                onForumClick = onItemForumClick,
-                onQuotePostClick = onQuotePostClick,
-                onMainPostClick = onMainPostClick,
-                onReplyClick = onItemReplyClick,
-                searchKeyword = searchKeyword
-            ) }
+            itemsIndexed(items) { _, item ->
+                val reason = remember(rules, item) {
+                    rules?.keywordMatch(item.title, item.content)
+                        ?: rules?.userMatch(item.user.userId.toLongOrNull() ?: 0L, item.user.userName)
+                }
+                BlockableContent(blocked = reason != null, reason = reason) { SearchThreadItem(
+                    item = item,
+                    onClick = onItemClick,
+                    onUserClick = onItemUserClick,
+                    onForumClick = onItemForumClick,
+                    onQuotePostClick = onQuotePostClick,
+                    onMainPostClick = onMainPostClick,
+                    onReplyClick = onItemReplyClick,
+                    searchKeyword = searchKeyword
+                ) }
+            }
         }
     }
 }

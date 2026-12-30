@@ -1,8 +1,12 @@
 package com.huanchengfly.tieba.post.ui.page.settings.account
 
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.ui.Alignment
+import com.huanchengfly.tieba.post.ui.page.main.adaptive.ContentWidth
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material.MaterialTheme
 import androidx.compose.material.Text
@@ -68,12 +72,18 @@ fun AccountManagePage(
     ) { paddingValues ->
         val account = LocalAccount.current
         val context = LocalContext.current
-        LazyColumn(
+        Box(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(paddingValues),
-            contentPadding = settingsListContentPadding()
+            contentAlignment = Alignment.TopCenter,
         ) {
+            LazyColumn(
+                modifier = Modifier
+                    .widthIn(max = ContentWidth.Form)
+                    .fillMaxSize(),
+                contentPadding = settingsListContentPadding()
+            ) {
             // ── 账号操作
             item {
                 SectionLabel(
@@ -170,6 +180,7 @@ fun AccountManagePage(
                     }
                 )
             }
+        }
         }
     }
 }

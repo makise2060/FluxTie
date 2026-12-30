@@ -90,6 +90,12 @@ import com.huanchengfly.tieba.post.utils.TiebaUtil
 import com.huanchengfly.tieba.post.utils.appPreferences
 import com.huanchengfly.tieba.post.utils.ImageUtil
 import com.huanchengfly.tieba.post.ui.common.PicContentRender
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.material.Surface
+import com.huanchengfly.tieba.post.arch.BaseComposeActivity.Companion.LocalRootWindowSizeClass
+import com.huanchengfly.tieba.post.ui.common.windowsizeclass.WindowWidthSizeClass
+import com.huanchengfly.tieba.post.ui.page.main.adaptive.ContentWidth
+import com.huanchengfly.tieba.post.ui.widgets.compose.CenteredWidthBox
 import com.huanchengfly.tieba.post.ui.utils.withPostGallery
 import com.ramcosta.composedestinations.annotation.Destination
 import com.ramcosta.composedestinations.navigation.DestinationsNavigator
@@ -135,17 +141,46 @@ fun SubPostsSheetPage(
     loadFromSubPost: Boolean = false,
     viewModel: SubPostsViewModel = pageViewModel()
 ) {
+    val isCompact = LocalRootWindowSizeClass.current.widthSizeClass == WindowWidthSizeClass.Compact
     ProvideNavigator(navigator) {
-        SubPostsContent(
-            viewModel = viewModel,
-            forumId = forumId,
-            threadId = threadId,
-            postId = postId,
-            subPostId = subPostId,
-            loadFromSubPost = loadFromSubPost,
-            isSheet = true,
-            onNavigateUp = { navigator.navigateUp() }
-        )
+        if (isCompact) {
+            SubPostsContent(
+                viewModel = viewModel,
+                forumId = forumId,
+                threadId = threadId,
+                postId = postId,
+                subPostId = subPostId,
+                loadFromSubPost = loadFromSubPost,
+                isSheet = true,
+                onNavigateUp = { navigator.navigateUp() }
+            )
+        } else {
+            Box(
+                modifier = Modifier.fillMaxWidth(),
+                contentAlignment = Alignment.BottomCenter,
+            ) {
+                Surface(
+                    modifier = Modifier
+                        .padding(horizontal = 24.dp)
+                        .widthIn(max = ContentWidth.OverlaySheet)
+                        .fillMaxWidth(),
+                    shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+                    color = ExtendedTheme.colors.windowBackground,
+                    elevation = 8.dp,
+                ) {
+                    SubPostsContent(
+                        viewModel = viewModel,
+                        forumId = forumId,
+                        threadId = threadId,
+                        postId = postId,
+                        subPostId = subPostId,
+                        loadFromSubPost = loadFromSubPost,
+                        isSheet = true,
+                        onNavigateUp = { navigator.navigateUp() }
+                    )
+                }
+            }
+        }
     }
 }
 
@@ -348,10 +383,14 @@ internal fun SubPostsContent(
             bottomBar = {
                 if (account != null && !LocalContext.current.appPreferences.hideReply) {
                     Column(
-                        modifier = Modifier.background(ExtendedTheme.colors.threadBottomBar)
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .background(ExtendedTheme.colors.threadBottomBar),
+                        horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
                         Row(
                             modifier = Modifier
+                                .widthIn(max = ContentWidth.Reading)
                                 .fillMaxWidth()
                                 .padding(horizontal = 16.dp),
                             verticalAlignment = Alignment.CenterVertically,
@@ -444,9 +483,14 @@ internal fun SubPostsContent(
                 lazyListState = lazyListState,
                 isEmpty = post == null && subPosts.isEmpty(),
             ) {
-                MyLazyColumn(state = lazyListState) {
+                MyLazyColumn(
+                    state = lazyListState,
+                    modifier = Modifier.fillMaxSize(),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
                     item(key = "Post$postId") {
-                        post?.let {
+                        CenteredWidthBox(maxWidth = ContentWidth.Reading) {
+                            post?.let {
                             Column {
                                 PostCard(
                                     postHolder = it,
@@ -497,14 +541,18 @@ internal fun SubPostsContent(
                                 }
                             }
                         }
+                        }
                     }
                     stickyHeader(key = "SubPostsHeader") {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .background(ExtendedTheme.colors.background)
-                                .padding(horizontal = 16.dp, vertical = 8.dp)
+                        CenteredWidthBox(
+                            maxWidth = ContentWidth.Reading,
+                            modifier = Modifier.background(ExtendedTheme.colors.background),
                         ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 16.dp, vertical = 8.dp)
+                            ) {
                             Text(
                                 text = stringResource(
                                     id = R.string.title_sub_posts_header,
@@ -513,69 +561,73 @@ internal fun SubPostsContent(
                                 style = MaterialTheme.typography.subtitle1
                             )
                         }
+                        }
                     }
                     itemsIndexed(
                         items = subPosts,
                         key = { _, subPost -> subPost.id }
                     ) { index, item ->
-                        SubPostItem(
-                            item = item,
-                            canDelete = { it.author_id == account?.uid?.toLongOrNull() || it.author?.id == account?.uid?.toLongOrNull() || thread?.get { author?.id } ==  account?.uid?.toLongOrNull() },
-                            threadAuthorId = thread?.get { author?.id },
-                            levelFilterTarget = subPostId,
-                            onUserClick = {
-                                navigator.navigate(UserProfilePageDestination(it.id))
-                            },
-                            onAgree = {
-                                val hasAgreed = it.agree?.hasAgree != 0
-                                viewModel.send(
-                                    SubPostsUiIntent.Agree(
-                                        forumId,
-                                        threadId,
-                                        post?.get { id } ?: postId,
-                                        subPostId = it.id,
-                                        agree = !hasAgreed
-                                    )
-                                )
-                            },
-                            onReplyClick = {
-                                val fid = forum?.get { id } ?: forumId
-                                if (fid != 0L) {
-                                    showReplyDialog(
-                                        ReplyArgs(
-                                            forumId = fid,
-                                            forumName = forum?.get { name } ?: "",
-                                            threadId = threadId,
-                                            postId = post?.get { id } ?: postId,
-                                            subPostId = it.id,
-                                            replyUserId = it.author?.id ?: it.author_id,
-                                            replyUserName = it.author?.nameShow.takeIf { name -> !name.isNullOrEmpty() }
-                                                ?: it.author?.name,
-                                            replyUserPortrait = it.author?.portrait,
+                        CenteredWidthBox(maxWidth = ContentWidth.Reading) {
+                            Column(modifier = Modifier.fillMaxWidth()) {
+                                SubPostItem(
+                                    item = item,
+                                    canDelete = { it.author_id == account?.uid?.toLongOrNull() || it.author?.id == account?.uid?.toLongOrNull() || thread?.get { author?.id } ==  account?.uid?.toLongOrNull() },
+                                    threadAuthorId = thread?.get { author?.id },
+                                    levelFilterTarget = subPostId,
+                                    onUserClick = {
+                                        navigator.navigate(UserProfilePageDestination(it.id))
+                                    },
+                                    onAgree = {
+                                        val hasAgreed = it.agree?.hasAgree != 0
+                                        viewModel.send(
+                                            SubPostsUiIntent.Agree(
+                                                forumId,
+                                                threadId,
+                                                post?.get { id } ?: postId,
+                                                subPostId = it.id,
+                                                agree = !hasAgreed
+                                            )
                                         )
+                                    },
+                                    onReplyClick = {
+                                        val fid = forum?.get { id } ?: forumId
+                                        if (fid != 0L) {
+                                            showReplyDialog(
+                                                ReplyArgs(
+                                                    forumId = fid,
+                                                    forumName = forum?.get { name } ?: "",
+                                                    threadId = threadId,
+                                                    postId = post?.get { id } ?: postId,
+                                                    subPostId = it.id,
+                                                    replyUserId = it.author?.id ?: it.author_id,
+                                                    replyUserName = it.author?.nameShow.takeIf { name -> !name.isNullOrEmpty() }
+                                                        ?: it.author?.name,
+                                                    replyUserPortrait = it.author?.portrait,
+                                                )
+                                            )
+                                        }
+                                    },
+                                    onMenuCopyClick = {
+                                        navigator.navigate(
+                                            CopyTextDialogPageDestination(it)
+                                        )
+                                    },
+                                    onMenuDeleteClick = {
+                                        deleteSubPost = it.wrapImmutable()
+                                        confirmDeleteDialogState.show()
+                                    },
+                                )
+                                if (index < subPosts.lastIndex) {
+                                    // 扁平列表用发丝线分隔:高密度,替代卡片分块
+                                    Box(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(horizontal = 24.dp)
+                                            .height(0.5.dp)
+                                            .background(ExtendedTheme.colors.divider.copy(alpha = 0.6f))
                                     )
                                 }
-                            },
-                            onMenuCopyClick = {
-                                navigator.navigate(
-                                    CopyTextDialogPageDestination(it)
-                                )
-//                                TiebaUtil.copyText(context, it)
-                            },
-                            onMenuDeleteClick = {
-                                deleteSubPost = it.wrapImmutable()
-                                confirmDeleteDialogState.show()
-                            },
-                        )
-                        if (index < subPosts.lastIndex) {
-                            // 扁平列表用发丝线分隔:高密度,替代卡片分块
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(horizontal = 24.dp)
-                                    .height(0.5.dp)
-                                    .background(ExtendedTheme.colors.divider.copy(alpha = 0.6f))
-                            )
+                            }
                         }
                     }
                 }

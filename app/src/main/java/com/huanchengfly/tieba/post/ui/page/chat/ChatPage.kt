@@ -53,7 +53,10 @@ import com.huanchengfly.tieba.post.R
 import com.huanchengfly.tieba.post.im.ImRichContent
 import com.huanchengfly.tieba.post.im.ImRichMessages
 import com.huanchengfly.tieba.post.models.database.ImMessage
+import com.huanchengfly.tieba.post.arch.BaseComposeActivity.Companion.LocalWindowSizeClass
 import com.huanchengfly.tieba.post.ui.common.theme.compose.ExtendedTheme
+import com.huanchengfly.tieba.post.ui.common.windowsizeclass.WindowWidthSizeClass
+import com.huanchengfly.tieba.post.ui.page.main.adaptive.ContentWidth
 import com.huanchengfly.tieba.post.ui.page.LocalNavigator
 import com.huanchengfly.tieba.post.ui.widgets.compose.BackNavigationIcon
 import com.huanchengfly.tieba.post.ui.widgets.compose.MyScaffold
@@ -155,46 +158,53 @@ fun ChatPage(
             )
         },
     ) { paddingValues ->
-        Column(
+        Box(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(paddingValues)
                 .imePadding(),
+            contentAlignment = Alignment.TopCenter,
         ) {
-            LazyColumn(
-                state = listState,
+            Column(
                 modifier = Modifier
-                    .weight(1f)
-                    .fillMaxWidth(),
-                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
+                    .widthIn(max = ContentWidth.Reading)
+                    .fillMaxSize(),
             ) {
-                items(messages, key = { "${it.uid}-${it.peerUid}-${it.msgId}" }) { message ->
-                    val richContent = remember(message.msgType, message.content) {
-                        ImRichMessages.decode(message.msgType, message.content)
+                LazyColumn(
+                    state = listState,
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxWidth(),
+                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    items(messages, key = { "${it.uid}-${it.peerUid}-${it.msgId}" }) { message ->
+                        val richContent = remember(message.msgType, message.content) {
+                            ImRichMessages.decode(message.msgType, message.content)
+                        }
+                        ChatMessageItem(
+                            message = message,
+                            peerName = displayName,
+                            peerPortrait = displayPortrait,
+                            richContent = richContent,
+                            filtered = !message.isMine && (rules?.userMatch(peerUid, displayName) != null ||
+                                isFilteredChatText(richContent?.searchable ?: message.content, fromMe = false, rules, chatKeywords.orEmpty())),
+                        )
                     }
-                    ChatMessageItem(
-                        message = message,
-                        peerName = displayName,
-                        peerPortrait = displayPortrait,
-                        richContent = richContent,
-                        filtered = !message.isMine && (rules?.userMatch(peerUid, displayName) != null ||
-                            isFilteredChatText(richContent?.searchable ?: message.content, fromMe = false, rules, chatKeywords.orEmpty())),
-                    )
                 }
+                ChatInputBar(
+                    value = input,
+                    onValueChange = { input = it },
+                    enabled = uid.isNotEmpty() && !uiState.sending,
+                    onSend = {
+                        val content = input.trim()
+                        if (content.isEmpty() || uiState.sending) return@ChatInputBar
+                        hapticFeedback.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        chatViewModel.send(ChatUiIntent.Send(peerUid, content))
+                        input = ""
+                    },
+                )
             }
-            ChatInputBar(
-                value = input,
-                onValueChange = { input = it },
-                enabled = uid.isNotEmpty() && !uiState.sending,
-                onSend = {
-                    val content = input.trim()
-                    if (content.isEmpty() || uiState.sending) return@ChatInputBar
-                    hapticFeedback.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                    chatViewModel.send(ChatUiIntent.Send(peerUid, content))
-                    input = ""
-                },
-            )
         }
     }
 }
@@ -230,8 +240,13 @@ private fun ChatMessageItem(
             }
             return@Row
         }
+        val maxBubbleWidth = if (LocalWindowSizeClass.current.widthSizeClass == WindowWidthSizeClass.Compact) {
+            260.dp
+        } else {
+            360.dp
+        }
         val bubbleModifier = Modifier
-                .widthIn(max = 260.dp)
+                .widthIn(max = maxBubbleWidth)
                 .clip(
                     RoundedCornerShape(
                         topStart = if (isMine) 16.dp else 4.dp,

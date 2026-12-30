@@ -111,16 +111,19 @@ import com.huanchengfly.tieba.post.utils.AccountUtil
 import com.huanchengfly.tieba.post.utils.AccountUtil.LocalAccount
 import com.huanchengfly.tieba.post.utils.StringUtil.getShortNumString
 import com.huanchengfly.tieba.post.utils.TiebaUtil
+import androidx.compose.ui.platform.LocalDensity
+import androidx.datastore.preferences.core.booleanPreferencesKey
+import com.huanchengfly.tieba.post.rememberPreferenceAsState
 import com.huanchengfly.tieba.post.utils.appPreferences
 
 private fun getGridCells(
-    context: Context,
-    listSingle: Boolean = context.appPreferences.listSingle
+    listSingle: Boolean,
+    largeText: Boolean = false,
 ): GridCells {
-    return if (listSingle) {
+    return if (listSingle || largeText) {
         GridCells.Fixed(1)
     } else {
-        GridCells.Adaptive(164.dp)
+        GridCells.Adaptive(172.dp)
     }
 }
 
@@ -534,9 +537,14 @@ fun HomePage(
     val showEmptyState = forums.isEmpty()
     val hasTopForum = topForums.isNotEmpty()
     val showHistoryForum = context.appPreferences.homePageShowHistoryForum && historyForums.isNotEmpty()
-    var listSingle by remember { mutableStateOf(context.appPreferences.listSingle) }
+    val listSinglePref by rememberPreferenceAsState(
+        key = booleanPreferencesKey("listSingle"),
+        defaultValue = context.appPreferences.listSingle,
+    )
+    var listSingle by remember(listSinglePref) { mutableStateOf(listSinglePref) }
+    val largeText = LocalDensity.current.fontScale > 1.25f
     val isError = error != null && forums.isEmpty()
-    val gridCells by remember { derivedStateOf { getGridCells(context, listSingle) } }
+    val gridCells by remember(listSingle, largeText) { derivedStateOf { getGridCells(listSingle, largeText) } }
 
     onGlobalEvent<GlobalEvent.Refresh>(
         filter = { it.key == "home" }

@@ -10,8 +10,8 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/makise2060/FluxTie/releases/latest"><img src="https://img.shields.io/github/v/release/makise2060/FluxTie?color=365f92&label=稳定版" alt="最新稳定版" /></a>
-  <a href="https://github.com/makise2060/FluxTie/releases"><img src="https://img.shields.io/github/v/release/makise2060/FluxTie?include_prereleases&color=557698&label=含%20Beta" alt="最新版本（含 Beta）" /></a>
+  <a href="https://github.com/makise2060/FluxTie/releases/latest"><img src="https://img.shields.io/github/v/release/makise2060/FluxTie?color=365f92&label=%E7%A8%B3%E5%AE%9A%E7%89%88" alt="最新稳定版" /></a>
+  <a href="https://github.com/makise2060/FluxTie/releases"><img src="https://img.shields.io/github/v/release/makise2060/FluxTie?include_prereleases&color=557698&label=%E5%90%AB%20Beta" alt="最新版本（含 Beta）" /></a>
   <a href="https://developer.android.com/about/versions/marshmallow"><img src="https://img.shields.io/badge/Android-6.0%2B-365f92?logo=android&logoColor=white" alt="Android 6.0+" /></a>
   <a href="https://kotlinlang.org"><img src="https://img.shields.io/badge/Kotlin-2.3-6c5ce7?logo=kotlin&logoColor=white" alt="Kotlin 2.3" /></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-GPL--3.0-557698" alt="GPL-3.0" /></a>
@@ -40,7 +40,9 @@
 
 ## 核心亮点
 
+- **平板、折叠屏与横屏深度适配**：全站信息流（推荐、关注、贴吧、搜索、消息、收藏、历史）自动展开为 **2~4 列错落瀑布流**，旋转竖屏平滑回落单列；看帖、楼中楼与热榜话题详情页采用 **左主内容/辅助工具 + 右双列瀑布流** 沉浸分栏与悬浮双岛顶栏；提供底部居中液态玻璃 Dock、无边框侧栏与关闭悬浮底栏时的右下角动态汉堡菜单，支持在外观设置中通过 **可视化线框缩略图** 一键切换排版；我的、关于、设置与私信同步双栏重构，骨架屏与真实排版 1:1 对齐。
 - **现代视觉与跟手交互**：全站统一轻量化顶栏、卡片层次与 `MotionTokens` 动效体系；支持可拖拽液态玻璃悬浮底栏（低版本自动降级）、全局分段条双向滑切、动态页上滑自动收起顶栏与顶部沉浸式话题页。
+- **增强写回复与表情同步**：回复面板整合 **最近 / 表情 / 收藏表情 / 表情包 / 本地** 5 组标签，支持长按收藏经典黄豆、官方表情包商店 5 分钟缓存同步、WebDAV 本地表情自动同步与右侧直达设置；内置 **搜索用户与 @人** 面板（零延迟列出本帖参与人与关注列表），回复与私信支持 `Ctrl + Enter` 快捷发送。
 - **MaterialKolor 色彩与双模图标**：内置 14 套预置种子色、HCT 自由取色、9 种配色风格、深邃灰 / AMOLED 纯黑及 Android 12+ 系统壁纸取色，并提供浅色 / 暗色纯矢量桌面图标切换。
 - **高密度首页与无扰签到**：支持紧凑双列与无分割线单列贴吧列表一键切换；每日首次打开后台自动签到，首页顶栏以极简色块比例条与流体波浪动效呈现进度，轻点呼出详情面板管理补签与跳过名单。
 - **深度读帖与内容留存**：配备楼层时间轴、帖内查找、楼主连载阅读与悬浮楼层导航；可将帖子生成明暗双模分享海报或导出 Markdown，并支持离线保存正文配图、多分类收藏与分组浏览历史。
@@ -62,6 +64,27 @@
 ## 界面预览
 
 实机截图随 GitHub 明暗主题自动切换，点开可查看原图细节。
+
+### 平板与折叠屏横屏
+
+<table>
+  <tr>
+    <th>信息流多列瀑布流</th><th>沉浸式双岛分栏看帖</th>
+  </tr>
+  <tr>
+    <td><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/screenshots/tablet-explore-dark.png" /><img src="docs/images/screenshots/tablet-explore-light.png" width="420" alt="平板横屏多列瀑布流" /></picture></td>
+    <td><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/screenshots/tablet-thread-dark.png" /><img src="docs/images/screenshots/tablet-thread-light.png" width="420" alt="平板横屏沉浸分栏看帖" /></picture></td>
+  </tr>
+  <tr>
+    <th>热榜话题详情双栏</th><th>双栏设置与可视化布局选择</th>
+  </tr>
+  <tr>
+    <td><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/screenshots/tablet-topic-dark.png" /><img src="docs/images/screenshots/tablet-topic-light.png" width="420" alt="平板横屏话题详情双栏" /></picture></td>
+    <td><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/screenshots/tablet-settings-dark.png" /><img src="docs/images/screenshots/tablet-settings-light.png" width="420" alt="平板横屏可视化布局设置" /></picture></td>
+  </tr>
+</table>
+
+### 手机竖屏
 
 <table>
   <tr>

@@ -37,6 +37,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.isCtrlPressed
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
@@ -286,6 +292,19 @@ private fun ChatInputBar(
             onValueChange = onValueChange,
             modifier = Modifier
                 .weight(1f)
+                .onPreviewKeyEvent { event ->
+                    if (event.type == KeyEventType.KeyDown &&
+                        event.isCtrlPressed &&
+                        (event.key == Key.Enter || event.key == Key.NumPadEnter) &&
+                        enabled &&
+                        value.isNotBlank()
+                    ) {
+                        onSend()
+                        true
+                    } else {
+                        false
+                    }
+                }
                 .clip(RoundedCornerShape(20.dp))
                 .background(ExtendedTheme.colors.chip)
                 .padding(horizontal = 14.dp, vertical = 9.dp),

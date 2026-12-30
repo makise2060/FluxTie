@@ -123,9 +123,10 @@ fun GestureBox(modifier: Modifier = Modifier) {
                     },
                 )
             }
-            // 水平滑动调节播放进度（左右 24dp 留给系统侧滑返回）
+            // 水平滑动调节播放进度（常规左右 24dp、横屏全屏左右 40dp 侧边防误触区）
             .pointerInput(controller) {
-                val edgeGuardPx = 24.dp.toPx()
+                val defaultGuardPx = 24.dp.toPx()
+                val landscapeFullScreenGuardPx = 40.dp.toPx()
                 var dragActive = false
                 var startPosition = 0L
                 var duration = 0L
@@ -135,6 +136,9 @@ fun GestureBox(modifier: Modifier = Modifier) {
                 detectHorizontalDragGestures(
                     onDragStart = { startOffset ->
                         val width = size.width.toFloat()
+                        val height = size.height.toFloat()
+                        val isLandscapeFullScreen = controller.currentState { it.isFullScreen } && width > height
+                        val edgeGuardPx = if (isLandscapeFullScreen) landscapeFullScreenGuardPx else defaultGuardPx
                         val inEdgeZone = startOffset.x < edgeGuardPx || startOffset.x > (width - edgeGuardPx)
                         val curDuration = controller.currentState { it.duration }
                         if (inEdgeZone || curDuration <= 1_000L || width <= 0f) {

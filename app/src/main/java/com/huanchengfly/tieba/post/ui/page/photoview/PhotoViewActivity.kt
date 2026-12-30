@@ -69,6 +69,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.view.ViewCompat
@@ -116,10 +117,45 @@ private fun ViewPhoto(
     onTap: (offset: Offset) -> Unit = {},
 ) {
     val zoom = rememberZoomState()
+    val density = LocalDensity.current
     val edgeSwipe by rememberUpdatedState(onEdgeSwipe)
     val zoomChanged by rememberUpdatedState(onZoomChanged)
     LaunchedEffect(zoom) {
         snapshotFlow { zoom.zoomable.userTransform.scaleX > 1.01f }.collect { zoomChanged(it) }
+    }
+    // 宽屏横屏查看长竖图（高宽比 >= 2.0）时，自动缩放到居中 680dp 阅读列并定位在顶部
+    var appliedReadingColumnKey by remember(imageUri) { mutableStateOf<String?>(null) }
+    LaunchedEffect(zoom, imageUri, density) {
+        snapshotFlow {
+            Triple(
+                zoom.zoomable.containerSize,
+                zoom.zoomable.contentSize,
+                zoom.zoomable.baseTransform.scaleX,
+            )
+        }.collect { (containerSize, contentSize, baseScale) ->
+            val cw = containerSize.width
+            val ch = containerSize.height
+            val iw = contentSize.width
+            val ih = contentSize.height
+            if (cw <= 0 || ch <= 0 || iw <= 0 || ih <= 0 || baseScale <= 0f) return@collect
+            val key = "${cw}x${ch}_${iw}x${ih}"
+            if (appliedReadingColumnKey == key) return@collect
+            val minWidePx = with(density) { 720.dp.toPx() }
+            val isWideLandscape = cw > ch && cw >= minWidePx
+            val isLongVertical = ih.toFloat() / iw.toFloat() >= 2.0f
+            if (!isWideLandscape || !isLongVertical) return@collect
+            val readingColPx = minOf(with(density) { ContentWidth.Reading.toPx() }, cw * 0.72f)
+            val targetScale = (readingColPx / iw.toFloat())
+                .coerceIn(zoom.zoomable.minScale, zoom.zoomable.maxScale)
+            if (targetScale > baseScale * 1.15f) {
+                appliedReadingColumnKey = key
+                zoom.zoomable.locate(
+                    contentPoint = IntOffset(iw / 2, 0),
+                    targetScale = targetScale,
+                    animated = false,
+                )
+            }
+        }
     }
     Box(
         modifier = modifier.pointerInput(zoom) {

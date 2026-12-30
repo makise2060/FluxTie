@@ -2,22 +2,45 @@ package com.huanchengfly.tieba.post.ui.page.subposts
 
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.requiredHeightIn
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsBottomHeight
+import androidx.compose.material.Surface
+import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.ui.graphics.Color
+import androidx.datastore.preferences.core.booleanPreferencesKey
+import com.huanchengfly.tieba.post.rememberPreferenceAsState
+import com.huanchengfly.tieba.post.ui.feedback.RegisterFeedbackBottomClearance
+import com.huanchengfly.tieba.post.ui.widgets.compose.dockShell
+import top.yukonga.miuix.kmp.blur.isRuntimeShaderSupported
+import top.yukonga.miuix.kmp.blur.layerBackdrop
+import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.lazy.staggeredgrid.LazyVerticalStaggeredGrid
+import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridCells
+import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridItemSpan
+import androidx.compose.foundation.lazy.staggeredgrid.items as staggeredItems
+import androidx.compose.foundation.lazy.staggeredgrid.rememberLazyStaggeredGridState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.DropdownMenuItem
 import androidx.compose.material.ExperimentalMaterialApi
@@ -95,6 +118,7 @@ import androidx.compose.material.Surface
 import com.huanchengfly.tieba.post.arch.BaseComposeActivity.Companion.LocalRootWindowSizeClass
 import com.huanchengfly.tieba.post.ui.common.windowsizeclass.WindowWidthSizeClass
 import com.huanchengfly.tieba.post.ui.page.main.adaptive.ContentWidth
+import com.huanchengfly.tieba.post.ui.page.main.adaptive.LocalFeedCardGridMode
 import com.huanchengfly.tieba.post.ui.widgets.compose.CenteredWidthBox
 import com.huanchengfly.tieba.post.ui.utils.withPostGallery
 import com.ramcosta.composedestinations.annotation.Destination
@@ -163,7 +187,8 @@ fun SubPostsSheetPage(
                     modifier = Modifier
                         .padding(horizontal = 24.dp)
                         .widthIn(max = ContentWidth.OverlaySheet)
-                        .fillMaxWidth(),
+                        .fillMaxWidth()
+                        .fillMaxHeight(0.88f),
                     shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
                     color = ExtendedTheme.colors.windowBackground,
                     elevation = 8.dp,
@@ -256,6 +281,8 @@ internal fun SubPostsContent(
     )
 
     val lazyListState = rememberLazyListState()
+    val staggeredGridState = rememberLazyStaggeredGridState()
+    val parentListState = rememberLazyListState()
 
     viewModel.onEvent<SubPostsUiEvent.ScrollToSubPosts> {
         delay(20)
@@ -340,8 +367,34 @@ internal fun SubPostsContent(
         isLoading = isRefreshing,
         loadingScreen = { SubPostsSkeleton() }
     ) {
+        val context = LocalContext.current
+        BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+            val useSplitLayout = !isSheet && maxWidth >= 840.dp && maxHeight >= 480.dp && maxWidth > maxHeight
+            val leftPaneWidth = (maxWidth.value * 0.36f).coerceIn(330f, 440f).dp
+            val replyColumns = if (useSplitLayout && (maxWidth - leftPaneWidth) >= 540.dp) 2 else 1
+            val splitCardColor = ExtendedTheme.colors.let { c ->
+                if (c.card == c.background) c.floorCard else c.card
+            }
+            val splitBorderColor = ExtendedTheme.colors.divider.copy(
+                alpha = if (ExtendedTheme.colors.isNightMode) 0.35f else 0.42f
+            )
+            val cardCorner = if (context.appPreferences.compactFeedCard) 14.dp else 18.dp
+            val canReply = account != null && !context.appPreferences.hideReply
+            val floatingBottomNav by rememberPreferenceAsState(
+                key = booleanPreferencesKey("floatingBottomNav"),
+                defaultValue = context.appPreferences.floatingBottomNav,
+            )
+            val splitBackdropColor = ExtendedTheme.colors.background
+            val splitBackdrop = rememberLayerBackdrop {
+                drawRect(splitBackdropColor)
+                drawContent()
+            }
+            val feedbackClearance = if (useSplitLayout && canReply && floatingBottomNav) 84.dp else 0.dp
+            RegisterFeedbackBottomClearance(feedbackClearance)
+
         MyScaffold(
             modifier = Modifier.fillMaxSize(),
+            snackbarBottomPadding = feedbackClearance,
             topBar = {
                 TitleCentredToolbar(
                     title = {
@@ -361,6 +414,18 @@ internal fun SubPostsContent(
                         }
                     },
                     actions = {
+                        if (useSplitLayout && totalCount > 0) {
+                            Text(
+                                text = stringResource(id = R.string.adaptive_subposts_reply_count, totalCount),
+                                style = MaterialTheme.typography.caption,
+                                fontWeight = FontWeight.Medium,
+                                color = ExtendedTheme.colors.textSecondary,
+                                modifier = Modifier
+                                    .clip(CircleShape)
+                                    .background(ExtendedTheme.colors.chip.copy(alpha = 0.72f))
+                                    .padding(horizontal = 10.dp, vertical = 4.dp),
+                            )
+                        }
                         if (!isSheet) {
                             IconButton(onClick = {
                                 navigator.navigate(
@@ -381,7 +446,7 @@ internal fun SubPostsContent(
                 )
             },
             bottomBar = {
-                if (account != null && !LocalContext.current.appPreferences.hideReply) {
+                if (!useSplitLayout && canReply) {
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -397,7 +462,7 @@ internal fun SubPostsContent(
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             Avatar(
-                                data = StringUtil.getAvatarUrl(account.portrait),
+                                data = StringUtil.getAvatarUrl(account!!.portrait),
                                 size = Sizes.Tiny,
                                 contentDescription = account.name,
                             )
@@ -407,20 +472,6 @@ internal fun SubPostsContent(
                                     .weight(1f)
                                     .clip(RoundedCornerShape(100))
                                     .background(ExtendedTheme.colors.bottomBarSurface)
-//                                    .clickable {
-//                                        val fid = forum?.get { id } ?: forumId
-//                                        val forumName = forum?.get { name }
-//                                        if (fid != 0L) {
-//                                            showReplyDialog(
-//                                                ReplyArgs(
-//                                                    forumId = fid,
-//                                                    forumName = forumName.toString(),
-//                                                    threadId = threadId,
-//                                                    postId = postId,
-//                                                )
-//                                            )
-//                                        }
-//                                    }
                                     .debounceClickable(onClick = {
                                         val fid = forum?.get { id } ?: forumId
                                         val forumName = forum?.get { name }
@@ -447,7 +498,7 @@ internal fun SubPostsContent(
 
                         Box(
                             modifier = Modifier
-                                .requiredHeightIn(min = if (LocalContext.current.appPreferences.liftUpBottomBar) 16.dp else 0.dp)
+                                .requiredHeightIn(min = if (context.appPreferences.liftUpBottomBar) 16.dp else 0.dp)
                         ) {
                             Spacer(
                                 modifier = Modifier
@@ -458,6 +509,259 @@ internal fun SubPostsContent(
                 }
             }
         ) { paddingValues ->
+            if (useSplitLayout) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(paddingValues),
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .then(if (canReply && floatingBottomNav) Modifier.layerBackdrop(splitBackdrop) else Modifier)
+                    ) {
+                        // 左栏：父楼层固定独立滚动卡片
+                        MyLazyColumn(
+                            state = parentListState,
+                            modifier = Modifier
+                                .width(leftPaneWidth)
+                                .fillMaxHeight(),
+                            contentPadding = PaddingValues(start = 12.dp, end = 8.dp, top = 8.dp, bottom = 92.dp),
+                        ) {
+                            item(key = "SplitParentPost") {
+                                post?.let { p ->
+                                    androidx.compose.runtime.CompositionLocalProvider(LocalFeedCardGridMode provides true) {
+                                        PostCard(
+                                            postHolder = p,
+                                            contentRenders = remember(p, postContentRenders) {
+                                                postContentRenders.withPostGallery(p.get { id }, p.get { floor })
+                                            },
+                                            compactCard = true,
+                                            canDelete = { it.author_id == account?.uid?.toLongOrNull() || it.author?.id == account?.uid?.toLongOrNull() || thread?.get { author?.id } == account?.uid?.toLongOrNull() },
+                                            showSubPosts = false,
+                                            onUserClick = { navigator.navigate(UserProfilePageDestination(it.id)) },
+                                            onAgree = {
+                                                val hasAgreed = p.get { agree?.hasAgree != 0 }
+                                                viewModel.send(
+                                                    SubPostsUiIntent.Agree(
+                                                        forumId,
+                                                        threadId,
+                                                        post?.get { id } ?: postId,
+                                                        agree = !hasAgreed
+                                                    )
+                                                )
+                                            },
+                                            onReplyClick = {
+                                                val fid = forum?.get { id } ?: forumId
+                                                if (fid != 0L) {
+                                                    showReplyDialog(
+                                                        ReplyArgs(
+                                                            forumId = fid,
+                                                            forumName = forum?.get { name } ?: "",
+                                                            threadId = threadId,
+                                                            postId = post?.get { id } ?: postId,
+                                                            replyUserId = it.author?.id ?: it.author_id,
+                                                            replyUserName = it.author?.nameShow.takeIf { name -> !name.isNullOrEmpty() }
+                                                                ?: it.author?.name,
+                                                            replyUserPortrait = it.author?.portrait,
+                                                        )
+                                                    )
+                                                }
+                                            },
+                                            onMenuCopyClick = { navigator.navigate(CopyTextDialogPageDestination(it)) },
+                                        ) {
+                                            deleteSubPost = null
+                                            confirmDeleteDialogState.show()
+                                        }
+                                    }
+                                }
+                            }
+                        }
+
+                        // 右栏：楼中楼 2 列错落瀑布流
+                        LoadMoreLayout(
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxHeight(),
+                            indicatorBottomInset = if (canReply) 84.dp else 16.dp,
+                            isLoading = isLoading,
+                            onLoadMore = {
+                                viewModel.send(
+                                    SubPostsUiIntent.LoadMore(
+                                        forumId,
+                                        threadId,
+                                        postId,
+                                        page = currentPage + 1,
+                                    )
+                                )
+                            },
+                            loadEnd = !hasMore,
+                            staggeredGridState = staggeredGridState,
+                            isEmpty = post == null && subPosts.isEmpty(),
+                        ) {
+                            LazyVerticalStaggeredGrid(
+                                columns = StaggeredGridCells.Fixed(replyColumns),
+                                state = staggeredGridState,
+                                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                verticalItemSpacing = 12.dp,
+                                contentPadding = PaddingValues(start = 8.dp, end = 16.dp, top = 8.dp, bottom = 92.dp),
+                                modifier = Modifier.fillMaxSize(),
+                            ) {
+                                staggeredItems(
+                                    items = subPosts,
+                                    key = { it.id },
+                                ) { item ->
+                                    Surface(
+                                        shape = RoundedCornerShape(cardCorner),
+                                        color = splitCardColor,
+                                        elevation = 0.dp,
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .border(0.5.dp, splitBorderColor, RoundedCornerShape(cardCorner)),
+                                    ) {
+                                        SubPostItem(
+                                            item = item,
+                                            canDelete = { it.author_id == account?.uid?.toLongOrNull() || it.author?.id == account?.uid?.toLongOrNull() || thread?.get { author?.id } == account?.uid?.toLongOrNull() },
+                                            threadAuthorId = thread?.get { author?.id },
+                                            levelFilterTarget = subPostId,
+                                            onUserClick = { navigator.navigate(UserProfilePageDestination(it.id)) },
+                                            onAgree = {
+                                                val hasAgreed = it.agree?.hasAgree != 0
+                                                viewModel.send(
+                                                    SubPostsUiIntent.Agree(
+                                                        forumId,
+                                                        threadId,
+                                                        post?.get { id } ?: postId,
+                                                        subPostId = it.id,
+                                                        agree = !hasAgreed
+                                                    )
+                                                )
+                                            },
+                                            onReplyClick = {
+                                                val fid = forum?.get { id } ?: forumId
+                                                if (fid != 0L) {
+                                                    showReplyDialog(
+                                                        ReplyArgs(
+                                                            forumId = fid,
+                                                            forumName = forum?.get { name } ?: "",
+                                                            threadId = threadId,
+                                                            postId = post?.get { id } ?: postId,
+                                                            subPostId = it.id,
+                                                            replyUserId = it.author?.id ?: it.author_id,
+                                                            replyUserName = it.author?.nameShow.takeIf { name -> !name.isNullOrEmpty() }
+                                                                ?: it.author?.name,
+                                                            replyUserPortrait = it.author?.portrait,
+                                                        )
+                                                    )
+                                                }
+                                            },
+                                            onMenuCopyClick = { navigator.navigate(CopyTextDialogPageDestination(it)) },
+                                            onMenuDeleteClick = {
+                                                deleteSubPost = it.wrapImmutable()
+                                                confirmDeleteDialogState.show()
+                                            },
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    // 底部悬浮回复栏：开启悬浮底栏用液态玻璃材质，关闭时右下角悬浮操作钮
+                    if (canReply) {
+                        val openSubPostReply = {
+                            val fid = forum?.get { id } ?: forumId
+                            val forumName = forum?.get { name }
+                            if (fid != 0L) {
+                                showReplyDialog(
+                                    ReplyArgs(
+                                        forumId = fid,
+                                        forumName = forumName.toString(),
+                                        threadId = threadId,
+                                        postId = post?.get { id } ?: postId,
+                                    )
+                                )
+                            }
+                        }
+                        if (floatingBottomNav) {
+                            val isBlurEnabled = isRuntimeShaderSupported()
+                            val replyPillBg = if (isBlurEnabled) {
+                                if (ExtendedTheme.colors.isNightMode) Color.White.copy(alpha = 0.12f)
+                                else Color.Black.copy(alpha = 0.06f)
+                            } else {
+                                ExtendedTheme.colors.chip.copy(alpha = 0.85f)
+                            }
+                            Row(
+                                modifier = Modifier
+                                    .align(Alignment.BottomCenter)
+                                    .navigationBarsPadding()
+                                    .padding(horizontal = 24.dp, vertical = 14.dp)
+                                    .widthIn(min = 280.dp, max = 420.dp)
+                                    .fillMaxWidth()
+                                    .height(56.dp)
+                                    .dockShell(
+                                        backdrop = splitBackdrop,
+                                        themeColors = ExtendedTheme.colors,
+                                        isBlurEnabled = isBlurEnabled,
+                                        shape = CircleShape,
+                                    )
+                                    .then(
+                                        if (!isBlurEnabled) Modifier.border(0.5.dp, splitBorderColor, CircleShape)
+                                        else Modifier
+                                    )
+                                    .clip(CircleShape)
+                                    .padding(horizontal = 12.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            ) {
+                                Avatar(
+                                    data = StringUtil.getAvatarUrl(account!!.portrait),
+                                    size = Sizes.Tiny,
+                                    contentDescription = account.name,
+                                )
+                                Row(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .height(36.dp)
+                                        .clip(CircleShape)
+                                        .background(replyPillBg)
+                                        .debounceClickable(onClick = openSubPostReply)
+                                        .padding(horizontal = 14.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Text(
+                                        text = stringResource(id = R.string.tip_reply_thread),
+                                        style = MaterialTheme.typography.caption,
+                                        color = ExtendedTheme.colors.textSecondary,
+                                    )
+                                }
+                            }
+                        } else {
+                            Surface(
+                                shape = CircleShape,
+                                color = ExtendedTheme.colors.primary,
+                                contentColor = ExtendedTheme.colors.onPrimary,
+                                elevation = 6.dp,
+                                modifier = Modifier
+                                    .align(Alignment.BottomEnd)
+                                    .navigationBarsPadding()
+                                    .padding(end = 20.dp, bottom = 18.dp)
+                                    .size(52.dp)
+                                    .clip(CircleShape)
+                                    .debounceClickable(onClick = openSubPostReply),
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Edit,
+                                        contentDescription = stringResource(id = R.string.btn_reply),
+                                        modifier = Modifier.size(22.dp),
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            } else {
             LoadMoreLayout(
                 modifier = Modifier.padding(paddingValues),
                 // 有回复栏时容器底缘即栏上沿(胶囊从栏后滑出、停在栏上方 8dp);
@@ -632,6 +936,8 @@ internal fun SubPostsContent(
                     }
                 }
             }
+            }
+        }
         }
     }
 }

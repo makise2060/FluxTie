@@ -120,6 +120,7 @@ import com.huanchengfly.tieba.post.findActivity
 import com.huanchengfly.tieba.post.goToActivity
 import com.huanchengfly.tieba.post.ui.common.theme.compose.ExtendedTheme
 import com.huanchengfly.tieba.post.ui.common.windowsizeclass.WindowWidthSizeClass
+import com.huanchengfly.tieba.post.ui.page.main.adaptive.LocalFeedCardGridMode
 import com.huanchengfly.tieba.post.ui.page.photoview.PhotoViewActivity
 import com.huanchengfly.tieba.post.ui.utils.getPhotoViewData
 import com.huanchengfly.tieba.post.ui.widgets.compose.video.DefaultVideoPlayerController
@@ -265,9 +266,14 @@ fun Card(
 
     // 紧凑卡片：收窄留白与圆角，单屏容纳更多内容（issue #15）
     val compact = LocalContext.current.appPreferences.compactFeedCard
+    val inGrid = LocalFeedCardGridMode.current
     val cardCorner = if (compact) 14.dp else 18.dp
     val verticalPadding = if (compact) 10.dp else 13.dp
-    val outerHorizontalPadding = if (compact) 8.dp else 10.dp
+    val outerHorizontalPadding = when {
+        inGrid -> 0.dp
+        compact -> 8.dp
+        else -> 10.dp
+    }
     val innerContentPadding = if (compact) PaddingValues(horizontal = 12.dp) else PaddingValues(horizontal = 14.dp)
 
     val paddingModifier = if (action != null) Modifier.padding(top = verticalPadding, bottom = 2.dp)

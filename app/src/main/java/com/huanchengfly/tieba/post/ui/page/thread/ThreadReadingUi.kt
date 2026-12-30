@@ -5,6 +5,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -14,6 +15,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -21,10 +23,19 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsTopHeight
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.runtime.CompositionLocalProvider
 import com.huanchengfly.tieba.post.ui.page.main.adaptive.ContentWidth
+import com.huanchengfly.tieba.post.ui.page.main.adaptive.LocalFeedCardGridMode
+import com.huanchengfly.tieba.post.ui.page.main.adaptive.LocalInSplitDetailPane
+import com.huanchengfly.tieba.post.ui.page.main.adaptive.adaptiveThreadSplitLayout
+import com.huanchengfly.tieba.post.ui.page.main.adaptive.rememberAdaptiveThreadReplySingleColumn
+import com.huanchengfly.tieba.post.ui.page.main.adaptive.rememberAdaptiveThreadSplitMode
+import com.huanchengfly.tieba.post.ui.widgets.compose.states.PostSkeletonCard
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -173,44 +184,183 @@ internal fun ThreadTopBarRow(
 
 @Composable
 internal fun ThreadLoadingSkeletonScreen(onBack: () -> Unit) {
-    Column(modifier = Modifier.fillMaxSize()) {
-        Spacer(
-            Modifier
-                .fillMaxWidth()
-                .windowInsetsTopHeight(WindowInsets.statusBars)
-                .background(ExtendedTheme.colors.topBar.calcStatusBarColor())
+    val threadSplitMode = rememberAdaptiveThreadSplitMode()
+    val replySingleColumn = rememberAdaptiveThreadReplySingleColumn()
+    val inSplitDetailPane = LocalInSplitDetailPane.current
+    val statusBarTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+
+    BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+        val plan = adaptiveThreadSplitLayout(
+            availableWidthDp = maxWidth.value,
+            availableHeightDp = maxHeight.value,
+            fold = null,
+            mode = threadSplitMode,
+            replySingleColumn = replySingleColumn,
+            inSplitDetailPane = inSplitDetailPane,
         )
-        ThreadTopBarRow(
-            forumName = null,
-            forumAvatar = null,
-            onBack = onBack,
-            showPlaceholderChip = true,
-        )
-        ThreadPageSkeleton()
+        if (plan.split) {
+            ThreadPageSkeleton(topPadding = statusBarTop + 60.dp)
+            Row(
+                modifier = Modifier
+                    .align(Alignment.TopStart)
+                    .statusBarsPadding()
+                    .padding(start = 12.dp, top = 8.dp)
+                    .height(44.dp)
+                    .clip(CircleShape)
+                    .background(ExtendedTheme.colors.card.copy(alpha = 0.92f))
+                    .border(0.5.dp, ExtendedTheme.colors.divider.copy(alpha = 0.55f), CircleShape)
+                    .padding(horizontal = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                IconButton(onClick = onBack, modifier = Modifier.size(36.dp)) {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                        contentDescription = stringResource(id = R.string.button_back),
+                        tint = ExtendedTheme.colors.text,
+                        modifier = Modifier.size(20.dp),
+                    )
+                }
+            }
+        } else {
+            Column(modifier = Modifier.fillMaxSize()) {
+                Spacer(
+                    Modifier
+                        .fillMaxWidth()
+                        .windowInsetsTopHeight(WindowInsets.statusBars)
+                        .background(ExtendedTheme.colors.topBar.calcStatusBarColor())
+                )
+                ThreadTopBarRow(
+                    forumName = null,
+                    forumAvatar = null,
+                    onBack = onBack,
+                    showPlaceholderChip = true,
+                )
+                ThreadPageSkeleton()
+            }
+        }
     }
 }
 
 @Composable
 internal fun ThreadEntryPreviewContent(preview: ThreadEntryPreview, onBack: () -> Unit) {
-    Column(modifier = Modifier.fillMaxSize()) {
-        Spacer(
-            Modifier
-                .fillMaxWidth()
-                .windowInsetsTopHeight(WindowInsets.statusBars)
-                .background(ExtendedTheme.colors.topBar.calcStatusBarColor())
+    val threadSplitMode = rememberAdaptiveThreadSplitMode()
+    val replySingleColumn = rememberAdaptiveThreadReplySingleColumn()
+    val inSplitDetailPane = LocalInSplitDetailPane.current
+    val statusBarTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+
+    BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+        val plan = adaptiveThreadSplitLayout(
+            availableWidthDp = maxWidth.value,
+            availableHeightDp = maxHeight.value,
+            fold = null,
+            mode = threadSplitMode,
+            replySingleColumn = replySingleColumn,
+            inSplitDetailPane = inSplitDetailPane,
         )
-        ThreadTopBarRow(
-            forumName = preview.forum,
-            forumAvatar = preview.forumAvatar,
-            onBack = onBack,
-            showPlaceholderChip = preview.forum.isBlank(),
-        )
-        Column(Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            if (preview.title.isNotBlank()) Text(preview.title, style = MaterialTheme.typography.h6, fontWeight = FontWeight.Bold)
-            if (preview.author.isNotBlank()) Text(preview.author, color = ExtendedTheme.colors.textSecondary)
-            if (preview.summary.isNotBlank()) Text(preview.summary, style = MaterialTheme.typography.body1)
-            LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
-            Text(stringResource(R.string.thread_entry_loading), style = MaterialTheme.typography.caption)
+        if (plan.split) {
+            val topPad = statusBarTop + 60.dp
+            CompositionLocalProvider(LocalFeedCardGridMode provides true) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(top = topPad),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .width(plan.leftWidthDp.dp)
+                            .fillMaxHeight()
+                            .padding(horizontal = 12.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(18.dp))
+                                .background(ExtendedTheme.colors.card)
+                                .border(0.5.dp, ExtendedTheme.colors.divider.copy(alpha = 0.42f), RoundedCornerShape(18.dp))
+                                .padding(14.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            if (preview.author.isNotBlank()) Text(preview.author, color = ExtendedTheme.colors.textSecondary, style = MaterialTheme.typography.caption)
+                            if (preview.title.isNotBlank()) Text(preview.title, style = MaterialTheme.typography.subtitle1, fontWeight = FontWeight.Bold, color = ExtendedTheme.colors.text)
+                            if (preview.summary.isNotBlank()) Text(preview.summary, style = MaterialTheme.typography.body2, color = ExtendedTheme.colors.textSecondary)
+                            LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                            Text(stringResource(R.string.thread_entry_loading), style = MaterialTheme.typography.caption, color = ExtendedTheme.colors.textSecondary)
+                        }
+                    }
+                    Row(
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxHeight()
+                            .padding(start = 4.dp, end = 16.dp),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                            PostSkeletonCard(textLines = 3)
+                            PostSkeletonCard(textLines = 2, withImage = true, imageHeight = 128.dp)
+                        }
+                        if (plan.replyColumns >= 2) {
+                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                                PostSkeletonCard(textLines = 2, withImage = true, imageHeight = 116.dp)
+                                PostSkeletonCard(textLines = 3)
+                            }
+                        }
+                    }
+                }
+            }
+            Row(
+                modifier = Modifier
+                    .align(Alignment.TopStart)
+                    .statusBarsPadding()
+                    .padding(start = 12.dp, top = 8.dp)
+                    .height(44.dp)
+                    .clip(CircleShape)
+                    .background(ExtendedTheme.colors.card.copy(alpha = 0.92f))
+                    .border(0.5.dp, ExtendedTheme.colors.divider.copy(alpha = 0.55f), CircleShape)
+                    .padding(start = 4.dp, end = if (preview.forum.isNotBlank()) 14.dp else 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                IconButton(onClick = onBack, modifier = Modifier.size(36.dp)) {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                        contentDescription = stringResource(id = R.string.button_back),
+                        tint = ExtendedTheme.colors.text,
+                        modifier = Modifier.size(20.dp),
+                    )
+                }
+                if (preview.forum.isNotBlank()) {
+                    Text(
+                        text = stringResource(id = R.string.title_forum, preview.forum),
+                        color = ExtendedTheme.colors.text,
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                }
+            }
+        } else {
+            Column(modifier = Modifier.fillMaxSize()) {
+                Spacer(
+                    Modifier
+                        .fillMaxWidth()
+                        .windowInsetsTopHeight(WindowInsets.statusBars)
+                        .background(ExtendedTheme.colors.topBar.calcStatusBarColor())
+                )
+                ThreadTopBarRow(
+                    forumName = preview.forum,
+                    forumAvatar = preview.forumAvatar,
+                    onBack = onBack,
+                    showPlaceholderChip = preview.forum.isBlank(),
+                )
+                Column(Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    if (preview.title.isNotBlank()) Text(preview.title, style = MaterialTheme.typography.h6, fontWeight = FontWeight.Bold)
+                    if (preview.author.isNotBlank()) Text(preview.author, color = ExtendedTheme.colors.textSecondary)
+                    if (preview.summary.isNotBlank()) Text(preview.summary, style = MaterialTheme.typography.body1)
+                    LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                    Text(stringResource(R.string.thread_entry_loading), style = MaterialTheme.typography.caption)
+                }
+            }
         }
     }
 }

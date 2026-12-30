@@ -8,17 +8,27 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.material.AlertDialog
 import androidx.compose.material.Icon
 import androidx.compose.material.IconButton
@@ -217,43 +227,78 @@ fun BoxScope.MediaController() {
     val controlsVisible by videoPlayerController.collect { controlsVisible }
     val isFullScreen by videoPlayerController.collect { isFullScreen }
 
-    if (controlsVisible) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(vertical = 8.dp)
-                .align(Alignment.BottomCenter),
-        ) {
-            if (isFullScreen) {
+    BoxWithConstraints(modifier = Modifier.matchParentSize()) {
+        val isLandscapeFullScreen = isFullScreen && maxWidth > maxHeight
+
+        if (controlsVisible) {
+            // 横屏全屏：将保存/辅助按钮移至右上角（带挖孔与防误触边距），把底部还给视频画面
+            if (isLandscapeFullScreen && videoPlayerController.canSaveVideo()) {
+                Row(
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .windowInsetsPadding(WindowInsets.displayCutout.only(WindowInsetsSides.End + WindowInsetsSides.Top))
+                        .statusBarsPadding()
+                        .padding(top = 12.dp, end = 40.dp)
+                        .clip(CircleShape)
+                        .background(Color.Black.copy(alpha = 0.45f)),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    SaveVideoButton()
+                }
+            }
+
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .then(
+                        if (isLandscapeFullScreen) {
+                            Modifier
+                                .background(
+                                    Brush.verticalGradient(
+                                        listOf(Color.Transparent, Color.Black.copy(alpha = 0.55f))
+                                    )
+                                )
+                                .windowInsetsPadding(WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal))
+                                .padding(horizontal = 40.dp, vertical = 6.dp)
+                        } else {
+                            Modifier.padding(vertical = 8.dp)
+                        }
+                    )
+                    .align(Alignment.BottomCenter),
+            ) {
+                if (isFullScreen) {
+                    ProgressIndicator(
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    if (!isLandscapeFullScreen) {
+                        Spacer(modifier = Modifier.width(16.dp))
+                    }
+                    PositionAndDuration()
+                    Spacer(modifier = Modifier.weight(1f))
+                    if (!isLandscapeFullScreen && videoPlayerController.canSaveVideo()) {
+                        SaveVideoButton()
+                    }
+                    if (videoPlayerController.supportFullScreen()) {
+                        FullScreenButton()
+                    }
+                }
+            }
+        }
+        if (!isFullScreen || !controlsVisible) {
+            Box(
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .offset(y = 12.dp)
+            ) {
                 ProgressIndicator(
                     modifier = Modifier.fillMaxWidth()
                 )
             }
-
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Spacer(modifier = Modifier.width(16.dp))
-                PositionAndDuration()
-                Spacer(modifier = Modifier.weight(1f))
-                if (videoPlayerController.canSaveVideo()) {
-                    SaveVideoButton()
-                }
-                if (videoPlayerController.supportFullScreen()) {
-                    FullScreenButton()
-                }
-            }
-        }
-    }
-    if (!isFullScreen || !controlsVisible) {
-        Box(
-            modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .offset(y = 12.dp)
-        ) {
-            ProgressIndicator(
-                modifier = Modifier.fillMaxWidth()
-            )
         }
     }
 

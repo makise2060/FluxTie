@@ -1,5 +1,6 @@
 package com.huanchengfly.tieba.post.ui.page.settings
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -9,6 +10,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.Icon
 import androidx.compose.material.IconButton
 import androidx.compose.material.MaterialTheme
@@ -26,21 +28,42 @@ import androidx.compose.material.icons.rounded.Storage
 import androidx.compose.material.icons.rounded.SystemUpdate
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.ViewModelStore
+import androidx.lifecycle.ViewModelStoreOwner
+import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
+import com.huanchengfly.tieba.post.LocalDestination
 import com.huanchengfly.tieba.post.R
 import com.huanchengfly.tieba.post.ui.common.theme.compose.ExtendedTheme
+import com.huanchengfly.tieba.post.ui.page.destinations.SettingsPageDestination
 import com.huanchengfly.tieba.post.ui.page.destinations.SettingsSearchPageDestination
+import com.huanchengfly.tieba.post.ui.page.main.adaptive.AdaptiveSplitHost
+import com.huanchengfly.tieba.post.ui.page.main.adaptive.ContentWidth
+import com.huanchengfly.tieba.post.ui.page.settings.about.UpdateSettingsPage
+import com.huanchengfly.tieba.post.ui.page.settings.block.BlockSettingsPage
 import com.huanchengfly.tieba.post.ui.page.settings.components.AppearanceCard
 import com.huanchengfly.tieba.post.ui.page.settings.components.CardDivider
 import com.huanchengfly.tieba.post.ui.page.settings.components.NavigationSettingRow
 import com.huanchengfly.tieba.post.ui.page.settings.components.SectionLabel
 import com.huanchengfly.tieba.post.ui.page.settings.components.settingsListContentPadding
+import com.huanchengfly.tieba.post.ui.page.settings.custom.CustomSettingsPage
+import com.huanchengfly.tieba.post.ui.page.settings.habit.HabitSettingsPage
+import com.huanchengfly.tieba.post.ui.page.settings.meme.MemeEmoticonPage
+import com.huanchengfly.tieba.post.ui.page.settings.oksign.OKSignSettingsPage
 import com.huanchengfly.tieba.post.ui.page.settings.search.SettingsDestination
 import com.huanchengfly.tieba.post.ui.page.settings.search.SettingsSearchEntry
 import com.huanchengfly.tieba.post.ui.widgets.compose.BackNavigationIcon
@@ -88,51 +111,139 @@ internal val settingsCategoryEntries: List<SettingsSearchEntry>
 @Destination
 @Composable
 fun SettingsPage(navigator: DestinationsNavigator) {
-    MyScaffold(
-        backgroundColor = Color.Transparent,
-        topBar = {
-            TitleCentredToolbar(
-                title = {
-                    Text(
-                        text = stringResource(R.string.title_settings),
-                        fontWeight = FontWeight.Bold,
-                        style = MaterialTheme.typography.h6,
+    val currentDestination = LocalDestination.current
+    val isActive = currentDestination?.baseRoute == SettingsPageDestination.baseRoute
+    // 大屏双栏下默认选中「外观」，避免右侧留大片空白
+    var selectedDestName by rememberSaveable { mutableStateOf<String?>(SettingsDestination.CUSTOM.name) }
+    val selectedDest = remember(selectedDestName) {
+        selectedDestName?.let { name -> SettingsDestination.entries.firstOrNull { it.name == name } }
+    }
+
+    AdaptiveSplitHost(
+        hasDetail = selectedDest != null,
+        isActiveRoute = isActive,
+        currentRoute = SettingsPageDestination,
+        onCloseDetail = { navigator.navigateUp() },
+        onCollapseToSinglePane = {
+            // 旋转缩窄回单栏时保留在设置目录，不强制跳转
+        },
+        emptyPromptRes = R.string.adaptive_settings_prompt,
+        detailKey = selectedDest?.name ?: "none",
+        listContent = { isSplit ->
+            MyScaffold(
+                backgroundColor = Color.Transparent,
+                topBar = {
+                    TitleCentredToolbar(
+                        title = {
+                            Text(
+                                text = stringResource(R.string.title_settings),
+                                fontWeight = FontWeight.Bold,
+                                style = MaterialTheme.typography.h6,
+                            )
+                        },
+                        navigationIcon = { BackNavigationIcon(onBackPressed = { navigator.navigateUp() }) },
+                        actions = {
+                            IconButton(onClick = { navigator.navigate(SettingsSearchPageDestination) }) {
+                                Icon(Icons.Rounded.Search, stringResource(R.string.tip_settings_search_hint))
+                            }
+                        },
                     )
                 },
-                navigationIcon = { BackNavigationIcon(onBackPressed = { navigator.navigateUp() }) },
-                actions = {
-                    IconButton(onClick = { navigator.navigate(SettingsSearchPageDestination) }) {
-                        Icon(Icons.Rounded.Search, stringResource(R.string.tip_settings_search_hint))
-                    }
-                },
-            )
-        },
-    ) { paddingValues ->
-        Box(
-            modifier = Modifier.fillMaxSize().padding(paddingValues),
-            contentAlignment = Alignment.TopCenter,
-        ) {
-            LazyColumn(
-                modifier = Modifier.widthIn(max = 600.dp).fillMaxWidth(),
-                contentPadding = settingsListContentPadding(),
-            ) {
-                items(settingsSections, key = { it.first }) { (title, links) ->
-                    Column {
-                        SectionLabel(text = stringResource(title))
-                        AppearanceCard {
-                            links.forEachIndexed { index, link ->
-                                if (index > 0) CardDivider()
-                                NavigationSettingRow(
-                                    icon = link.icon(),
-                                    title = stringResource(link.entry.titleRes),
-                                    summary = link.entry.summaryRes?.let { stringResource(it) },
-                                    onClick = { link.entry.destination.navigate(navigator, link.entry.anchor) },
-                                )
+            ) { paddingValues ->
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(paddingValues),
+                    contentAlignment = Alignment.TopCenter,
+                ) {
+                    LazyColumn(
+                        modifier = Modifier
+                            .widthIn(max = ContentWidth.Form)
+                            .fillMaxWidth(),
+                        contentPadding = settingsListContentPadding(),
+                    ) {
+                        items(settingsSections, key = { it.first }) { (title, links) ->
+                            Column {
+                                SectionLabel(text = stringResource(title))
+                                AppearanceCard {
+                                    links.forEachIndexed { index, link ->
+                                        if (index > 0) CardDivider()
+                                        val isSelectedInSplit = isSplit && selectedDest == link.entry.destination
+                                        Box(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .then(
+                                                    if (isSelectedInSplit) {
+                                                        Modifier
+                                                            .padding(horizontal = 4.dp, vertical = 2.dp)
+                                                            .clip(RoundedCornerShape(16.dp))
+                                                            .background(
+                                                                ExtendedTheme.colors.primary.copy(
+                                                                    alpha = if (ExtendedTheme.colors.isNightMode) 0.16f else 0.10f
+                                                                )
+                                                            )
+                                                    } else Modifier
+                                                )
+                                        ) {
+                                            NavigationSettingRow(
+                                                icon = link.icon(),
+                                                title = stringResource(link.entry.titleRes),
+                                                summary = link.entry.summaryRes?.let { stringResource(it) },
+                                                onClick = {
+                                                    if (isSplit) {
+                                                        selectedDestName = link.entry.destination.name
+                                                    } else {
+                                                        link.entry.destination.navigate(navigator, link.entry.anchor)
+                                                    }
+                                                },
+                                            )
+                                        }
+                                    }
+                                }
                             }
                         }
                     }
                 }
             }
+        },
+        detailContent = {
+            selectedDest?.let { dest ->
+                key(dest.name) {
+                    SettingsSplitDetailPane(dest = dest, outerNavigator = navigator)
+                }
+            }
+        },
+    )
+}
+
+@Composable
+private fun SettingsSplitDetailPane(
+    dest: SettingsDestination,
+    outerNavigator: DestinationsNavigator,
+) {
+    val storeOwner = remember(dest.name) {
+        object : ViewModelStoreOwner {
+            override val viewModelStore = ViewModelStore()
+        }
+    }
+    DisposableEffect(storeOwner) { onDispose { storeOwner.viewModelStore.clear() } }
+    val detailNavigator = remember(outerNavigator) {
+        object : DestinationsNavigator by outerNavigator {
+            override fun navigateUp(): Boolean = outerNavigator.navigateUp()
+        }
+    }
+    CompositionLocalProvider(LocalViewModelStoreOwner provides storeOwner) {
+        when (dest) {
+            SettingsDestination.CUSTOM -> CustomSettingsPage(navigator = detailNavigator)
+            SettingsDestination.HABIT -> HabitSettingsPage(navigator = detailNavigator)
+            SettingsDestination.BLOCK -> BlockSettingsPage(navigator = detailNavigator)
+            SettingsDestination.OKSIGN -> OKSignSettingsPage(navigator = detailNavigator)
+            SettingsDestination.MEME -> MemeEmoticonPage(navigator = detailNavigator)
+            SettingsDestination.LINKS -> LinkSettingsPage(navigator = detailNavigator)
+            SettingsDestination.DATA -> DataSettingsPage(navigator = detailNavigator)
+            SettingsDestination.UPDATE -> UpdateSettingsPage(navigator = detailNavigator)
+            SettingsDestination.PRIVACY_GUIDE -> PrivacyGuidePage(navigator = detailNavigator)
+            else -> CustomSettingsPage(navigator = detailNavigator)
         }
     }
 }

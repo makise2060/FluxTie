@@ -22,6 +22,7 @@ import com.huanchengfly.tieba.post.ui.page.LocalNavigator
 import com.huanchengfly.tieba.post.ui.page.destinations.ForumPageDestination
 import com.huanchengfly.tieba.post.ui.page.destinations.ThreadPageDestination
 import com.huanchengfly.tieba.post.ui.page.destinations.UserProfilePageDestination
+import com.huanchengfly.tieba.post.ui.page.main.adaptive.rememberOpenFeedThread
 import com.huanchengfly.tieba.post.ui.page.search.SearchUiEvent
 import com.huanchengfly.tieba.post.ui.widgets.compose.ErrorScreen
 import com.huanchengfly.tieba.post.ui.widgets.compose.PullRefreshLogoIndicator
@@ -133,21 +134,22 @@ fun SearchThreadPage(
                 loadEnd = !hasMore,
                 lazyListState = lazyListState,
             ) {
+                val openFeedThread = rememberOpenFeedThread(navigator)
                 SearchThreadList(
                     data = data,
                     lazyListState = lazyListState,
                     onItemClick = {
-                        navigator.navigate(
-                            ThreadPageDestination(
-                                threadId = it.tid.toLong()
-                            )
-                        )
+                        it.tid.toLongOrNull()?.let { tid ->
+                            openFeedThread(tid, null, null, false)
+                        }
                     },
                     onItemUserClick = {
                         if(!it.userId.isNullOrEmpty())navigator.navigate(UserProfilePageDestination(it.userId.toLong()))
                     },
                     onItemReplyClick = { item ->
-                        item.tid.toLongOrNull()?.let { navigator.navigate(ThreadPageDestination(it, scrollToReply = true)) }
+                        item.tid.toLongOrNull()?.let { tid ->
+                            openFeedThread(tid, null, null, true)
+                        }
                     },
                     onItemForumClick = {
                         navigator.navigate(

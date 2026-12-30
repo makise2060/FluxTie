@@ -61,6 +61,12 @@ import com.huanchengfly.tieba.post.ui.page.thread.ThreadPageFrom
 import com.huanchengfly.tieba.post.ui.page.thread.ThreadPageFromStoreExtra
 import com.huanchengfly.tieba.post.ui.page.thread.ThreadSortType
 import com.huanchengfly.tieba.post.ui.widgets.compose.Avatar
+import androidx.compose.foundation.layout.widthIn
+import com.huanchengfly.tieba.post.ui.page.destinations.ThreadStorePageDestination
+import com.huanchengfly.tieba.post.ui.page.main.adaptive.AdaptiveThreadSplitHost
+import com.huanchengfly.tieba.post.ui.page.main.adaptive.ContentWidth
+import com.huanchengfly.tieba.post.ui.page.main.adaptive.SplitThreadRequest
+import com.huanchengfly.tieba.post.ui.page.main.adaptive.rememberOpenSplitThreadRequest
 import com.huanchengfly.tieba.post.ui.widgets.compose.BackNavigationIcon
 import com.huanchengfly.tieba.post.ui.widgets.compose.Button
 import com.huanchengfly.tieba.post.ui.widgets.compose.EmptyIllustration
@@ -222,6 +228,11 @@ fun ThreadStorePage(
         }
     }
 
+    AdaptiveThreadSplitHost(
+        navigator = navigator,
+        currentRoute = ThreadStorePageDestination,
+    ) {
+    val openSplitThread = rememberOpenSplitThreadRequest(navigator)
     MyScaffold(
         backgroundColor = Color.Transparent,
         scaffoldState = scaffoldState,
@@ -253,9 +264,14 @@ fun ThreadStorePage(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(contentPaddings)
-                .pullRefresh(pullRefreshState)
+                .pullRefresh(pullRefreshState),
+            contentAlignment = Alignment.TopCenter,
         ) {
-            Column(modifier = Modifier.fillMaxSize()) {
+            Column(
+                modifier = Modifier
+                    .widthIn(max = ContentWidth.FeedSingle)
+                    .fillMaxSize()
+            ) {
                 if (account != null) {
                     PageSearchField(
                         value = folderState.query,
@@ -344,7 +360,7 @@ fun ThreadStorePage(
                                             onForumClick = { navigator.navigate(ForumPageDestination(info.forumName)) },
                                             onReply = {
                                                 info.threadId.toLongOrNull()?.let {
-                                                    navigator.navigate(ThreadPageDestination(it, scrollToReply = true))
+                                                    openSplitThread(SplitThreadRequest(threadId = it, scrollToReply = true))
                                                 }
                                             },
                                             onUserClick = {
@@ -353,17 +369,14 @@ fun ThreadStorePage(
                                                 }
                                             },
                                             onClick = {
-                                                navigator.navigate(
-                                                    ThreadPageDestination(
-                                                        threadId = info.threadId.toLong(),
-                                                        postId = info.markPid.toLong(),
+                                                val tid = info.threadId.toLongOrNull() ?: return@StoreItem
+                                                val pid = info.markPid.toLongOrNull() ?: 0L
+                                                openSplitThread(
+                                                    SplitThreadRequest(
+                                                        threadId = tid,
+                                                        postId = pid,
                                                         seeLz = context.appPreferences.collectThreadSeeLz,
                                                         sortType = if (context.appPreferences.collectThreadDescSort) ThreadSortType.SORT_TYPE_DESC else ThreadSortType.SORT_TYPE_DEFAULT,
-                                                        from = ThreadPageFrom.FROM_STORE,
-                                                        extra = ThreadPageFromStoreExtra(
-                                                            maxPid = info.maxPid.toLong(),
-                                                            maxFloor = info.postNo.toInt()
-                                                        )
                                                     )
                                                 )
                                             },
@@ -392,6 +405,7 @@ fun ThreadStorePage(
                 contentColor = ExtendedTheme.colors.onPrimary,
             )
         }
+    }
     }
 
     if (showFolderManager) {

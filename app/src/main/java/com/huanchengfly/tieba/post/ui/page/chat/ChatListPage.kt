@@ -60,6 +60,9 @@ import com.huanchengfly.tieba.post.ui.common.theme.compose.pullRefreshIndicator
 import com.huanchengfly.tieba.post.ui.page.LocalNavigator
 import com.huanchengfly.tieba.post.ui.page.destinations.ChatPageDestination
 import com.huanchengfly.tieba.post.ui.page.destinations.LoginPageDestination
+import androidx.compose.foundation.layout.widthIn
+import com.huanchengfly.tieba.post.ui.page.main.adaptive.ContentWidth
+import com.huanchengfly.tieba.post.ui.page.main.adaptive.rememberOpenSplitChat
 import com.huanchengfly.tieba.post.ui.page.main.LocalMainBottomInsets
 import com.huanchengfly.tieba.post.ui.page.user.PermissionSettingDialogM2
 import com.huanchengfly.tieba.post.ui.widgets.compose.Avatar
@@ -217,39 +220,46 @@ fun ChatListPage(chatListViewModel: ChatListViewModel = viewModel()) {
                     )
                 }
             } else {
-                LazyColumn(
+                Box(
                     modifier = Modifier.fillMaxSize(),
-                    verticalArrangement = Arrangement.spacedBy(6.dp),
-                    contentPadding = PaddingValues(
-                        start = 12.dp,
-                        end = 12.dp,
-                        top = 4.dp,
-                        bottom = 14.dp + LocalMainBottomInsets.current,
-                    ),
+                    contentAlignment = Alignment.TopCenter,
                 ) {
-                    items(groups.visible, key = { it.peerUid }) { session ->
-                        GroupedChatSessionItem(session, chatListViewModel)
-                    }
-                    if (groups.strangers.isNotEmpty()) {
-                        item("strangers") {
-                            ChatGroupFoldPill(
-                                text = stringResource(if (showStrangers) R.string.chat_fold_stranger_group else R.string.chat_stranger_group, groups.strangers.size),
-                                onClick = { showStrangers = !showStrangers },
-                            )
-                        }
-                        if (showStrangers) items(groups.strangers, key = { it.peerUid }) { session ->
+                    LazyColumn(
+                        modifier = Modifier
+                            .widthIn(max = ContentWidth.FeedSingle)
+                            .fillMaxSize(),
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                        contentPadding = PaddingValues(
+                            start = 12.dp,
+                            end = 12.dp,
+                            top = 4.dp,
+                            bottom = 14.dp + LocalMainBottomInsets.current,
+                        ),
+                    ) {
+                        items(groups.visible, key = { it.peerUid }) { session ->
                             GroupedChatSessionItem(session, chatListViewModel)
                         }
-                    }
-                    if (groups.blocked.isNotEmpty()) {
-                        item("blocked") {
-                            ChatGroupFoldPill(
-                                text = stringResource(if (showBlocked) R.string.chat_fold_blocked_group else R.string.chat_blocked_group, groups.blocked.size),
-                                onClick = { showBlocked = !showBlocked },
-                            )
+                        if (groups.strangers.isNotEmpty()) {
+                            item("strangers") {
+                                ChatGroupFoldPill(
+                                    text = stringResource(if (showStrangers) R.string.chat_fold_stranger_group else R.string.chat_stranger_group, groups.strangers.size),
+                                    onClick = { showStrangers = !showStrangers },
+                                )
+                            }
+                            if (showStrangers) items(groups.strangers, key = { it.peerUid }) { session ->
+                                GroupedChatSessionItem(session, chatListViewModel)
+                            }
                         }
-                        if (showBlocked) items(groups.blocked, key = { it.peerUid }) { session ->
-                            GroupedChatSessionItem(session, chatListViewModel, hidePreview = true)
+                        if (groups.blocked.isNotEmpty()) {
+                            item("blocked") {
+                                ChatGroupFoldPill(
+                                    text = stringResource(if (showBlocked) R.string.chat_fold_blocked_group else R.string.chat_blocked_group, groups.blocked.size),
+                                    onClick = { showBlocked = !showBlocked },
+                                )
+                            }
+                            if (showBlocked) items(groups.blocked, key = { it.peerUid }) { session ->
+                                GroupedChatSessionItem(session, chatListViewModel, hidePreview = true)
+                            }
                         }
                     }
                 }
@@ -292,13 +302,14 @@ fun ChatListPage(chatListViewModel: ChatListViewModel = viewModel()) {
 @Composable
 private fun GroupedChatSessionItem(session: ImSession, viewModel: ChatListViewModel, hidePreview: Boolean = false) {
     val navigator = LocalNavigator.current
+    val openSplitChat = rememberOpenSplitChat(navigator)
     ChatSessionItem(
         session = session,
         preview = if (hidePreview) stringResource(R.string.chat_filtered_message) else session.lastMsgPreview,
         actionable = ChatActionTarget(session.uid, session.peerUid).isActionable,
         onClick = {
             viewModel.onSessionSelected(session.peerUid)
-            navigator.navigate(ChatPageDestination(peerUid = session.peerUid, peerName = session.peerName, peerPortrait = session.peerPortrait))
+            openSplitChat(session.peerUid, session.peerName, session.peerPortrait)
         },
         onBlockUser = { viewModel.requestBlockUser(session.peerUid) },
         onAddToLocalBlockList = { viewModel.addLocalBlock(session.peerUid, session.peerName) },

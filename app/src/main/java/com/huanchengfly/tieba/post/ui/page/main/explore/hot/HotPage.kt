@@ -72,7 +72,10 @@ import com.huanchengfly.tieba.post.ui.page.destinations.ForumPageDestination
 import com.huanchengfly.tieba.post.ui.page.destinations.HotTopicListPageDestination
 import com.huanchengfly.tieba.post.ui.page.destinations.ThreadPageDestination
 import com.huanchengfly.tieba.post.ui.page.destinations.TopicDetailPageDestination
+import androidx.compose.foundation.layout.widthIn
 import com.huanchengfly.tieba.post.ui.page.main.LocalMainBottomInsets
+import com.huanchengfly.tieba.post.ui.page.main.adaptive.ContentWidth
+import com.huanchengfly.tieba.post.ui.page.main.adaptive.rememberOpenFeedThread
 import com.huanchengfly.tieba.post.ui.widgets.compose.Avatar
 import com.huanchengfly.tieba.post.ui.widgets.compose.EmptyIllustration
 import com.huanchengfly.tieba.post.ui.widgets.compose.EmptyState
@@ -174,11 +177,17 @@ fun HotPage(viewModel: HotViewModel = hiltViewModel()) {
     }
     val refreshing = manualRefreshing && anyLoading
     val pullRefreshState = rememberPullRefreshState(refreshing, refresh)
+    val openFeedThread = rememberOpenFeedThread(navigator)
     val promptLogin = { AppFeedback.short(context, R.string.title_empty_login) }
 
-    Box(modifier = Modifier.fillMaxSize().pullRefresh(pullRefreshState)) {
+    Box(
+        modifier = Modifier.fillMaxSize().pullRefresh(pullRefreshState),
+        contentAlignment = Alignment.TopCenter,
+    ) {
         MyLazyColumn(
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier
+                .widthIn(max = ContentWidth.FeedSingle)
+                .fillMaxSize(),
             contentPadding = PaddingValues(top = 6.dp, bottom = 14.dp + LocalMainBottomInsets.current),
             verticalArrangement = Arrangement.spacedBy(7.dp),
         ) {
@@ -265,7 +274,7 @@ fun HotPage(viewModel: HotViewModel = hiltViewModel()) {
                     agreed = agreed,
                     likes = likes,
                     isRead = isRead,
-                    onOpenThread = { navigator.navigate(ThreadPageDestination(threadId = thread.id)) },
+                    onOpenThread = { openFeedThread(thread.id, null, null, false) },
                     onOpenForum = { navigator.navigate(ForumPageDestination(thread.forumName)) },
                     onOpenTopic = topic?.let { t -> { navigator.navigate(TopicDetailPageDestination(t.topic_id, t.topic_name)) } },
                     onAgree = if (thread.firstPostId <= 0) null else ({

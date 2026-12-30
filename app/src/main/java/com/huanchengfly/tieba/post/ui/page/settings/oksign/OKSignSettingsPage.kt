@@ -2,11 +2,16 @@ package com.huanchengfly.tieba.post.ui.page.settings.oksign
 
 import android.os.Build
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.ui.Alignment
+import com.huanchengfly.tieba.post.ui.page.main.adaptive.ContentWidth
+import com.huanchengfly.tieba.post.ui.page.main.adaptive.LocalInSplitDetailPane
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.AlertDialog
@@ -66,13 +71,16 @@ fun OKSignSettingsPage(
     navigator: DestinationsNavigator,
 ) {
     val coroutineScope = rememberCoroutineScope()
+    val inSplitDetail = LocalInSplitDetailPane.current
     MyScaffold(
         backgroundColor = Color.Transparent,
         topBar = {
             TitleCentredToolbar(
                 title = stringResource(id = R.string.settings_sign_entry_title),
                 navigationIcon = {
-                    BackNavigationIcon(onBackPressed = { navigator.navigateUp() })
+                    if (!inSplitDetail) {
+                        BackNavigationIcon(onBackPressed = { navigator.navigateUp() })
+                    }
                 }
             )
         },
@@ -84,12 +92,18 @@ fun OKSignSettingsPage(
             mutableStateOf(context.appPreferences.oksignForumBlacklist.orEmpty())
         }
         val blacklistCount = remember(blacklistText) { SignForumFilter.parse(blacklistText).size }
-        LazyColumn(
+        Box(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(paddingValues),
-            contentPadding = settingsListContentPadding()
+            contentAlignment = Alignment.TopCenter,
         ) {
+            LazyColumn(
+                modifier = Modifier
+                    .widthIn(max = ContentWidth.Form)
+                    .fillMaxSize(),
+                contentPadding = settingsListContentPadding()
+            ) {
             // ── 签到行为
             item {
                 SectionLabel(
@@ -197,6 +211,7 @@ fun OKSignSettingsPage(
                     )
                 }
             }
+        }
         }
     }
 }

@@ -50,7 +50,9 @@ import com.huanchengfly.tieba.post.arch.onGlobalEvent
 import com.huanchengfly.tieba.post.arch.pageViewModel
 import com.huanchengfly.tieba.post.ui.common.theme.compose.ExtendedTheme
 import com.huanchengfly.tieba.post.ui.common.theme.compose.pullRefreshIndicator
-import com.huanchengfly.tieba.post.ui.common.windowsizeclass.WindowWidthSizeClass
+import androidx.compose.foundation.layout.widthIn
+import com.huanchengfly.tieba.post.ui.page.main.adaptive.ContentWidth
+import com.huanchengfly.tieba.post.ui.page.main.adaptive.rememberOpenFeedThread
 import com.huanchengfly.tieba.post.ui.models.ThreadItemData
 import com.huanchengfly.tieba.post.ui.page.LocalNavigator
 import com.huanchengfly.tieba.post.ui.page.destinations.ThreadPageDestination
@@ -222,6 +224,7 @@ fun GeneralTabListPage(
                 isEmpty = visibleThreads.isEmpty(),
                 modifier = Modifier.weight(1f)
             ) {
+                val openFeedThread = rememberOpenFeedThread(navigator)
                 if (visibleThreads.isEmpty() && threadList.isNotEmpty()) {
                     ForumFilteredEmpty(onNext = loadNext.takeIf { hasMore }, loading = isLoadingMore)
                 } else ThreadList(
@@ -229,22 +232,10 @@ fun GeneralTabListPage(
                     items = visibleThreads,
                     forum = forum,
                     onItemClicked = {
-                        navigator.navigate(
-                            ThreadPageDestination(
-                                it.threadId,
-                                forumId = it.forumId,
-                                threadInfo = it
-                            )
-                        )
+                        openFeedThread(it.threadId, it.forumId, it, false)
                     },
                     onItemReplyClicked = {
-                        navigator.navigate(
-                            ThreadPageDestination(
-                                it.threadId,
-                                forumId = it.forumId,
-                                scrollToReply = true
-                            )
-                        )
+                        openFeedThread(it.threadId, it.forumId, it, true)
                     },
                     onAgree = { threadInfo ->
                         viewModel.send(
@@ -320,11 +311,6 @@ private fun ThreadList(
     onAgree: (ThreadInfo) -> Unit,
     onUserClicked: (User) -> Unit,
 ) {
-    val windowSizeClass = LocalWindowSizeClass.current
-    val itemFraction = when (windowSizeClass.widthSizeClass) {
-        WindowWidthSizeClass.Expanded -> 0.5f
-        else -> 1f
-    }
     MyLazyColumn(
         state = state,
         modifier = Modifier.fillMaxSize(),
@@ -356,12 +342,15 @@ private fun ThreadList(
                 blocked = blocked,
                 blockedTip = { BlockTip(text = { Text(text = stringResource(id = R.string.tip_blocked_thread)) }) },
                 modifier = Modifier
+                    .widthIn(max = ContentWidth.FeedSingle)
                     .fillMaxWidth()
                     .padding(vertical = 6.dp, horizontal = 10.dp),
             ) {
                 val (item) = holder
                 Column(
-                    modifier = Modifier.fillMaxWidth(itemFraction)
+                    modifier = Modifier
+                        .widthIn(max = ContentWidth.FeedSingle)
+                        .fillMaxWidth()
                 ) {
                     if (item.isTop == 1) {
                         val title = item.title.takeUnless { it.isBlank() } ?: item.abstractText

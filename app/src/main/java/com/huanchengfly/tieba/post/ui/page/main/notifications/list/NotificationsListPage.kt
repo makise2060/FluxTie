@@ -49,6 +49,9 @@ import com.huanchengfly.tieba.post.ui.page.destinations.LoginPageDestination
 import com.huanchengfly.tieba.post.ui.page.destinations.SubPostsPageDestination
 import com.huanchengfly.tieba.post.ui.page.destinations.ThreadPageDestination
 import com.huanchengfly.tieba.post.ui.page.destinations.UserProfilePageDestination
+import com.huanchengfly.tieba.post.ui.page.main.adaptive.SplitThreadRequest
+import com.huanchengfly.tieba.post.ui.page.main.adaptive.rememberOpenSplitSubPosts
+import com.huanchengfly.tieba.post.ui.page.main.adaptive.rememberOpenSplitThreadRequest
 import com.huanchengfly.tieba.post.ui.widgets.compose.Button
 import com.huanchengfly.tieba.post.ui.widgets.compose.Avatar
 import com.huanchengfly.tieba.post.ui.widgets.compose.PullRefreshLogoIndicator
@@ -210,21 +213,22 @@ fun NotificationsListPage(
                             },
                             modifier = Modifier.fillMaxWidth()
                         ) {
+                            val openSplitThread = rememberOpenSplitThreadRequest(navigator)
+                            val openSplitSubPosts = rememberOpenSplitSubPosts(navigator)
                             val openTarget: () -> Unit = {
                                 if (info.isFloor == "1") {
-                                    navigator.navigate(
-                                        SubPostsPageDestination(
-                                            threadId = info.threadId!!.toLong(),
-                                            postId = 0,
-                                            subPostId = info.postId!!.toLong(),
-                                            loadFromSubPost = true
-                                        )
+                                    openSplitSubPosts(
+                                        info.threadId!!.toLong(),
+                                        0L,
+                                        0L,
+                                        info.postId!!.toLong(),
+                                        true,
                                     )
                                 } else {
-                                    navigator.navigate(
-                                        ThreadPageDestination(
+                                    openSplitThread(
+                                        SplitThreadRequest(
                                             threadId = info.threadId!!.toLong(),
-                                            postId = info.postId!!.toLong()
+                                            postId = info.postId!!.toLong(),
                                         )
                                     )
                                 }

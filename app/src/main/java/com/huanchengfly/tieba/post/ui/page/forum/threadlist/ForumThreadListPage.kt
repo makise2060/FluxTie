@@ -62,7 +62,9 @@ import com.huanchengfly.tieba.post.arch.onGlobalEvent
 import com.huanchengfly.tieba.post.arch.pageViewModel
 import com.huanchengfly.tieba.post.ui.common.theme.compose.ExtendedTheme
 import com.huanchengfly.tieba.post.ui.common.theme.compose.pullRefreshIndicator
-import com.huanchengfly.tieba.post.ui.common.windowsizeclass.WindowWidthSizeClass
+import androidx.compose.foundation.layout.widthIn
+import com.huanchengfly.tieba.post.ui.page.main.adaptive.ContentWidth
+import com.huanchengfly.tieba.post.ui.page.main.adaptive.rememberOpenFeedThread
 import com.huanchengfly.tieba.post.ui.models.ThreadItemData
 import com.huanchengfly.tieba.post.ui.page.LocalNavigator
 import com.huanchengfly.tieba.post.ui.page.destinations.ForumRuleDetailPageDestination
@@ -216,11 +218,9 @@ private fun ThreadList(
     onOriginThreadClicked: (OriginThreadInfo) -> Unit = {},
     onUserClicked: (User) -> Unit = {},
 ) {
-    val windowSizeClass = LocalWindowSizeClass.current
-    val itemFraction = when (windowSizeClass.widthSizeClass) {
-        WindowWidthSizeClass.Expanded -> 0.5f
-        else -> 1f
-    }
+    val itemModifier = Modifier
+        .widthIn(max = ContentWidth.FeedSingle)
+        .fillMaxWidth()
     val ruleTitle = forumRuleTitle?.takeIf { it.isNotEmpty() }
     // 置顶帖由服务端排在最前，按 isTop 拆成独立区块，折叠时整块收起（issue #28）
     val (pinned, normal) = remember(items) {
@@ -244,7 +244,7 @@ private fun ThreadList(
                 PinnedSectionHeader(
                     expanded = pinnedExpanded,
                     itemCount = pinned.size + if (ruleTitle != null) 1 else 0,
-                    modifier = Modifier.fillMaxWidth(itemFraction),
+                    modifier = itemModifier,
                     onToggle = { pinnedExpanded = !pinnedExpanded }
                 )
             }
@@ -257,7 +257,7 @@ private fun ThreadList(
                         onClick = {
                             onOpenForumRule?.invoke()
                         },
-                        modifier = Modifier.fillMaxWidth(itemFraction),
+                        modifier = itemModifier,
                         type = stringResource(id = R.string.desc_forum_rule)
                     )
                 }
@@ -270,7 +270,6 @@ private fun ThreadList(
                 ThreadRow(
                     data = data,
                     forum = forum,
-                    itemFraction = itemFraction,
                     onItemClicked = onItemClicked,
                     onItemReplyClicked = onItemReplyClicked,
                     onAgree = onAgree,
@@ -287,7 +286,6 @@ private fun ThreadList(
             ThreadRow(
                 data = data,
                 forum = forum,
-                itemFraction = itemFraction,
                 onItemClicked = onItemClicked,
                 onItemReplyClicked = onItemReplyClicked,
                 onAgree = onAgree,
@@ -314,7 +312,6 @@ private fun ThreadItemData.contentType(): ItemType {
 private fun ThreadRow(
     data: ThreadItemData,
     forum: SimpleForum,
-    itemFraction: Float,
     onItemClicked: (ThreadInfo) -> Unit,
     onItemReplyClicked: (ThreadInfo) -> Unit,
     onAgree: (ThreadInfo) -> Unit,
@@ -325,11 +322,14 @@ private fun ThreadRow(
         blocked = data.blocked,
         blockedTip = { BlockTip(text = { Text(text = stringResource(id = R.string.tip_blocked_thread)) }) },
         modifier = Modifier
+            .widthIn(max = ContentWidth.FeedSingle)
             .fillMaxWidth()
             .padding(vertical = 6.dp, horizontal = 10.dp),
     ) {
         Column(
-            modifier = Modifier.fillMaxWidth(itemFraction)
+            modifier = Modifier
+                .widthIn(max = ContentWidth.FeedSingle)
+                .fillMaxWidth()
         ) {
             val item = data.thread.get()
             if (item.isTop == 1) {
@@ -528,6 +528,7 @@ fun ForumThreadListPage(
                 isEmpty = visibleThreads.isEmpty(),
                 modifier = Modifier.weight(1f)
             ) {
+                val openFeedThread = rememberOpenFeedThread(navigator)
                 if (visibleThreads.isEmpty() && threadList.isNotEmpty()) {
                     ForumFilteredEmpty(onNext = loadNext.takeIf { hasMore }, loading = isLoadingMore)
                 } else ThreadList(
@@ -535,22 +536,10 @@ fun ForumThreadListPage(
                     items = visibleThreads,
                     forum = forum,
                     onItemClicked = {
-                        navigator.navigate(
-                            ThreadPageDestination(
-                                it.threadId,
-                                forumId = it.forumId,
-                                threadInfo = it
-                            )
-                        )
+                        openFeedThread(it.threadId, it.forumId, it, false)
                     },
                     onItemReplyClicked = {
-                        navigator.navigate(
-                            ThreadPageDestination(
-                                it.threadId,
-                                forumId = it.forumId,
-                                scrollToReply = true
-                            )
-                        )
+                        openFeedThread(it.threadId, it.forumId, it, true)
                     },
                     onAgree = {
                         viewModel.send(

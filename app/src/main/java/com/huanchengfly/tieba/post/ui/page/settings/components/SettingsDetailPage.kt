@@ -18,6 +18,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.huanchengfly.tieba.post.ui.page.main.adaptive.LocalInSplitDetailPane
 import com.huanchengfly.tieba.post.ui.widgets.compose.BackNavigationIcon
 import com.huanchengfly.tieba.post.ui.widgets.compose.MyScaffold
 import com.huanchengfly.tieba.post.ui.widgets.compose.TitleCentredToolbar
@@ -32,6 +33,7 @@ internal fun SettingsDetailPage(
     content: LazyListScope.() -> Unit,
 ) {
     val state = rememberLazyListState(initialFirstVisibleItemIndex = itemKeys.indexOf(anchor).coerceAtLeast(0))
+    val inSplitDetail = LocalInSplitDetailPane.current
     MyScaffold(
         backgroundColor = Color.Transparent,
         topBar = {
@@ -39,7 +41,11 @@ internal fun SettingsDetailPage(
                 title = {
                     Text(stringResource(title))
                 },
-                navigationIcon = { BackNavigationIcon(onBackPressed = { navigator.navigateUp() }) },
+                navigationIcon = {
+                    if (!inSplitDetail) {
+                        BackNavigationIcon(onBackPressed = { navigator.navigateUp() })
+                    }
+                },
             )
         },
     ) { padding ->

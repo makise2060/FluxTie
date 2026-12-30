@@ -24,6 +24,8 @@ import com.huanchengfly.tieba.post.R
 import com.huanchengfly.tieba.post.arch.emitGlobalEvent
 import com.huanchengfly.tieba.post.ui.common.anim.LocalReducedMotion
 import com.huanchengfly.tieba.post.ui.page.ProvideNavigator
+import com.huanchengfly.tieba.post.ui.page.destinations.HistoryPageDestination
+import com.huanchengfly.tieba.post.ui.page.main.adaptive.AdaptiveThreadSplitHost
 import com.huanchengfly.tieba.post.ui.page.history.list.HistoryListPage
 import com.huanchengfly.tieba.post.ui.page.history.list.HistoryListUiEvent
 import com.huanchengfly.tieba.post.ui.widgets.compose.BackNavigationIcon
@@ -74,6 +76,10 @@ fun HistoryPage(navigator: DestinationsNavigator) {
             }
         },
     )
+    AdaptiveThreadSplitHost(
+        navigator = navigator,
+        currentRoute = HistoryPageDestination,
+    ) {
     MyScaffold(
         backgroundColor = Color.Transparent,
         scaffoldState = scaffoldState,
@@ -99,6 +105,7 @@ fun HistoryPage(navigator: DestinationsNavigator) {
                 HistoryListPage(type = if (page == 0) HistoryUtil.TYPE_THREAD else HistoryUtil.TYPE_FORUM, searchQuery = query, onClearSearch = { query = "" })
             }
         }
+    }
     }
 }
 

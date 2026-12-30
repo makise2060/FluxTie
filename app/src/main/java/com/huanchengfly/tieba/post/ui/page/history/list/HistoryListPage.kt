@@ -39,6 +39,12 @@ import com.huanchengfly.tieba.post.ui.page.destinations.ForumPageDestination
 import com.huanchengfly.tieba.post.ui.page.destinations.ThreadPageDestination
 import com.huanchengfly.tieba.post.ui.page.thread.ThreadPageFrom
 import com.huanchengfly.tieba.post.ui.widgets.compose.Avatar
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.ui.Alignment
+import com.huanchengfly.tieba.post.ui.page.main.adaptive.ContentWidth
+import com.huanchengfly.tieba.post.ui.page.main.adaptive.SplitThreadRequest
+import com.huanchengfly.tieba.post.ui.page.main.adaptive.rememberOpenSplitThreadRequest
 import com.huanchengfly.tieba.post.ui.widgets.compose.Button
 import com.huanchengfly.tieba.post.ui.widgets.compose.EmptyIllustration
 import com.huanchengfly.tieba.post.ui.widgets.compose.EmptyState
@@ -82,11 +88,18 @@ fun HistoryListPage(
     val listState = rememberLazyListState()
     viewModel.onEvent<HistoryListUiEvent.Delete.Failure> { snackbar.showSnackbar(context.getString(R.string.delete_history_failure, it.errorMsg)) }
     viewModel.onEvent<HistoryListUiEvent.Delete.Success> { snackbar.showSnackbar(context.getString(R.string.delete_history_success)) }
+    val openSplitThread = rememberOpenSplitThreadRequest(navigator)
     fun open(info: History) {
         if (info.type == HistoryUtil.TYPE_FORUM) navigator.navigate(ForumPageDestination(info.data))
         else info.data.toLongOrNull()?.let { threadId ->
             val extra = info.extras?.fromJson<ThreadHistoryInfoBean>()
-            navigator.navigate(ThreadPageDestination(threadId, postId = extra?.pid?.toLongOrNull() ?: 0L, seeLz = extra?.isSeeLz ?: false, from = ThreadPageFrom.FROM_HISTORY))
+            openSplitThread(
+                SplitThreadRequest(
+                    threadId = threadId,
+                    postId = extra?.pid?.toLongOrNull() ?: 0L,
+                    seeLz = extra?.isSeeLz ?: false,
+                )
+            )
         }
     }
     StateScreen(
@@ -110,14 +123,26 @@ fun HistoryListPage(
             loadEnd = !hasMore,
             lazyListState = listState,
         ) {
-            MyLazyColumn(state = listState, contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                if (today.isNotEmpty()) {
-                    stickyHeader(key = "TodayHistoryHeader") { HistorySectionLabel(stringResource(R.string.title_history_today)) }
-                    items(today, key = { it.id }) { info -> HistoryItem(info, onClick = { open(info) }, onDelete = { viewModel.send(HistoryListUiIntent.Delete(info.id)) }) }
-                }
-                if (earlier.isNotEmpty()) {
-                    stickyHeader(key = "BeforeHistoryHeader") { HistorySectionLabel(stringResource(R.string.title_history_before)) }
-                    items(earlier, key = { it.id }) { info -> HistoryItem(info, onClick = { open(info) }, onDelete = { viewModel.send(HistoryListUiIntent.Delete(info.id)) }) }
+            Box(
+                modifier = Modifier.fillMaxSize(),
+                contentAlignment = Alignment.TopCenter,
+            ) {
+                MyLazyColumn(
+                    state = listState,
+                    modifier = Modifier
+                        .widthIn(max = ContentWidth.FeedSingle)
+                        .fillMaxSize(),
+                    contentPadding = PaddingValues(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    if (today.isNotEmpty()) {
+                        stickyHeader(key = "TodayHistoryHeader") { HistorySectionLabel(stringResource(R.string.title_history_today)) }
+                        items(today, key = { it.id }) { info -> HistoryItem(info, onClick = { open(info) }, onDelete = { viewModel.send(HistoryListUiIntent.Delete(info.id)) }) }
+                    }
+                    if (earlier.isNotEmpty()) {
+                        stickyHeader(key = "BeforeHistoryHeader") { HistorySectionLabel(stringResource(R.string.title_history_before)) }
+                        items(earlier, key = { it.id }) { info -> HistoryItem(info, onClick = { open(info) }, onDelete = { viewModel.send(HistoryListUiIntent.Delete(info.id)) }) }
+                    }
                 }
             }
         }

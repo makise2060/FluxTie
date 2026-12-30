@@ -99,7 +99,9 @@ import com.huanchengfly.tieba.post.toastShort
 import com.huanchengfly.tieba.post.ui.common.theme.compose.ExtendedTheme
 import com.huanchengfly.tieba.post.ui.page.LocalNavigator
 import com.huanchengfly.tieba.post.ui.page.ProvideNavigator
+import com.huanchengfly.tieba.post.ui.page.destinations.ForumPageDestination
 import com.huanchengfly.tieba.post.ui.page.destinations.ForumDetailPageDestination
+import com.huanchengfly.tieba.post.ui.page.main.adaptive.AdaptiveThreadSplitHost
 import com.huanchengfly.tieba.post.ui.page.destinations.ForumSearchPostPageDestination
 import com.huanchengfly.tieba.post.ui.page.destinations.ReplyPageDestination
 import com.huanchengfly.tieba.post.ui.page.forum.generaltablist.GeneralTabListPage
@@ -677,6 +679,10 @@ fun ForumPage(
                 }
             }
 
+            AdaptiveThreadSplitHost(
+                navigator = navigator,
+                currentRoute = ForumPageDestination,
+            ) {
             MyScaffold(
                 scaffoldState = scaffoldState,
                 backgroundColor = Color.Transparent,
@@ -1162,6 +1168,7 @@ fun ForumPage(
                         }
                     }
                 }
+            }
             }
         }
     }

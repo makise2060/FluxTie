@@ -55,6 +55,9 @@ import com.huanchengfly.tieba.post.ui.page.destinations.LoginPageDestination
 import com.huanchengfly.tieba.post.ui.page.destinations.SubPostsPageDestination
 import com.huanchengfly.tieba.post.ui.page.destinations.ThreadPageDestination
 import com.huanchengfly.tieba.post.ui.page.destinations.UserProfilePageDestination
+import com.huanchengfly.tieba.post.ui.page.main.adaptive.SplitThreadRequest
+import com.huanchengfly.tieba.post.ui.page.main.adaptive.rememberOpenSplitSubPosts
+import com.huanchengfly.tieba.post.ui.page.main.adaptive.rememberOpenSplitThreadRequest
 import com.huanchengfly.tieba.post.ui.page.main.LocalMainBottomInsets
 import com.huanchengfly.tieba.post.ui.widgets.compose.Avatar
 import com.huanchengfly.tieba.post.ui.widgets.compose.Button
@@ -167,6 +170,8 @@ fun LikesNotificationsPage(viewModel: LikesViewModel = hiltViewModel()) {
                     }
                     items(groups, key = { "like_" + uid + ":" + it.key.stableId }) { group ->
                         val item = group.participants.first()
+                        val openSplitThread = rememberOpenSplitThreadRequest(navigator)
+                        val openSplitSubPosts = rememberOpenSplitSubPosts(navigator)
                         LikeNotificationCard(
                             item = item.wrapImmutable(),
                             participants = group.participants,
@@ -174,14 +179,15 @@ fun LikesNotificationsPage(viewModel: LikesViewModel = hiltViewModel()) {
                                 val thread = item.thread_info ?: return@LikeNotificationCard
                                 val post = item.post_info ?: return@LikeNotificationCard
                                 if (item.type == 2) {
-                                    navigator.navigate(SubPostsPageDestination(
-                                        threadId = thread.id,
-                                        postId = post.quote_id.toLongOrNull() ?: 0L,
-                                        subPostId = post.id,
-                                        loadFromSubPost = true,
-                                    ))
+                                    openSplitSubPosts(
+                                        thread.id,
+                                        0L,
+                                        post.quote_id.toLongOrNull() ?: 0L,
+                                        post.id,
+                                        true,
+                                    )
                                 } else {
-                                    navigator.navigate(ThreadPageDestination(threadId = thread.id, postId = post.id))
+                                    openSplitThread(SplitThreadRequest(threadId = thread.id, postId = post.id))
                                 }
                             },
                             onUserClick = { userId -> navigator.navigate(UserProfilePageDestination(userId)) },

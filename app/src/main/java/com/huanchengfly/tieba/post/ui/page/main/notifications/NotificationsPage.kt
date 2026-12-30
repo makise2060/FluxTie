@@ -36,6 +36,8 @@ import com.huanchengfly.tieba.post.ui.common.windowsizeclass.WindowWidthSizeClas
 import com.huanchengfly.tieba.post.ui.page.LocalNavigator
 import com.huanchengfly.tieba.post.ui.page.ProvideNavigator
 import com.huanchengfly.tieba.post.ui.page.chat.ChatListPage
+import com.huanchengfly.tieba.post.ui.page.destinations.NotificationsPageDestination
+import com.huanchengfly.tieba.post.ui.page.main.adaptive.AdaptiveNotificationsSplitHost
 import com.huanchengfly.tieba.post.ui.page.main.notifications.list.LikesNotificationsPage
 import com.huanchengfly.tieba.post.ui.page.main.notifications.list.NotificationsListPage
 import com.huanchengfly.tieba.post.ui.page.main.notifications.list.NotificationsType
@@ -56,7 +58,11 @@ import kotlinx.coroutines.launch
 @Destination(deepLinks = [DeepLink(uriPattern = "tblite://notifications/{initialTab}")])
 @Composable
 fun NotificationsPage(navigator: DestinationsNavigator, initialTab: String = "reply") {
-    ProvideNavigator(navigator = navigator) { NotificationsPageContent(initialTab, showBack = true) }
+    ProvideNavigator(navigator = navigator) {
+        AdaptiveNotificationsSplitHost(navigator, NotificationsPageDestination) {
+            NotificationsPageContent(initialTab, showBack = true)
+        }
+    }
 }
 
 @Composable

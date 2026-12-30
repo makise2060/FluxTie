@@ -78,6 +78,7 @@ import com.huanchengfly.tieba.post.ui.common.theme.compose.TiebaLiteTheme
 import com.huanchengfly.tieba.post.ui.page.ProvideNavigator
 import com.huanchengfly.tieba.post.ui.page.destinations.SearchPageDestination
 import com.huanchengfly.tieba.post.ui.page.destinations.UserProfilePageDestination
+import com.huanchengfly.tieba.post.ui.page.main.adaptive.AdaptiveThreadSplitHost
 import com.huanchengfly.tieba.post.ui.page.search.forum.SearchForumPage
 import com.huanchengfly.tieba.post.ui.page.destinations.ForumSearchPostPageDestination
 import com.huanchengfly.tieba.post.ui.page.search.thread.SearchThreadPage
@@ -274,6 +275,10 @@ fun SearchPage(
         }
     }
     val pagerState = rememberPagerState { pages.size }
+    AdaptiveThreadSplitHost(
+        navigator = navigator,
+        currentRoute = SearchPageDestination,
+    ) {
     MyScaffold(
         topBar = {
             TopAppBarContainer(
@@ -375,6 +380,7 @@ fun SearchPage(
                 }
             }
         }
+    }
     }
 }
 

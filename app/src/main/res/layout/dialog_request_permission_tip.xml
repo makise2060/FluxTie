@@ -6,24 +6,26 @@
     android:layout_height="wrap_content"
     android:layout_margin="16dp"
     android:background="@drawable/bg_radius_16dp"
-    android:padding="16dp"
-    app:backgroundTint="@color/default_color_background">
+    android:paddingStart="16dp"
+    android:paddingTop="16dp"
+    android:paddingEnd="16dp"
+    android:paddingBottom="12dp"
+    app:backgroundTint="@color/default_color_card">
 
     <ImageView
         android:id="@+id/request_permission_tip_dialog_icon"
         android:layout_width="@dimen/size_avatar_small"
         android:layout_height="@dimen/size_avatar_small"
-        app:layout_constraintBottom_toBottomOf="parent"
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintTop_toTopOf="parent"
-        app:layout_constraintVertical_bias="0.0"
         app:srcCompat="@mipmap/ic_launcher_new_round" />
 
     <com.huanchengfly.tieba.post.ui.widgets.theme.TintTextView
         android:id="@+id/request_permission_tip_dialog_title"
         android:layout_width="0dp"
         android:layout_height="wrap_content"
-        android:layout_marginStart="8dp"
+        android:layout_marginStart="10dp"
+        android:textSize="15sp"
         android:textStyle="bold"
         app:layout_constraintBottom_toTopOf="@+id/request_permission_tip_dialog_message"
         app:layout_constraintEnd_toEndOf="parent"
@@ -40,12 +42,67 @@
         android:layout_height="wrap_content"
         android:layout_marginTop="4dp"
         android:textSize="12sp"
-        app:layout_constraintBottom_toBottomOf="@+id/request_permission_tip_dialog_icon"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintHorizontal_bias="0.0"
         app:layout_constraintStart_toStartOf="@+id/request_permission_tip_dialog_title"
         app:layout_constraintTop_toBottomOf="@+id/request_permission_tip_dialog_title"
         app:tint="@color/default_color_text_secondary"
         tools:text="授权后，将用于保存图片" />
+
+    <androidx.constraintlayout.widget.Barrier
+        android:id="@+id/request_permission_tip_dialog_header_barrier"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        app:barrierDirection="bottom"
+        app:constraint_referenced_ids="request_permission_tip_dialog_icon,request_permission_tip_dialog_message" />
+
+    <LinearLayout
+        android:id="@+id/request_permission_tip_dialog_actions"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="12dp"
+        android:gravity="end|center_vertical"
+        android:orientation="horizontal"
+        app:layout_constraintBottom_toBottomOf="parent"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toBottomOf="@+id/request_permission_tip_dialog_header_barrier">
+
+        <com.huanchengfly.tieba.post.ui.widgets.theme.TintTextView
+            android:id="@+id/request_permission_tip_dialog_cancel"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:background="?android:attr/selectableItemBackgroundBorderless"
+            android:clickable="true"
+            android:focusable="true"
+            android:minWidth="48dp"
+            android:minHeight="36dp"
+            android:gravity="center"
+            android:paddingHorizontal="14dp"
+            android:paddingVertical="8dp"
+            android:text="@string/button_cancel"
+            android:textSize="14sp"
+            android:textStyle="bold"
+            app:tint="@color/default_color_text_secondary" />
+
+        <com.huanchengfly.tieba.post.ui.widgets.theme.TintTextView
+            android:id="@+id/request_permission_tip_dialog_confirm"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="8dp"
+            android:background="?android:attr/selectableItemBackgroundBorderless"
+            android:clickable="true"
+            android:focusable="true"
+            android:minWidth="48dp"
+            android:minHeight="36dp"
+            android:gravity="center"
+            android:paddingHorizontal="14dp"
+            android:paddingVertical="8dp"
+            android:text="@string/button_request_grant"
+            android:textSize="14sp"
+            android:textStyle="bold"
+            app:tint="@color/default_color_primary" />
+
+    </LinearLayout>
 
 </com.huanchengfly.tieba.post.ui.widgets.theme.TintConstraintLayout>

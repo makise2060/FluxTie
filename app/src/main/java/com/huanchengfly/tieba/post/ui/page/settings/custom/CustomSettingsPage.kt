@@ -18,15 +18,20 @@ import androidx.compose.material.icons.rounded.TabletMac
 import androidx.compose.material.icons.rounded.Tonality
 import androidx.compose.material.icons.rounded.VerticalAlignTop
 import androidx.compose.material.icons.rounded.ViewColumn
+import androidx.compose.material.icons.rounded.ViewSidebar
 import androidx.compose.material.icons.rounded.ViewStream
+import com.huanchengfly.tieba.post.ui.page.main.adaptive.rememberAdaptiveLargeScreenNav
 import com.huanchengfly.tieba.post.ui.page.main.adaptive.rememberAdaptiveThreadSplitMode
 import com.huanchengfly.tieba.post.utils.FEED_DENSITY_AUTO
 import com.huanchengfly.tieba.post.utils.FEED_DENSITY_GRID
 import com.huanchengfly.tieba.post.utils.FEED_DENSITY_SINGLE
 import com.huanchengfly.tieba.post.utils.KEY_ADAPTIVE_FEED_DENSITY
+import com.huanchengfly.tieba.post.utils.KEY_ADAPTIVE_LARGE_SCREEN_NAV
 import com.huanchengfly.tieba.post.utils.KEY_ADAPTIVE_SPLIT_ENABLED
 import com.huanchengfly.tieba.post.utils.KEY_ADAPTIVE_THREAD_REPLY_SINGLE_COLUMN
 import com.huanchengfly.tieba.post.utils.KEY_ADAPTIVE_THREAD_SPLIT_MODE
+import com.huanchengfly.tieba.post.utils.LARGE_SCREEN_NAV_BOTTOM_DOCK
+import com.huanchengfly.tieba.post.utils.LARGE_SCREEN_NAV_SIDE_RAIL
 import com.huanchengfly.tieba.post.utils.THREAD_SPLIT_MODE_READING_COLUMN
 import com.huanchengfly.tieba.post.utils.THREAD_SPLIT_MODE_SPLIT
 import androidx.compose.runtime.Composable
@@ -216,64 +221,7 @@ fun CustomSettingsPage(navigator: DestinationsNavigator, anchor: String = "") {
             }
         }
         item(key = "adaptive") {
-            val threadSplitMode = rememberAdaptiveThreadSplitMode()
-            val feedDensity by context.dataStore.collectPreferenceAsState(
-                stringPreferencesKey(KEY_ADAPTIVE_FEED_DENSITY),
-                FEED_DENSITY_AUTO,
-            )
-            val adaptiveScope = rememberCoroutineScope()
-            Column {
-                SectionLabel(text = stringResource(R.string.settings_large_screen_section))
-                AppearanceCard {
-                    SwitchSettingRow(
-                        icon = Icons.Rounded.TabletMac,
-                        title = stringResource(R.string.settings_adaptive_split_title),
-                        summary = stringResource(R.string.settings_adaptive_split_summary),
-                        key = KEY_ADAPTIVE_SPLIT_ENABLED,
-                        defaultValue = true,
-                    )
-                    CardDivider()
-                    ChoiceSettingRow(
-                        icon = Icons.Rounded.Splitscreen,
-                        title = stringResource(R.string.settings_adaptive_thread_layout_title),
-                        entries = mapOf(
-                            THREAD_SPLIT_MODE_SPLIT to stringResource(R.string.settings_adaptive_thread_layout_split),
-                            THREAD_SPLIT_MODE_READING_COLUMN to stringResource(R.string.settings_adaptive_thread_layout_single),
-                        ),
-                        selected = threadSplitMode,
-                        onSelect = { selected ->
-                            adaptiveScope.launch {
-                                context.dataStore.putString(KEY_ADAPTIVE_THREAD_SPLIT_MODE, selected)
-                            }
-                        },
-                    )
-                    CardDivider()
-                    SwitchSettingRow(
-                        icon = Icons.Rounded.ViewStream,
-                        title = stringResource(R.string.settings_adaptive_reply_single_title),
-                        summary = stringResource(R.string.settings_adaptive_reply_single_summary),
-                        key = KEY_ADAPTIVE_THREAD_REPLY_SINGLE_COLUMN,
-                        defaultValue = false,
-                        enabled = threadSplitMode == THREAD_SPLIT_MODE_SPLIT,
-                    )
-                    CardDivider()
-                    ChoiceSettingRow(
-                        icon = Icons.Rounded.ViewColumn,
-                        title = stringResource(R.string.settings_adaptive_feed_density_title),
-                        entries = mapOf(
-                            FEED_DENSITY_AUTO to stringResource(R.string.settings_adaptive_feed_density_auto),
-                            FEED_DENSITY_SINGLE to stringResource(R.string.settings_adaptive_feed_density_single),
-                            FEED_DENSITY_GRID to stringResource(R.string.settings_adaptive_feed_density_grid),
-                        ),
-                        selected = feedDensity,
-                        onSelect = { selected ->
-                            adaptiveScope.launch {
-                                context.dataStore.putString(KEY_ADAPTIVE_FEED_DENSITY, selected)
-                            }
-                        },
-                    )
-                }
-            }
+            AdaptiveLayoutVisualSection()
         }
         item(key = "motion") {
             Column {

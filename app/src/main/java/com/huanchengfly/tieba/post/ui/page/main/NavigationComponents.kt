@@ -28,6 +28,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectableGroup
@@ -579,6 +580,177 @@ fun FloatingGlassNavigationRail(
     }
 }
 
+/**
+ * 经典非液态普通侧边导航栏（当用户关闭「悬浮导航栏/液态玻璃」样式时在横屏/大屏启用）：
+ * - 贴左缘实心底色 + 细腻右侧 hairline 分割线，不启用模糊/折射着色器；
+ * - 同样保持紧凑无字（手机横屏）与带字垂直居中（平板/大折叠）的舒适握持排布与挖孔避让。
+ */
+@OptIn(ExperimentalAnimationGraphicsApi::class)
+@Composable
+fun ClassicNavigationRail(
+    currentPosition: Int,
+    onChangePosition: (position: Int) -> Unit,
+    onReselected: (position: Int) -> Unit,
+    navigationItems: ImmutableList<NavigationItem>,
+    compact: Boolean,
+    onSearchClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    themeColors: ExtendedColors = ExtendedTheme.colors,
+) {
+    val haptic = LocalHapticFeedback.current
+    val railWidth = if (compact) 64.dp else 80.dp
+    val itemWidth = if (compact) 48.dp else 64.dp
+    val itemHeight = if (compact) 44.dp else 54.dp
+    val indicatorShape = remember(compact) { RoundedCornerShape(if (compact) 16.dp else 18.dp) }
+    val searchSize = if (compact) 44.dp else 48.dp
+
+    Row(
+        modifier = modifier
+            .fillMaxHeight()
+            .background(Color.Transparent)
+            .windowInsetsPadding(
+                WindowInsets.displayCutout.only(WindowInsetsSides.Start + WindowInsetsSides.Vertical)
+            )
+            .statusBarsPadding()
+            .navigationBarsPadding(),
+    ) {
+        Column(
+            modifier = Modifier
+                .width(railWidth)
+                .fillMaxHeight()
+                .padding(vertical = if (compact) 8.dp else 12.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            if (!compact) {
+                Box(
+                    modifier = Modifier.size(44.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    AccountNavIcon(spacer = false, size = Sizes.Small)
+                }
+            }
+
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .verticalScroll(rememberScrollState())
+                    .selectableGroup(),
+                verticalArrangement = Arrangement.spacedBy(if (compact) 6.dp else 8.dp, Alignment.CenterVertically),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                if (compact) {
+                    Box(
+                        modifier = Modifier.size(40.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        AccountNavIcon(spacer = false, size = Sizes.Small)
+                    }
+                }
+
+                navigationItems.fastForEachIndexed { index, navigationItem ->
+                    val selected = index == currentPosition
+                    val title = navigationItem.title(selected)
+                    val contentColor = if (selected) themeColors.primary else themeColors.unselected
+                    val indicatorColor = if (selected) {
+                        themeColors.primary.copy(alpha = if (themeColors.isNightMode) 0.22f else 0.14f)
+                    } else {
+                        Color.Transparent
+                    }
+                    Box(
+                        modifier = Modifier
+                            .width(itemWidth)
+                            .height(itemHeight)
+                            .clip(indicatorShape)
+                            .background(indicatorColor)
+                            .clickable(
+                                interactionSource = remember { MutableInteractionSource() },
+                                indication = null,
+                            ) {
+                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                if (selected) {
+                                    onReselected(index)
+                                } else {
+                                    onChangePosition(index)
+                                }
+                                navigationItem.onClick?.invoke()
+                            }
+                            .semantics(mergeDescendants = true) {
+                                this.selected = selected
+                                role = Role.Tab
+                            },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        CompositionLocalProvider(LocalContentColor provides contentColor) {
+                            Column(
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterVertically),
+                            ) {
+                                Box {
+                                    NavigationItemIcon(
+                                        item = navigationItem,
+                                        selected = selected,
+                                        contentDescription = title,
+                                        modifier = Modifier.size(22.dp),
+                                    )
+                                    if (navigationItem.badge) {
+                                        Text(
+                                            textAlign = TextAlign.Center,
+                                            fontSize = 9.sp,
+                                            color = themeColors.onPrimary,
+                                            text = navigationItem.badgeText ?: "",
+                                            modifier = Modifier
+                                                .size(14.dp)
+                                                .clip(CircleShape)
+                                                .align(Alignment.TopEnd)
+                                                .background(
+                                                    color = themeColors.primary,
+                                                    shape = CircleShape,
+                                                ),
+                                        )
+                                    }
+                                }
+                                if (!compact) {
+                                    Text(
+                                        text = title,
+                                        fontSize = 11.sp,
+                                        lineHeight = 13.sp,
+                                        fontWeight = if (selected) FontWeight.Medium else FontWeight.Normal,
+                                        maxLines = 1,
+                                        softWrap = false,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+
+                Spacer(Modifier.height(if (compact) 2.dp else 6.dp))
+
+                Box(
+                    modifier = Modifier
+                        .size(searchSize)
+                        .clip(CircleShape)
+                        .background(themeColors.chip)
+                        .clickable {
+                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            onSearchClick()
+                        }
+                        .semantics { role = Role.Button },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Search,
+                        contentDescription = stringResource(R.string.title_search),
+                        tint = themeColors.text,
+                        modifier = Modifier.size(21.dp),
+                    )
+                }
+            }
+        }
+    }
+}
+
 @OptIn(ExperimentalAnimationGraphicsApi::class)
 @Composable
 fun NavigationRail(
@@ -588,15 +760,28 @@ fun NavigationRail(
     navigationItems: ImmutableList<NavigationItem>,
     navigationContentPosition: MainNavigationContentPosition,
     onSearchClick: () -> Unit,
+    useLiquidGlass: Boolean = true,
 ) {
-    FloatingGlassNavigationRail(
-        currentPosition = currentPosition,
-        onChangePosition = onChangePosition,
-        onReselected = onReselected,
-        navigationItems = navigationItems,
-        compact = navigationContentPosition == MainNavigationContentPosition.TOP,
-        onSearchClick = onSearchClick,
-    )
+    val compact = navigationContentPosition == MainNavigationContentPosition.TOP
+    if (useLiquidGlass) {
+        FloatingGlassNavigationRail(
+            currentPosition = currentPosition,
+            onChangePosition = onChangePosition,
+            onReselected = onReselected,
+            navigationItems = navigationItems,
+            compact = compact,
+            onSearchClick = onSearchClick,
+        )
+    } else {
+        ClassicNavigationRail(
+            currentPosition = currentPosition,
+            onChangePosition = onChangePosition,
+            onReselected = onReselected,
+            navigationItems = navigationItems,
+            compact = compact,
+            onSearchClick = onSearchClick,
+        )
+    }
 }
 
 @Composable
@@ -622,8 +807,20 @@ fun BottomNavigation(
     navigationItems: ImmutableList<NavigationItem>,
     themeColors: ExtendedColors = ExtendedTheme.colors,
 ) {
-    Column(modifier = Modifier.navigationBarsPadding()) {
-        BottomNavigation(backgroundColor = themeColors.bottomBar, elevation = 0.dp) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(themeColors.bottomBar)
+            .navigationBarsPadding(),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        BottomNavigation(
+            backgroundColor = themeColors.bottomBar,
+            elevation = 0.dp,
+            modifier = Modifier
+                .widthIn(max = 560.dp)
+                .fillMaxWidth(),
+        ) {
             navigationItems.fastForEachIndexed { index, navigationItem ->
                 val selected = index == currentPosition
                 BottomNavigationItem(

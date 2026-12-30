@@ -30,10 +30,14 @@ import kotlin.reflect.KProperty
 
 internal const val REPLY_SEND_INTERVAL_KEY = "reply_send_interval_seconds"
 internal const val KEY_ADAPTIVE_SPLIT_ENABLED = "adaptive_split_enabled"
+internal const val KEY_ADAPTIVE_LARGE_SCREEN_NAV = "adaptive_large_screen_nav"
 internal const val KEY_ADAPTIVE_THREAD_SPLIT_MODE = "adaptive_thread_split_mode"
 internal const val KEY_ADAPTIVE_THREAD_REPLY_SINGLE_COLUMN = "adaptive_thread_reply_single_column"
 internal const val KEY_ADAPTIVE_FEED_DENSITY = "adaptive_feed_density"
 internal const val KEY_ADAPTIVE_LIST_PANE_WIDTH = "adaptive_list_pane_width"
+
+internal const val LARGE_SCREEN_NAV_BOTTOM_DOCK = "bottom_dock"
+internal const val LARGE_SCREEN_NAV_SIDE_RAIL = "side_rail"
 
 internal const val THREAD_SPLIT_MODE_SPLIT = "split"
 internal const val THREAD_SPLIT_MODE_READING_COLUMN = "reading_column"
@@ -222,6 +226,10 @@ open class AppPreferencesUtils private constructor(ctx: Context) {
     var adaptiveSplitEnabled by DataStoreDelegates.boolean(
         defaultValue = true,
         key = KEY_ADAPTIVE_SPLIT_ENABLED
+    )
+    var adaptiveLargeScreenNav by DataStoreDelegates.string(
+        defaultValue = LARGE_SCREEN_NAV_BOTTOM_DOCK,
+        key = KEY_ADAPTIVE_LARGE_SCREEN_NAV
     )
     var adaptiveThreadSplitMode by DataStoreDelegates.string(
         defaultValue = THREAD_SPLIT_MODE_SPLIT,

@@ -9,6 +9,8 @@ import com.huanchengfly.tieba.post.ui.utils.MainNavigationType
 import com.huanchengfly.tieba.post.utils.FEED_DENSITY_AUTO
 import com.huanchengfly.tieba.post.utils.FEED_DENSITY_GRID
 import com.huanchengfly.tieba.post.utils.FEED_DENSITY_SINGLE
+import com.huanchengfly.tieba.post.utils.LARGE_SCREEN_NAV_BOTTOM_DOCK
+import com.huanchengfly.tieba.post.utils.LARGE_SCREEN_NAV_SIDE_RAIL
 import com.huanchengfly.tieba.post.utils.THREAD_SPLIT_MODE_READING_COLUMN
 import com.huanchengfly.tieba.post.utils.THREAD_SPLIT_MODE_SPLIT
 import org.junit.Assert.assertEquals
@@ -39,21 +41,28 @@ class AdaptiveLayoutPolicyTest {
     fun resolvesTabletPortraitLandscapeAndFoldableBook() {
         val tabletPortrait = resolveAdaptiveSpec(WindowSizeClass.forContent(DpSize(720.dp, 1080.dp)))
         assertEquals(AdaptiveViewport.MediumTablet, tabletPortrait.viewport)
-        assertEquals(MainNavigationType.NAVIGATION_RAIL, tabletPortrait.navigationType)
+        assertEquals(MainNavigationType.BOTTOM_NAVIGATION, tabletPortrait.navigationType)
         assertFalse(tabletPortrait.compactRail)
         assertFalse(tabletPortrait.allowSplitPane)
         assertTrue(tabletPortrait.allowFormSheet)
 
         val tabletLandscape = resolveAdaptiveSpec(WindowSizeClass.forContent(DpSize(1080.dp, 720.dp)))
         assertEquals(AdaptiveViewport.ExpandedTablet, tabletLandscape.viewport)
-        assertEquals(MainNavigationType.NAVIGATION_RAIL, tabletLandscape.navigationType)
+        assertEquals(MainNavigationType.BOTTOM_NAVIGATION, tabletLandscape.navigationType)
         assertFalse(tabletLandscape.compactRail)
         assertTrue(tabletLandscape.allowSplitPane)
         assertTrue(tabletLandscape.allowFormSheet)
 
+        val tabletRail = resolveAdaptiveSpec(
+            WindowSizeClass.forContent(DpSize(1080.dp, 720.dp)),
+            largeScreenNav = LARGE_SCREEN_NAV_SIDE_RAIL,
+        )
+        assertEquals(MainNavigationType.NAVIGATION_RAIL, tabletRail.navigationType)
+
         val foldableBook = resolveAdaptiveSpec(
             WindowSizeClass.forContent(DpSize(840.dp, 720.dp)),
             DevicePosture.BookPosture(Rect(410, 0, 430, 720)),
+            largeScreenNav = LARGE_SCREEN_NAV_BOTTOM_DOCK,
         )
         assertEquals(AdaptiveViewport.FoldableBook, foldableBook.viewport)
         assertTrue(foldableBook.allowSplitPane)
@@ -80,14 +89,20 @@ class AdaptiveLayoutPolicyTest {
 
     @Test
     fun computesFeedAndForumColumnsWithNarrowAndSplitGuards() {
-        assertEquals(1, adaptiveFeedColumns(412f, isHeightCompact = false))
-        assertEquals(1, adaptiveFeedColumns(900f, isHeightCompact = true))
-        assertEquals(1, adaptiveFeedColumns(750f, isHeightCompact = false, inSplitPane = true))
-        assertEquals(2, adaptiveFeedColumns(720f, isHeightCompact = false, densityPref = FEED_DENSITY_AUTO))
-        assertEquals(3, adaptiveFeedColumns(1080f, isHeightCompact = false, densityPref = FEED_DENSITY_AUTO))
-        assertEquals(1, adaptiveFeedColumns(1080f, isHeightCompact = false, densityPref = FEED_DENSITY_SINGLE))
-        assertEquals(2, adaptiveFeedColumns(960f, isHeightCompact = false, densityPref = FEED_DENSITY_GRID))
-        assertEquals(3, adaptiveFeedColumns(1100f, isHeightCompact = false, densityPref = FEED_DENSITY_GRID))
+        // 手机竖屏、手机横屏矮窗、平板竖屏旋转、双栏左窗均必须回落 1 列默认模式
+        assertEquals(1, adaptiveFeedColumns(412f, 915f))
+        assertEquals(1, adaptiveFeedColumns(915f, 412f))
+        assertEquals(1, adaptiveFeedColumns(760f, 1216f, densityPref = FEED_DENSITY_AUTO))
+        assertEquals(1, adaptiveFeedColumns(760f, 1216f, densityPref = FEED_DENSITY_GRID))
+        assertEquals(1, adaptiveFeedColumns(1120f, 760f, inSplitPane = true))
+
+        // 平板/折叠屏横屏启用多列瀑布流（MuMu 1067x600dp、Y700 四代 1216x760dp 均为 3 列，小横屏为 2 列）
+        assertEquals(2, adaptiveFeedColumns(900f, 600f, densityPref = FEED_DENSITY_AUTO))
+        assertEquals(3, adaptiveFeedColumns(1067f, 600f, densityPref = FEED_DENSITY_AUTO))
+        assertEquals(3, adaptiveFeedColumns(1216f, 760f, densityPref = FEED_DENSITY_AUTO))
+        assertEquals(1, adaptiveFeedColumns(1124f, 761f, densityPref = FEED_DENSITY_SINGLE))
+        assertEquals(3, adaptiveFeedColumns(960f, 640f, densityPref = FEED_DENSITY_GRID))
+        assertEquals(4, adaptiveFeedColumns(1280f, 800f, densityPref = FEED_DENSITY_GRID))
 
         assertEquals(1, adaptiveForumGridColumns(412f, largeText = true))
         assertEquals(2, adaptiveForumGridColumns(380f, largeText = false))
@@ -101,10 +116,15 @@ class AdaptiveLayoutPolicyTest {
         assertFalse(adaptiveThreadSplitLayout(1200f, 800f, mode = THREAD_SPLIT_MODE_READING_COLUMN).split)
         assertFalse(adaptiveThreadSplitLayout(1200f, 800f, inSplitDetailPane = true).split)
 
+        val mumuSplit = adaptiveThreadSplitLayout(1067f, 600f, mode = THREAD_SPLIT_MODE_SPLIT, replySingleColumn = false)
+        assertTrue(mumuSplit.split)
+        assertEquals(2, mumuSplit.replyColumns)
+        assertTrue(mumuSplit.leftWidthDp in 320f..430f)
+
         val tabletDefault = adaptiveThreadSplitLayout(1200f, 800f, mode = THREAD_SPLIT_MODE_SPLIT, replySingleColumn = false)
         assertTrue(tabletDefault.split)
         assertEquals(2, tabletDefault.replyColumns)
-        assertTrue(tabletDefault.leftWidthDp in 340f..440f)
+        assertTrue(tabletDefault.leftWidthDp in 320f..430f)
 
         val tabletSingle = adaptiveThreadSplitLayout(1200f, 800f, mode = THREAD_SPLIT_MODE_SPLIT, replySingleColumn = true)
         assertTrue(tabletSingle.split)

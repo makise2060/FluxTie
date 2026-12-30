@@ -18,10 +18,13 @@ import com.huanchengfly.tieba.post.utils.FEED_DENSITY_AUTO
 import com.huanchengfly.tieba.post.utils.FEED_DENSITY_GRID
 import com.huanchengfly.tieba.post.utils.FEED_DENSITY_SINGLE
 import com.huanchengfly.tieba.post.utils.KEY_ADAPTIVE_FEED_DENSITY
+import com.huanchengfly.tieba.post.utils.KEY_ADAPTIVE_LARGE_SCREEN_NAV
 import com.huanchengfly.tieba.post.utils.KEY_ADAPTIVE_LIST_PANE_WIDTH
 import com.huanchengfly.tieba.post.utils.KEY_ADAPTIVE_SPLIT_ENABLED
 import com.huanchengfly.tieba.post.utils.KEY_ADAPTIVE_THREAD_REPLY_SINGLE_COLUMN
 import com.huanchengfly.tieba.post.utils.KEY_ADAPTIVE_THREAD_SPLIT_MODE
+import com.huanchengfly.tieba.post.utils.LARGE_SCREEN_NAV_BOTTOM_DOCK
+import com.huanchengfly.tieba.post.utils.LARGE_SCREEN_NAV_SIDE_RAIL
 import com.huanchengfly.tieba.post.utils.THREAD_SPLIT_MODE_READING_COLUMN
 import com.huanchengfly.tieba.post.utils.THREAD_SPLIT_MODE_SPLIT
 import com.huanchengfly.tieba.post.utils.appPreferences
@@ -96,9 +99,15 @@ data class AdaptiveSpec(
 fun resolveAdaptiveSpec(
     windowSizeClass: WindowSizeClass,
     posture: DevicePosture = DevicePosture.NormalPosture,
+    largeScreenNav: String = LARGE_SCREEN_NAV_BOTTOM_DOCK,
 ): AdaptiveSpec {
     val w = windowSizeClass.widthSizeClass
     val h = windowSizeClass.heightSizeClass
+    val preferredLargeNav = if (largeScreenNav == LARGE_SCREEN_NAV_SIDE_RAIL) {
+        MainNavigationType.NAVIGATION_RAIL
+    } else {
+        MainNavigationType.BOTTOM_NAVIGATION
+    }
 
     if (posture is DevicePosture.BookPosture &&
         w != WindowWidthSizeClass.Compact &&
@@ -106,7 +115,7 @@ fun resolveAdaptiveSpec(
     ) {
         return AdaptiveSpec(
             viewport = AdaptiveViewport.FoldableBook,
-            navigationType = MainNavigationType.NAVIGATION_RAIL,
+            navigationType = preferredLargeNav,
             compactRail = w == WindowWidthSizeClass.Medium,
             allowSplitPane = true,
             allowFormSheet = true,
@@ -139,7 +148,7 @@ fun resolveAdaptiveSpec(
     if (w == WindowWidthSizeClass.Medium) {
         return AdaptiveSpec(
             viewport = AdaptiveViewport.MediumTablet,
-            navigationType = MainNavigationType.NAVIGATION_RAIL,
+            navigationType = preferredLargeNav,
             compactRail = false,
             allowSplitPane = false,
             allowFormSheet = true,
@@ -149,7 +158,7 @@ fun resolveAdaptiveSpec(
 
     return AdaptiveSpec(
         viewport = AdaptiveViewport.ExpandedTablet,
-        navigationType = MainNavigationType.NAVIGATION_RAIL,
+        navigationType = preferredLargeNav,
         compactRail = false,
         allowSplitPane = true,
         allowFormSheet = true,
@@ -158,34 +167,54 @@ fun resolveAdaptiveSpec(
 }
 
 /**
- * 统一信息流网格列数计算真源（借鉴 TiebaPura 窄窗闸门 + Oolong 双栏左窗自适应）：
- * - 窄窗 (<600dp)、矮窗（手机横屏）或位于主从双栏左栏时恒为 1 列；
- * - 平板竖屏 (600..839dp) 默认 2 列，平板横屏全屏流 (>=840dp) 默认 3 列；
- * - 支持用户偏好切换（auto / single / grid）。
+ * 统一信息流瀑布流列数计算真源（全面对标 TiebaPura 满宽横屏瀑布流 + 竖屏/窄窗单列闸门）：
+ * - 竖屏（宽 <= 高）、窄窗（< 600dp）、手机横屏矮窗（高 < 480dp）或双栏窄窗内，恒返回 1 列（默认单列）；
+ * - 平板 / 折叠屏横屏（宽 > 高 && 宽 >= 600dp && 高 >= 480dp）下：
+ *   - 选「舒适单列」时返回 1 列；
+ *   - 「自动」：>= 960dp 返回 3 列（MuMu 1067dp、Y700 四代 1216dp 均 3 列），600..959dp 返回 2 列；
+ *   - 「多列网格」：>= 1280dp 返回 4 列，>= 880dp 返回 3 列，其余 2 列。
  */
 fun adaptiveFeedColumns(
     availableWidthDp: Float,
-    isHeightCompact: Boolean,
+    availableHeightDp: Float,
     densityPref: String = FEED_DENSITY_AUTO,
     inSplitPane: Boolean = false,
 ): Int {
-    if (inSplitPane || isHeightCompact || !availableWidthDp.isFinite() || availableWidthDp < 600f) {
+    if (
+        inSplitPane ||
+        !availableWidthDp.isFinite() ||
+        !availableHeightDp.isFinite() ||
+        availableHeightDp < 480f ||
+        availableWidthDp < 600f ||
+        availableWidthDp <= availableHeightDp
+    ) {
         return 1
     }
     return when (densityPref) {
         FEED_DENSITY_SINGLE -> 1
         FEED_DENSITY_GRID -> when {
-            availableWidthDp >= 1080f -> 3
-            availableWidthDp >= 600f -> 2
-            else -> 1
+            availableWidthDp >= 1280f -> 4
+            availableWidthDp >= 880f -> 3
+            else -> 2
         }
         else -> when {
-            availableWidthDp >= 900f -> 3
-            availableWidthDp >= 600f -> 2
-            else -> 1
+            availableWidthDp >= 960f -> 3
+            else -> 2
         }
     }
 }
+
+fun adaptiveFeedColumns(
+    availableWidthDp: Float,
+    isHeightCompact: Boolean,
+    densityPref: String = FEED_DENSITY_AUTO,
+    inSplitPane: Boolean = false,
+): Int = adaptiveFeedColumns(
+    availableWidthDp = availableWidthDp,
+    availableHeightDp = if (isHeightCompact) 400f else 720f,
+    densityPref = densityPref,
+    inSplitPane = inSplitPane,
+)
 
 /**
  * 首页「我的吧」网格动态列数（借鉴 Oolong ForumGridCells，并兼容无障碍大字号单列回落）：
@@ -257,12 +286,12 @@ fun adaptiveThreadSplitLayout(
     val leftWidth = if (replySingleColumn) {
         (usable * 0.48f).coerceIn(360f, 520f)
     } else {
-        (usable * 0.37f).coerceIn(340f, 440f)
+        (usable * 0.34f).coerceIn(320f, 430f)
     }
     val rightWidth = (usable - leftWidth).coerceAtLeast(380f)
     val replyCols = if (replySingleColumn) {
         1
-    } else if (rightWidth >= 660f) {
+    } else if (rightWidth >= 560f) {
         2
     } else {
         1
@@ -274,6 +303,16 @@ fun adaptiveThreadSplitLayout(
         gapDp = gap,
         replyColumns = replyCols,
     )
+}
+
+@Composable
+fun rememberAdaptiveLargeScreenNav(): String {
+    val context = LocalContext.current
+    val nav by rememberPreferenceAsState(
+        key = stringPreferencesKey(KEY_ADAPTIVE_LARGE_SCREEN_NAV),
+        defaultValue = context.appPreferences.adaptiveLargeScreenNav ?: LARGE_SCREEN_NAV_BOTTOM_DOCK,
+    )
+    return nav
 }
 
 @Composable

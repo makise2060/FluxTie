@@ -2,13 +2,18 @@ package com.huanchengfly.tieba.post.ui.page.main.adaptive
 
 import androidx.annotation.StringRes
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -182,6 +187,7 @@ internal fun AdaptiveSplitHost(
     onCollapseToSinglePane: () -> Unit,
     @StringRes emptyPromptRes: Int = R.string.adaptive_reader_prompt,
     detailKey: Any = Unit,
+    expandListWhenNoDetail: Boolean = false,
     listContent: @Composable (isSplit: Boolean) -> Unit,
     detailContent: @Composable () -> Unit,
 ) {
@@ -252,8 +258,11 @@ internal fun AdaptiveSplitHost(
             onBack = onCloseDetail,
         )
 
+        val listExpandedFull = plan.split && expandListWhenNoDetail && !hasDetail
+        val fullAvailableWidth = (viewportWidth - plan.leadingSpace).coerceAtLeast(1f)
         val targetShownListWidth = when {
             !plan.split -> plan.listWidth
+            listExpandedFull -> fullAvailableWidth
             isDragging -> dragWidthDp.coerceIn(0f, plan.maxListWidth)
             listCollapsed && hasDetail -> 0f
             else -> plan.listWidth
@@ -263,16 +272,21 @@ internal fun AdaptiveSplitHost(
             animationSpec = if (isDragging || reducedMotion) {
                 snap()
             } else {
-                tween(MotionTokens.DurationNormal, easing = MotionTokens.EasingStandard)
+                spring(
+                    dampingRatio = 0.88f,
+                    stiffness = 380f,
+                )
             },
             label = "splitListWidth",
         )
 
         val stableListWidthDp = plan.listWidth.coerceAtLeast(1f)
         val shownListWidthFloat = animatedShownListWidth.value
-        val activeGapDp = if (!plan.split) 0f else if (shownListWidthFloat <= 1f) 0f else plan.gap
+        val showDetailPane = plan.split && (!expandListWhenNoDetail || hasDetail)
+        val activeGapDp = if (!showDetailPane) 0f else if (shownListWidthFloat <= 1f || shownListWidthFloat >= fullAvailableWidth - 1f) 0f else plan.gap
         val detailWidthFloat = (viewportWidth - plan.leadingSpace - shownListWidthFloat - activeGapDp)
             .coerceAtLeast(0f)
+        val listActivelySplitNarrow = plan.split && (!expandListWhenNoDetail || hasDetail)
 
         Box(modifier = Modifier.fillMaxSize()) {
             Row(modifier = Modifier.fillMaxSize()) {
@@ -280,28 +294,37 @@ internal fun AdaptiveSplitHost(
                     Spacer(Modifier.width(plan.leadingSpace.dp))
                 }
 
-                // 左侧列表窗格：折叠时保持稳定内容宽仅做位移滑出，杜绝文字重排抖动
+                // 左侧列表窗格：
+                // - 未选帖且允许满宽时，跟随槽位动态舒展以支持横屏多列瀑布流；
+                // - 展开双栏后左滑折叠时，保持稳定内容宽仅做位移滑出，杜绝文字重排抖动。
                 if (!plan.split || shownListWidthFloat > 0.5f) {
                     val slotWidth = if (plan.split) animatedShownListWidth else plan.listWidth.dp
+                    val isCollapsingSlide = plan.split && hasDetail && shownListWidthFloat < stableListWidthDp
+                    val contentWidthDp = when {
+                        !plan.split -> plan.listWidth
+                        isCollapsingSlide -> stableListWidthDp
+                        else -> shownListWidthFloat.coerceAtLeast(stableListWidthDp)
+                    }
                     Box(
                         modifier = Modifier
                             .width(slotWidth)
                             .fillMaxHeight()
                             .clipToBounds()
                     ) {
-                        val slideOffsetPx = if (plan.split) {
+                        val slideOffsetPx = if (isCollapsingSlide) {
                             ((shownListWidthFloat - stableListWidthDp) * density).roundToInt()
                         } else 0
                         Box(
                             modifier = Modifier
-                                .width(stableListWidthDp.dp)
+                                .width(contentWidthDp.dp)
                                 .fillMaxHeight()
                                 .offset { IntOffset(slideOffsetPx, 0) }
                         ) {
                             CompositionLocalProvider(
                                 LocalWindowSizeClass provides WindowSizeClass.forContent(
-                                    DpSize(stableListWidthDp.dp, viewportHeight)
+                                    DpSize(contentWidthDp.dp, viewportHeight)
                                 ),
+                                LocalAdaptiveSplitListActive provides listActivelySplitNarrow,
                             ) {
                                 listContent(plan.split)
                             }
@@ -309,7 +332,7 @@ internal fun AdaptiveSplitHost(
                     }
                 }
 
-                if (plan.split) {
+                if (plan.split && detailWidthFloat > 1f) {
                     if (activeGapDp > 0f) {
                         if (plan.isFoldAligned) {
                             Spacer(Modifier.width(activeGapDp.dp))
@@ -323,7 +346,7 @@ internal fun AdaptiveSplitHost(
                         }
                     }
 
-                    // 右侧详情窗格
+                    // 右侧详情窗格：打开/关闭详情时优雅淡入滑出
                     Surface(
                         modifier = Modifier
                             .weight(1f)
@@ -332,28 +355,50 @@ internal fun AdaptiveSplitHost(
                     ) {
                         val effectiveDetailWidth = detailWidthFloat.coerceAtLeast(1f).dp
                         val inSideBySidePane = shownListWidthFloat > 1f
-                        if (!hasDetail) {
+                        if (!hasDetail && !expandListWhenNoDetail) {
                             SplitEmptyDetailPlaceholder(promptRes = emptyPromptRes)
                         } else {
-                            AnimatedContent(
-                                targetState = detailKey,
-                                transitionSpec = {
-                                    if (reducedMotion) {
-                                        EnterTransition.None togetherWith ExitTransition.None
-                                    } else {
-                                        fadeIn(tween(MotionTokens.DurationFast)) togetherWith
-                                            fadeOut(tween(MotionTokens.DurationFast))
-                                    }
+                            AnimatedVisibility(
+                                visible = hasDetail,
+                                enter = if (reducedMotion) {
+                                    EnterTransition.None
+                                } else {
+                                    fadeIn(tween(MotionTokens.DurationNormal, easing = MotionTokens.EasingEnter)) +
+                                        slideInHorizontally(
+                                            animationSpec = tween(MotionTokens.DurationNormal, easing = MotionTokens.EasingStandard),
+                                            initialOffsetX = { it / 10 },
+                                        )
                                 },
-                                label = "splitDetailContent",
-                            ) { _ ->
-                                CompositionLocalProvider(
-                                    LocalWindowSizeClass provides WindowSizeClass.forContent(
-                                        DpSize(effectiveDetailWidth, viewportHeight)
-                                    ),
-                                    LocalInSplitDetailPane provides inSideBySidePane,
-                                ) {
-                                    detailContent()
+                                exit = if (reducedMotion) {
+                                    ExitTransition.None
+                                } else {
+                                    fadeOut(tween(MotionTokens.DurationExit, easing = MotionTokens.EasingExit)) +
+                                        slideOutHorizontally(
+                                            animationSpec = tween(MotionTokens.DurationExit, easing = MotionTokens.EasingExit),
+                                            targetOffsetX = { it / 12 },
+                                        )
+                                },
+                            ) {
+                                AnimatedContent(
+                                    targetState = detailKey,
+                                    transitionSpec = {
+                                        if (reducedMotion) {
+                                            EnterTransition.None togetherWith ExitTransition.None
+                                        } else {
+                                            fadeIn(tween(MotionTokens.DurationFast, easing = MotionTokens.EasingEnter)) togetherWith
+                                                fadeOut(tween(MotionTokens.DurationFast, easing = MotionTokens.EasingExit))
+                                        }
+                                    },
+                                    label = "splitDetailContent",
+                                ) { _ ->
+                                    CompositionLocalProvider(
+                                        LocalWindowSizeClass provides WindowSizeClass.forContent(
+                                            DpSize(effectiveDetailWidth, viewportHeight)
+                                        ),
+                                        LocalInSplitDetailPane provides inSideBySidePane,
+                                    ) {
+                                        detailContent()
+                                    }
                                 }
                             }
                         }
@@ -361,8 +406,8 @@ internal fun AdaptiveSplitHost(
                 }
             }
 
-            // 可拖拽 / 可折叠 / 双击复位的分割线交互热区（折叠屏物理铰链对齐时禁用手势）
-            if (plan.split && !plan.isFoldAligned) {
+            // 可拖拽 / 可折叠 / 双击复位的分割线交互热区（折叠屏物理铰链对齐或满宽瀑布流态时隐藏）
+            if (showDetailPane && !plan.isFoldAligned) {
                 val dividerTouchWidth = 16.dp
                 val dividerX = (plan.leadingSpace + shownListWidthFloat - dividerTouchWidth.value / 2f)
                     .coerceAtLeast(0f)
@@ -731,6 +776,7 @@ internal fun AdaptiveThreadSplitHost(
         },
         emptyPromptRes = emptyPromptRes,
         detailKey = "${uid}_${detailId}_${selectedPostId}_${replyTarget}",
+        expandListWhenNoDetail = true,
         listContent = { isSplit ->
             val openSimple: OpenFeedThread? = if (isSplit) {
                 { threadId, forumId, snapshot, reply ->
@@ -771,6 +817,72 @@ internal fun AdaptiveThreadSplitHost(
                 key(uid, req.threadId, req.postId, req.scrollToReply) {
                     SplitThreadDetailPane(
                         request = req,
+                        outerNavigator = navigator,
+                        onClose = close,
+                    )
+                }
+            }
+        },
+    )
+}
+
+/**
+ * 仅用于「私信」Tab 的双栏宿主（左会话列表 + 右聊天窗口）；
+ * 回复我 / @我的 / 赞我的通知走满宽多列瀑布流，点开直接整页进入独立双栏看帖/楼中楼。
+ */
+@Composable
+internal fun AdaptiveChatSplitHost(
+    navigator: DestinationsNavigator,
+    currentRoute: DestinationSpec<*>,
+    content: @Composable () -> Unit,
+) {
+    val uid = LocalAccount.current?.uid.orEmpty()
+    val currentDestination = LocalDestination.current
+    val isActive = currentDestination?.baseRoute == currentRoute.baseRoute
+
+    var chatPeerUid by rememberSaveable(uid) { mutableLongStateOf(0L) }
+    var chatPeerName by rememberSaveable(uid) { mutableStateOf("") }
+    var chatPeerPortrait by rememberSaveable(uid) { mutableStateOf("") }
+
+    val close = { chatPeerUid = 0L }
+    val hasChat = chatPeerUid > 0L
+
+    AdaptiveSplitHost(
+        hasDetail = hasChat,
+        isActiveRoute = isActive,
+        currentRoute = currentRoute,
+        onCloseDetail = close,
+        onCollapseToSinglePane = {
+            if (hasChat) {
+                val u = chatPeerUid
+                val n = chatPeerName
+                val p = chatPeerPortrait
+                close()
+                navigator.navigate(ChatPageDestination(peerUid = u, peerName = n, peerPortrait = p))
+            }
+        },
+        emptyPromptRes = R.string.adaptive_chat_prompt,
+        detailKey = if (hasChat) "chat_$chatPeerUid" else "empty",
+        listContent = { isSplit ->
+            val openChat: OpenSplitChat? = if (isSplit) {
+                { peerUid, peerName, peerPortrait ->
+                    chatPeerUid = peerUid
+                    chatPeerName = peerName
+                    chatPeerPortrait = peerPortrait
+                }
+            } else null
+            CompositionLocalProvider(
+                LocalSplitChatOpener provides openChat,
+                content = content,
+            )
+        },
+        detailContent = {
+            if (hasChat) {
+                key(uid, chatPeerUid) {
+                    SplitChatDetailPane(
+                        peerUid = chatPeerUid,
+                        peerName = chatPeerName,
+                        peerPortrait = chatPeerPortrait,
                         outerNavigator = navigator,
                         onClose = close,
                     )

@@ -30,6 +30,7 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Explore
@@ -82,9 +83,9 @@ import com.huanchengfly.tieba.post.ui.common.windowsizeclass.WindowHeightSizeCla
 import com.huanchengfly.tieba.post.ui.common.windowsizeclass.WindowWidthSizeClass
 import com.huanchengfly.tieba.post.ui.page.ProvideNavigator
 import com.huanchengfly.tieba.post.ui.page.destinations.MainPageDestination
+import com.huanchengfly.tieba.post.ui.feedback.RegisterFeedbackBottomClearance
 import com.huanchengfly.tieba.post.ui.page.destinations.SearchPageDestination
-import com.huanchengfly.tieba.post.ui.page.main.adaptive.AdaptiveExploreReader
-import com.huanchengfly.tieba.post.ui.page.main.adaptive.AdaptiveNotificationsSplitHost
+import com.huanchengfly.tieba.post.ui.page.main.adaptive.rememberAdaptiveLargeScreenNav
 import com.huanchengfly.tieba.post.ui.page.main.adaptive.resolveAdaptiveSpec
 import com.huanchengfly.tieba.post.ui.page.main.explore.ExplorePage
 import com.huanchengfly.tieba.post.ui.page.main.home.HomePage
@@ -124,20 +125,46 @@ private fun NavigationWrapper(
     navigationItems: ImmutableList<NavigationItem>,
     navigationType: MainNavigationType,
     compactRail: Boolean,
+    useLiquidGlassRail: Boolean,
     onSearchClick: () -> Unit,
     content: @Composable () -> Unit,
 ) {
     val usesRail = navigationType == MainNavigationType.NAVIGATION_RAIL
+    val reducedMotion = LocalReducedMotion.current
     Row(modifier = Modifier.fillMaxSize()) {
         AnimatedVisibility(visible = usesRail) {
-            FloatingGlassNavigationRail(
-                currentPosition = currentPosition,
-                onChangePosition = onChangePosition,
-                onReselected = onReselected,
-                navigationItems = navigationItems,
-                compact = compactRail,
-                onSearchClick = onSearchClick,
-            )
+            AnimatedContent(
+                targetState = useLiquidGlassRail,
+                transitionSpec = {
+                    if (reducedMotion) {
+                        EnterTransition.None togetherWith ExitTransition.None
+                    } else {
+                        fadeIn(tween(MotionTokens.DurationNormal, easing = MotionTokens.EasingStandard)) togetherWith
+                            fadeOut(tween(MotionTokens.DurationExit, easing = MotionTokens.EasingExit))
+                    }
+                },
+                label = "railStyle",
+            ) { liquid ->
+                if (liquid) {
+                    FloatingGlassNavigationRail(
+                        currentPosition = currentPosition,
+                        onChangePosition = onChangePosition,
+                        onReselected = onReselected,
+                        navigationItems = navigationItems,
+                        compact = compactRail,
+                        onSearchClick = onSearchClick,
+                    )
+                } else {
+                    ClassicNavigationRail(
+                        currentPosition = currentPosition,
+                        onChangePosition = onChangePosition,
+                        onReselected = onReselected,
+                        navigationItems = navigationItems,
+                        compact = compactRail,
+                        onSearchClick = onSearchClick,
+                    )
+                }
+            }
         }
         Column(
             modifier = Modifier
@@ -242,7 +269,7 @@ fun MainPage(
                     materialIcon = Icons.Rounded.Explore,
                     title = { stringResource(id = R.string.title_explore) },
                     content = {
-                        AdaptiveExploreReader(navigator) { ExplorePage() }
+                        ExplorePage()
                     }
                 ),
                 NavigationItem(
@@ -257,9 +284,7 @@ fun MainPage(
                         viewModel.send(MainUiIntent.NewMessage.Clear)
                     },
                     content = {
-                        AdaptiveNotificationsSplitHost(navigator, MainPageDestination) {
-                            NotificationsPage()
-                        }
+                        NotificationsPage()
                     }
                 ),
                 NavigationItem(
@@ -293,8 +318,9 @@ fun MainPage(
     // hideExplore 变化或进程恢复时 currentPosition 可能短暂越界（如保存了 3 但列表已缩到 3 项），
     // 复位 LaunchedEffect 要到组合之后才跑；所有读取统一走安全夹取，避免绘制期越界闪退（issue #8）
     val safeCurrentPosition = currentPosition.coerceIn(0, navigationItems.lastIndex)
-    val adaptiveSpec = remember(windowSizeClass, foldingDevicePosture) {
-        resolveAdaptiveSpec(windowSizeClass, foldingDevicePosture)
+    val largeScreenNav = rememberAdaptiveLargeScreenNav()
+    val adaptiveSpec = remember(windowSizeClass, foldingDevicePosture, largeScreenNav) {
+        resolveAdaptiveSpec(windowSizeClass, foldingDevicePosture, largeScreenNav)
     }
     val navigationType = adaptiveSpec.navigationType
     val onReselected: (Int) -> Unit = {
@@ -370,6 +396,7 @@ fun MainPage(
             navigationItems = navigationItems,
             navigationType = navigationType,
             compactRail = adaptiveSpec.compactRail,
+            useLiquidGlassRail = floatingBottomNav,
             onSearchClick = { navigator.navigate(SearchPageDestination) },
         ) {
             CompositionLocalProvider(
@@ -378,9 +405,11 @@ fun MainPage(
                     MainBottomBreathing + navigationBarsInset
                 } else 0.dp),
             ) {
+                RegisterFeedbackBottomClearance(if (floatingLayout) MainBottomBreathing else 0.dp)
                 MyScaffold(
                     backgroundColor = Color.Transparent,
                     modifier = Modifier.fillMaxSize(),
+                    snackbarBottomPadding = if (floatingLayout) MainBottomBreathing else 0.dp,
                     // 悬浮模式:bottomBar 槽留空,M2 Scaffold 内容自然 edge-to-edge,
                     // 底部由各列表的 LocalMainBottomInsets 呼吸位接管
                     bottomBar = {
@@ -454,9 +483,15 @@ fun MainPage(
                                         onReselected = onReselected,
                                         navigationItems = navigationItems,
                                         backdrop = glassBackdrop,
-                                        modifier = Modifier.weight(1f, fill = false),
+                                        modifier = Modifier
+                                            .weight(1f, fill = false)
+                                            .then(
+                                                if (adaptiveSpec.isLargeScreen) {
+                                                    Modifier.widthIn(max = 420.dp)
+                                                } else Modifier
+                                            ),
                                         themeColors = themeColors,
-                                        compactTabs = navigationType == MainNavigationType.BOTTOM_NAVIGATION,
+                                        compactTabs = !adaptiveSpec.isLargeScreen,
                                     )
                                     androidx.compose.foundation.layout.Spacer(Modifier.width(8.dp))
                                     FloatingDockSearchButton(

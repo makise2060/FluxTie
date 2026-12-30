@@ -9,24 +9,53 @@
 
     <!-- 大屏与横屏布局设置 -->
     <string name="settings_large_screen_section">大屏与横屏布局</string>
-    <string name="settings_adaptive_split_title">宽屏双栏浏览</string>
-    <string name="settings_adaptive_split_summary">平板与折叠屏展开时，发现、吧页、搜索、消息和设置自动左列表右详情</string>
-    <string name="settings_adaptive_thread_layout_title">独立看帖布局</string>
-    <string name="settings_adaptive_thread_layout_split">左右分栏（主楼与回复同屏）</string>
+    <string name="settings_adaptive_nav_title">大屏导航样式</string>
+    <string name="settings_adaptive_nav_bottom_dock">底部居中悬浮栏（推荐，满宽视野）</string>
+    <string name="settings_adaptive_nav_side_rail">左侧边栏（支持液态玻璃 / 经典样式）</string>
+    <string name="settings_adaptive_split_title">设置与私信双栏</string>
+    <string name="settings_adaptive_split_summary">平板与折叠屏横屏下，设置与私信自动启用左列表右详情双栏</string>
+    <string name="settings_adaptive_thread_layout_title">横屏看帖布局</string>
+    <string name="settings_adaptive_thread_layout_split">左右分栏（左主楼 + 右双列瀑布流回复）</string>
     <string name="settings_adaptive_thread_layout_single">居中阅读列（680dp 单列）</string>
     <string name="settings_adaptive_reply_single_title">分栏回复单列</string>
     <string name="settings_adaptive_reply_single_summary">开启后主楼与回复约 1:1 排布且回复单列，适合长文精读</string>
-    <string name="settings_adaptive_feed_density_title">大屏列表密度</string>
-    <string name="settings_adaptive_feed_density_auto">自动（竖屏 2 列 / 横屏 3 列）</string>
+    <string name="settings_adaptive_feed_density_title">横屏信息流密度</string>
+    <string name="settings_adaptive_feed_density_auto">自动（横屏 2~3 列瀑布流，竖屏单列）</string>
     <string name="settings_adaptive_feed_density_single">舒适单列居中</string>
-    <string name="settings_adaptive_feed_density_grid">始终多列网格</string>
+    <string name="settings_adaptive_feed_density_grid">高密多列（3~4 列瀑布流）</string>
+    <string name="adaptive_thread_save_all">保存全部</string>
+    <string name="adaptive_thread_reply_count">回复 %1$d 条</string>
+    <string name="adaptive_subposts_parent_header">原楼层</string>
+    <string name="adaptive_subposts_reply_count">楼中楼 %1$d 条</string>
 
-    <!-- 独立看帖左侧栏辅助卡片 -->
+    <!-- 独立看帖与话题详情左侧栏辅助卡片 -->
     <string name="adaptive_thread_album_title">本帖图片（%1$d）</string>
     <string name="adaptive_thread_album_more">查看全部</string>
+    <string name="adaptive_thread_tools_title">本帖工具</string>
     <string name="adaptive_thread_stats_title">本帖概览</string>
     <string name="adaptive_thread_stats_summary">已加载 %1$d 层 · %2$d 位吧友参与</string>
     <string name="adaptive_thread_stats_hot_floors">高赞楼层</string>
     <string name="adaptive_thread_stats_floor_item">%1$d 楼 · %2$s · %3$d 赞</string>
     <string name="adaptive_thread_open_fullscreen">全屏阅读</string>
+    <string name="adaptive_thread_menu_open">展开操作菜单</string>
+    <string name="adaptive_thread_menu_close">收起操作菜单</string>
+    <string name="title_forum_relate">关联贴吧</string>
+
+    <!-- 大屏可视化缩略图选择器短标签 -->
+    <string name="adaptive_visual_nav_dock_label">底部悬浮栏</string>
+    <string name="adaptive_visual_nav_dock_sub">满宽视野</string>
+    <string name="adaptive_visual_nav_rail_label">左侧边栏</string>
+    <string name="adaptive_visual_nav_rail_sub">单手便捷</string>
+    <string name="adaptive_visual_thread_split_two_label">分栏双列</string>
+    <string name="adaptive_visual_thread_split_two_sub">左主楼右瀑布</string>
+    <string name="adaptive_visual_thread_split_one_label">分栏单列</string>
+    <string name="adaptive_visual_thread_split_one_sub">1:1 长文精读</string>
+    <string name="adaptive_visual_thread_single_label">居中阅读</string>
+    <string name="adaptive_visual_thread_single_sub">680dp 单列</string>
+    <string name="adaptive_visual_feed_auto_label">自动</string>
+    <string name="adaptive_visual_feed_auto_sub">2~3 列瀑布</string>
+    <string name="adaptive_visual_feed_single_label">舒适单列</string>
+    <string name="adaptive_visual_feed_single_sub">居中留白</string>
+    <string name="adaptive_visual_feed_grid_label">高密多列</string>
+    <string name="adaptive_visual_feed_grid_sub">3~4 列瀑布</string>
 </resources>

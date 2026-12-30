@@ -132,6 +132,7 @@ import com.huanchengfly.tieba.post.ui.widgets.compose.isEnhancedForumBlocked
 import com.huanchengfly.tieba.post.ui.widgets.compose.picker.ListSinglePicker
 import com.huanchengfly.tieba.post.ui.widgets.compose.rememberDialogState
 import com.huanchengfly.tieba.post.ui.widgets.compose.rememberMenuState
+import com.huanchengfly.tieba.post.ui.widgets.compose.states.AdaptiveFeedSkeleton
 import com.huanchengfly.tieba.post.ui.widgets.compose.states.StateScreen
 import com.huanchengfly.tieba.post.utils.AccountUtil.LocalAccount
 import com.huanchengfly.tieba.post.utils.HistoryUtil
@@ -679,10 +680,6 @@ fun ForumPage(
                 }
             }
 
-            AdaptiveThreadSplitHost(
-                navigator = navigator,
-                currentRoute = ForumPageDestination,
-            ) {
             MyScaffold(
                 scaffoldState = scaffoldState,
                 backgroundColor = Color.Transparent,
@@ -1169,7 +1166,6 @@ fun ForumPage(
                     }
                 }
             }
-            }
         }
     }
 }
@@ -1237,9 +1233,7 @@ fun LoadingPlaceholder(
                     }
                 }
             }
-            repeat(4) {
-                FeedCardPlaceholder()
-            }
+            AdaptiveFeedSkeleton()
         }
     }
 }

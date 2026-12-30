@@ -57,6 +57,7 @@ import com.huanchengfly.tieba.post.ui.widgets.compose.Sizes
 import com.huanchengfly.tieba.post.ui.widgets.compose.ThreadCardActionRow
 import com.huanchengfly.tieba.post.ui.widgets.compose.UserHeader
 import com.huanchengfly.tieba.post.ui.widgets.compose.rememberMenuState
+import com.huanchengfly.tieba.post.ui.widgets.compose.states.AdaptiveFeedSkeleton
 import com.huanchengfly.tieba.post.ui.widgets.compose.states.StateScreen
 import com.huanchengfly.tieba.post.utils.DateTimeUtils
 import com.huanchengfly.tieba.post.utils.HistoryUtil
@@ -106,6 +107,7 @@ fun HistoryListPage(
         isEmpty = today.isEmpty() && earlier.isEmpty(),
         isError = error != null,
         isLoading = refreshing,
+        loadingScreen = { AdaptiveFeedSkeleton() },
         modifier = Modifier.fillMaxSize(),
         emptyScreen = { HistoryEmptyState(type, searchQuery, onClearSearch = onClearSearch) },
         errorScreen = {
@@ -117,34 +119,75 @@ fun HistoryListPage(
             )
         },
     ) {
+        val staggeredGridState = androidx.compose.foundation.lazy.staggeredgrid.rememberLazyStaggeredGridState()
         LoadMoreLayout(
             isLoading = loadingMore,
             onLoadMore = { viewModel.send(HistoryListUiIntent.LoadMore(currentPage + 1, searchQuery)) },
             loadEnd = !hasMore,
             lazyListState = listState,
+            staggeredGridState = staggeredGridState,
         ) {
-            Box(
-                modifier = Modifier.fillMaxSize(),
-                contentAlignment = Alignment.TopCenter,
-            ) {
-                MyLazyColumn(
-                    state = listState,
-                    modifier = Modifier
-                        .widthIn(max = ContentWidth.FeedSingle)
-                        .fillMaxSize(),
-                    contentPadding = PaddingValues(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
-                ) {
-                    if (today.isNotEmpty()) {
-                        stickyHeader(key = "TodayHistoryHeader") { HistorySectionLabel(stringResource(R.string.title_history_today)) }
-                        items(today, key = { it.id }) { info -> HistoryItem(info, onClick = { open(info) }, onDelete = { viewModel.send(HistoryListUiIntent.Delete(info.id)) }) }
+            com.huanchengfly.tieba.post.ui.page.main.adaptive.AdaptiveFeedLayout(
+                lazyListState = listState,
+                staggeredGridState = staggeredGridState,
+                singleColumnContent = { activeListState ->
+                    Box(
+                        modifier = Modifier.fillMaxSize(),
+                        contentAlignment = Alignment.TopCenter,
+                    ) {
+                        MyLazyColumn(
+                            state = activeListState,
+                            modifier = Modifier
+                                .widthIn(max = ContentWidth.FeedSingle)
+                                .fillMaxSize(),
+                            contentPadding = PaddingValues(16.dp),
+                            verticalArrangement = Arrangement.spacedBy(12.dp),
+                        ) {
+                            if (today.isNotEmpty()) {
+                                stickyHeader(key = "TodayHistoryHeader") { HistorySectionLabel(stringResource(R.string.title_history_today)) }
+                                items(today, key = { it.id }) { info -> HistoryItem(info, onClick = { open(info) }, onDelete = { viewModel.send(HistoryListUiIntent.Delete(info.id)) }) }
+                            }
+                            if (earlier.isNotEmpty()) {
+                                stickyHeader(key = "BeforeHistoryHeader") { HistorySectionLabel(stringResource(R.string.title_history_before)) }
+                                items(earlier, key = { it.id }) { info -> HistoryItem(info, onClick = { open(info) }, onDelete = { viewModel.send(HistoryListUiIntent.Delete(info.id)) }) }
+                            }
+                        }
                     }
-                    if (earlier.isNotEmpty()) {
-                        stickyHeader(key = "BeforeHistoryHeader") { HistorySectionLabel(stringResource(R.string.title_history_before)) }
-                        items(earlier, key = { it.id }) { info -> HistoryItem(info, onClick = { open(info) }, onDelete = { viewModel.send(HistoryListUiIntent.Delete(info.id)) }) }
+                },
+                staggeredGridContent = { columns, gridState ->
+                    androidx.compose.foundation.lazy.staggeredgrid.LazyVerticalStaggeredGrid(
+                        columns = androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridCells.Fixed(columns),
+                        state = gridState,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        verticalItemSpacing = 12.dp,
+                        contentPadding = PaddingValues(16.dp),
+                        modifier = Modifier.fillMaxSize(),
+                    ) {
+                        if (today.isNotEmpty()) {
+                            item(key = "TodayHistoryHeader", span = androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridItemSpan.FullLine) {
+                                HistorySectionLabel(stringResource(R.string.title_history_today))
+                            }
+                            items(today.size, key = { today[it].id }) { idx ->
+                                val info = today[idx]
+                                Box(modifier = Modifier.animateItem()) {
+                                    HistoryItem(info, onClick = { open(info) }, onDelete = { viewModel.send(HistoryListUiIntent.Delete(info.id)) })
+                                }
+                            }
+                        }
+                        if (earlier.isNotEmpty()) {
+                            item(key = "BeforeHistoryHeader", span = androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridItemSpan.FullLine) {
+                                HistorySectionLabel(stringResource(R.string.title_history_before))
+                            }
+                            items(earlier.size, key = { earlier[it].id }) { idx ->
+                                val info = earlier[idx]
+                                Box(modifier = Modifier.animateItem()) {
+                                    HistoryItem(info, onClick = { open(info) }, onDelete = { viewModel.send(HistoryListUiIntent.Delete(info.id)) })
+                                }
+                            }
+                        }
                     }
-                }
-            }
+                },
+            )
         }
     }
 }

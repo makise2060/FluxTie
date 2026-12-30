@@ -5,12 +5,16 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -21,7 +25,16 @@ import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.lazy.staggeredgrid.LazyVerticalStaggeredGrid
+import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridCells
+import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridItemSpan
+import androidx.compose.foundation.lazy.staggeredgrid.items as staggeredItems
+import androidx.compose.foundation.lazy.staggeredgrid.itemsIndexed as staggeredItemsIndexed
+import androidx.compose.foundation.lazy.staggeredgrid.rememberLazyStaggeredGridState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.layout.ContentScale
+import com.github.panpf.sketch.compose.AsyncImage
 import androidx.compose.material.CircularProgressIndicator
 import androidx.compose.material.ExperimentalMaterialApi
 import androidx.compose.material.Icon
@@ -74,6 +87,7 @@ import com.huanchengfly.tieba.post.ui.page.destinations.ThreadPageDestination
 import com.huanchengfly.tieba.post.ui.page.destinations.TopicDetailPageDestination
 import androidx.compose.foundation.layout.widthIn
 import com.huanchengfly.tieba.post.ui.page.main.LocalMainBottomInsets
+import com.huanchengfly.tieba.post.ui.page.main.adaptive.AdaptiveFeedLayout
 import com.huanchengfly.tieba.post.ui.page.main.adaptive.ContentWidth
 import com.huanchengfly.tieba.post.ui.page.main.adaptive.rememberOpenFeedThread
 import com.huanchengfly.tieba.post.ui.widgets.compose.Avatar
@@ -180,149 +194,332 @@ fun HotPage(viewModel: HotViewModel = hiltViewModel()) {
     val openFeedThread = rememberOpenFeedThread(navigator)
     val promptLogin = { AppFeedback.short(context, R.string.title_empty_login) }
 
+    val lazyListState = rememberLazyListState()
+    val staggeredGridState = rememberLazyStaggeredGridState()
+    val bottomInset = LocalMainBottomInsets.current
+
     Box(
         modifier = Modifier.fillMaxSize().pullRefresh(pullRefreshState),
         contentAlignment = Alignment.TopCenter,
     ) {
-        MyLazyColumn(
-            modifier = Modifier
-                .widthIn(max = ContentWidth.FeedSingle)
-                .fillMaxSize(),
-            contentPadding = PaddingValues(top = 6.dp, bottom = 14.dp + LocalMainBottomInsets.current),
-            verticalArrangement = Arrangement.spacedBy(7.dp),
-        ) {
-            // 1. 话题榜
-            item("topics-heading") {
-                RankHeading(R.string.hot_topic_rank) {
-                    Row(
+        AdaptiveFeedLayout(
+            lazyListState = lazyListState,
+            staggeredGridState = staggeredGridState,
+            singleColumnContent = { listState ->
+                Box(
+                    modifier = Modifier.fillMaxSize(),
+                    contentAlignment = Alignment.TopCenter,
+                ) {
+                    MyLazyColumn(
+                        state = listState,
                         modifier = Modifier
-                            .clip(RoundedCornerShape(100))
-                            .clickable(role = Role.Button) { navigator.navigate(HotTopicListPageDestination) }
-                            .padding(horizontal = 8.dp, vertical = 4.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(2.dp),
+                            .widthIn(max = ContentWidth.FeedSingle)
+                            .fillMaxSize(),
+                        contentPadding = PaddingValues(top = 6.dp, bottom = 14.dp + bottomInset),
+                        verticalArrangement = Arrangement.spacedBy(7.dp),
                     ) {
-                        Text(
-                            text = stringResource(R.string.text_all),
-                            color = colors.primary,
-                            fontSize = 12.5.sp,
-                            fontWeight = FontWeight.Medium,
-                        )
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
-                            contentDescription = null,
-                            tint = colors.primary,
-                            modifier = Modifier.size(15.dp),
-                        )
-                    }
-                }
-            }
-            rankStatus("topics", topics) { viewModel.topics(refresh = true) }
-            if (topics.items.isNotEmpty()) {
-                item("topics") {
-                    LazyRow(
-                        contentPadding = PaddingValues(horizontal = 12.dp),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        itemsIndexed(topics.items.take(6), key = { _, holder -> holder.get { topic_id } }) { index, holder ->
-                            val topic = holder.get()
-                            TopicHorizontalCard(
-                                rank = index + 1,
-                                title = topic.topic_name,
-                                imageUrl = topic.topic_image,
-                                discussNum = topic.discuss_num,
-                                tag = topic.topic_tag,
-                                onClick = {
-                                    navigator.navigate(TopicDetailPageDestination(topic.topic_id, topic.topic_name, index + 1, topic.topic_tag))
-                                },
+                        // 1. 话题榜
+                        item("topics-heading") {
+                            RankHeading(R.string.hot_topic_rank) {
+                                Row(
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(100))
+                                        .clickable(role = Role.Button) { navigator.navigate(HotTopicListPageDestination) }
+                                        .padding(horizontal = 8.dp, vertical = 4.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(2.dp),
+                                ) {
+                                    Text(
+                                        text = stringResource(R.string.text_all),
+                                        color = colors.primary,
+                                        fontSize = 12.5.sp,
+                                        fontWeight = FontWeight.Medium,
+                                    )
+                                    Icon(
+                                        imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                                        contentDescription = null,
+                                        tint = colors.primary,
+                                        modifier = Modifier.size(15.dp),
+                                    )
+                                }
+                            }
+                        }
+                        rankStatus("topics", topics) { viewModel.topics(refresh = true) }
+                        if (topics.items.isNotEmpty()) {
+                            item("topics") {
+                                LazyRow(
+                                    contentPadding = PaddingValues(horizontal = 12.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                ) {
+                                    itemsIndexed(topics.items.take(6), key = { _, holder -> holder.get { topic_id } }) { index, holder ->
+                                        val topic = holder.get()
+                                        TopicHorizontalCard(
+                                            rank = index + 1,
+                                            title = topic.topic_name,
+                                            imageUrl = topic.topic_image,
+                                            discussNum = topic.discuss_num,
+                                            tag = topic.topic_tag,
+                                            onClick = {
+                                                navigator.navigate(TopicDetailPageDestination(topic.topic_id, topic.topic_name, index + 1, topic.topic_tag))
+                                            },
+                                        )
+                                    }
+                                }
+                            }
+                        }
+
+                        // 2. 帖子榜（紧凑高密度排行卡，首屏默认 5 条）
+                        item("thread-heading") {
+                            RankHeading(
+                                title = R.string.hot_rank_threads,
+                                modifier = Modifier.padding(top = 6.dp),
                             )
+                        }
+                        item("thread-metrics") {
+                            RankFilterPills(ThreadMetric.entries, threadMetric, ThreadMetric::label) { threadMetric = it }
+                        }
+                        rankStatus(
+                            key = "thread",
+                            section = threads,
+                            skeletonCount = DEFAULT_VISIBLE_THREADS,
+                            skeletonRow = { HotThreadSkeletonRow() },
+                            retry = { viewModel.threads(threadMetric, refresh = true) },
+                        )
+                        items(
+                            threads.items.take(if (expandThreads) threads.items.size else DEFAULT_VISIBLE_THREADS),
+                            key = { "thread-${it.id}" }
+                        ) { thread ->
+                            val agreed = authenticatedState.agreements[thread.id] ?: thread.agreed
+                            val likes = thread.likes?.let { count ->
+                                (count + (if (agreed == thread.agreed) 0 else if (agreed) 1 else -1)).coerceAtLeast(0)
+                            }
+                            val topic = topics.items.firstOrNull { it.get { topic_id } == thread.topicId }?.get()
+                            val isRead = thread.id in LocalReadThreadIds.current
+                            HotThreadCompactRow(
+                                thread = thread,
+                                topicName = topic?.topic_name,
+                                agreed = agreed,
+                                likes = likes,
+                                isRead = isRead,
+                                onOpenThread = { openFeedThread(thread.id, null, null, false) },
+                                onOpenForum = { navigator.navigate(ForumPageDestination(thread.forumName)) },
+                                onOpenTopic = topic?.let { t -> { navigator.navigate(TopicDetailPageDestination(t.topic_id, t.topic_name)) } },
+                                onAgree = if (thread.firstPostId <= 0) null else ({
+                                    if (account == null) promptLogin() else viewModel.agree(thread)
+                                }),
+                            )
+                        }
+                        if (threads.items.size > DEFAULT_VISIBLE_THREADS) {
+                            item("thread-expand") {
+                                RankExpand(expandThreads) { expandThreads = !expandThreads }
+                            }
+                        }
+
+                        // 3. 吧榜
+                        item("forum-heading") {
+                            RankHeading(
+                                title = R.string.hot_rank_forums,
+                                modifier = Modifier.padding(top = 6.dp),
+                            )
+                        }
+                        item("forum-metrics") {
+                            RankFilterPills(ForumMetric.entries, forumMetric, ForumMetric::label) { forumMetric = it }
+                        }
+                        rankStatus(
+                            key = "forum",
+                            section = forums,
+                            skeletonCount = DEFAULT_VISIBLE_FORUMS,
+                            skeletonRow = { HotForumSkeletonRow() },
+                            retry = { viewModel.forums(forumMetric, refresh = true) },
+                        )
+                        items(
+                            forums.items.take(if (expandForums) forums.items.size else DEFAULT_VISIBLE_FORUMS),
+                            key = { "forum-${it.id}" }
+                        ) { forum ->
+                            val followed = authenticatedState.follows[forum.id] ?: forum.followed
+                            HotForumCompactRow(
+                                forum = forum,
+                                followed = followed,
+                                onOpenForum = { navigator.navigate(ForumPageDestination(forum.name)) },
+                                onToggleFollow = { if (account == null) promptLogin() else viewModel.follow(forum, account.tbs) },
+                            )
+                        }
+                        if (forums.items.size > DEFAULT_VISIBLE_FORUMS) {
+                            item("forum-expand") {
+                                RankExpand(expandForums) { expandForums = !expandForums }
+                            }
                         }
                     }
                 }
-            }
-
-            // 2. 帖子榜（紧凑高密度排行卡，首屏默认 5 条）
-            item("thread-heading") {
-                RankHeading(
-                    title = R.string.hot_rank_threads,
-                    modifier = Modifier.padding(top = 6.dp),
-                )
-            }
-            item("thread-metrics") {
-                RankFilterPills(ThreadMetric.entries, threadMetric, ThreadMetric::label) { threadMetric = it }
-            }
-            rankStatus(
-                key = "thread",
-                section = threads,
-                skeletonCount = DEFAULT_VISIBLE_THREADS,
-                skeletonRow = { HotThreadSkeletonRow() },
-                retry = { viewModel.threads(threadMetric, refresh = true) },
-            )
-            items(
-                threads.items.take(if (expandThreads) threads.items.size else DEFAULT_VISIBLE_THREADS),
-                key = { "thread-${it.id}" }
-            ) { thread ->
-                val agreed = authenticatedState.agreements[thread.id] ?: thread.agreed
-                val likes = thread.likes?.let { count ->
-                    (count + (if (agreed == thread.agreed) 0 else if (agreed) 1 else -1)).coerceAtLeast(0)
+            },
+            staggeredGridContent = { columns, gridState ->
+                val gridVisibleDefault = (columns * 3).coerceAtLeast(6)
+                LazyVerticalStaggeredGrid(
+                    columns = StaggeredGridCells.Fixed(columns),
+                    state = gridState,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalItemSpacing = 12.dp,
+                    contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 16.dp + bottomInset),
+                    modifier = Modifier.fillMaxSize(),
+                ) {
+                    item(key = "topics-heading", span = StaggeredGridItemSpan.FullLine) {
+                        RankHeading(R.string.hot_topic_rank) {
+                            Row(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(100))
+                                    .clickable(role = Role.Button) { navigator.navigate(HotTopicListPageDestination) }
+                                    .padding(horizontal = 8.dp, vertical = 4.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(2.dp),
+                            ) {
+                                Text(
+                                    text = stringResource(R.string.text_all),
+                                    color = colors.primary,
+                                    fontSize = 12.5.sp,
+                                    fontWeight = FontWeight.Medium,
+                                )
+                                Icon(
+                                    imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                                    contentDescription = null,
+                                    tint = colors.primary,
+                                    modifier = Modifier.size(15.dp),
+                                )
+                            }
+                        }
+                    }
+                    if (topics.items.isNotEmpty()) {
+                        item(key = "topics-horizontal-row", span = StaggeredGridItemSpan.FullLine) {
+                            LazyRow(
+                                contentPadding = PaddingValues(horizontal = 2.dp),
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            ) {
+                                itemsIndexed(
+                                    items = topics.items.take(10),
+                                    key = { _, holder -> holder.get { topic_id } },
+                                ) { index, holder ->
+                                    val topic = holder.get()
+                                    TopicHorizontalCard(
+                                        rank = index + 1,
+                                        title = topic.topic_name,
+                                        imageUrl = topic.topic_image,
+                                        discussNum = topic.discuss_num,
+                                        tag = topic.topic_tag,
+                                        onClick = {
+                                            navigator.navigate(
+                                                TopicDetailPageDestination(
+                                                    topic.topic_id,
+                                                    topic.topic_name,
+                                                    index + 1,
+                                                    topic.topic_tag,
+                                                )
+                                            )
+                                        },
+                                    )
+                                }
+                            }
+                        }
+                    }
+                    item(key = "thread-heading", span = StaggeredGridItemSpan.FullLine) {
+                        RankHeading(title = R.string.hot_rank_threads, modifier = Modifier.padding(top = 6.dp))
+                    }
+                    item(key = "thread-metrics", span = StaggeredGridItemSpan.FullLine) {
+                        RankFilterPills(ThreadMetric.entries, threadMetric, ThreadMetric::label) { threadMetric = it }
+                    }
+                    val visibleHotThreads = threads.items.take(if (expandThreads) threads.items.size else gridVisibleDefault)
+                    val threadRows = visibleHotThreads.chunked(columns)
+                    threadRows.forEachIndexed { rowIdx, rowThreads ->
+                        item(
+                            key = "thread-row-${threadMetric.code}-$rowIdx-${rowThreads.first().id}",
+                            span = StaggeredGridItemSpan.FullLine,
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(IntrinsicSize.Min)
+                                    .animateItem(),
+                                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            ) {
+                                rowThreads.forEach { thread ->
+                                    val agreed = authenticatedState.agreements[thread.id] ?: thread.agreed
+                                    val likes = thread.likes?.let { count ->
+                                        (count + (if (agreed == thread.agreed) 0 else if (agreed) 1 else -1)).coerceAtLeast(0)
+                                    }
+                                    val topic = topics.items.firstOrNull { it.get { topic_id } == thread.topicId }?.get()
+                                    val isRead = thread.id in LocalReadThreadIds.current
+                                    Box(modifier = Modifier.weight(1f).fillMaxHeight()) {
+                                        HotThreadCompactRow(
+                                            thread = thread,
+                                            topicName = topic?.topic_name,
+                                            agreed = agreed,
+                                            likes = likes,
+                                            isRead = isRead,
+                                            inGrid = true,
+                                            onOpenThread = { openFeedThread(thread.id, null, null, false) },
+                                            onOpenForum = { navigator.navigate(ForumPageDestination(thread.forumName)) },
+                                            onOpenTopic = topic?.let { t -> { navigator.navigate(TopicDetailPageDestination(t.topic_id, t.topic_name)) } },
+                                            onAgree = if (thread.firstPostId <= 0) null else ({
+                                                if (account == null) promptLogin() else viewModel.agree(thread)
+                                            }),
+                                        )
+                                    }
+                                }
+                                repeat(columns - rowThreads.size) {
+                                    Spacer(modifier = Modifier.weight(1f))
+                                }
+                            }
+                        }
+                    }
+                    if (threads.items.size > gridVisibleDefault) {
+                        item(key = "thread-expand", span = StaggeredGridItemSpan.FullLine) {
+                            RankExpand(expandThreads) { expandThreads = !expandThreads }
+                        }
+                    }
+                    item(key = "forum-heading", span = StaggeredGridItemSpan.FullLine) {
+                        RankHeading(title = R.string.hot_rank_forums, modifier = Modifier.padding(top = 6.dp))
+                    }
+                    item(key = "forum-metrics", span = StaggeredGridItemSpan.FullLine) {
+                        RankFilterPills(ForumMetric.entries, forumMetric, ForumMetric::label) { forumMetric = it }
+                    }
+                    val visibleHotForums = forums.items.take(if (expandForums) forums.items.size else gridVisibleDefault)
+                    val forumRows = visibleHotForums.chunked(columns)
+                    forumRows.forEachIndexed { rowIdx, rowForums ->
+                        item(
+                            key = "forum-row-${forumMetric.code}-$rowIdx-${rowForums.first().id}",
+                            span = StaggeredGridItemSpan.FullLine,
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(IntrinsicSize.Min)
+                                    .animateItem(),
+                                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            ) {
+                                rowForums.forEach { forum ->
+                                    val followed = authenticatedState.follows[forum.id] ?: forum.followed
+                                    Box(modifier = Modifier.weight(1f).fillMaxHeight()) {
+                                        HotForumCompactRow(
+                                            forum = forum,
+                                            followed = followed,
+                                            inGrid = true,
+                                            onOpenForum = { navigator.navigate(ForumPageDestination(forum.name)) },
+                                            onToggleFollow = { if (account == null) promptLogin() else viewModel.follow(forum, account.tbs) },
+                                        )
+                                    }
+                                }
+                                repeat(columns - rowForums.size) {
+                                    Spacer(modifier = Modifier.weight(1f))
+                                }
+                            }
+                        }
+                    }
+                    if (forums.items.size > gridVisibleDefault) {
+                        item(key = "forum-expand", span = StaggeredGridItemSpan.FullLine) {
+                            RankExpand(expandForums) { expandForums = !expandForums }
+                        }
+                    }
                 }
-                val topic = topics.items.firstOrNull { it.get { topic_id } == thread.topicId }?.get()
-                val isRead = thread.id in LocalReadThreadIds.current
-                HotThreadCompactRow(
-                    thread = thread,
-                    topicName = topic?.topic_name,
-                    agreed = agreed,
-                    likes = likes,
-                    isRead = isRead,
-                    onOpenThread = { openFeedThread(thread.id, null, null, false) },
-                    onOpenForum = { navigator.navigate(ForumPageDestination(thread.forumName)) },
-                    onOpenTopic = topic?.let { t -> { navigator.navigate(TopicDetailPageDestination(t.topic_id, t.topic_name)) } },
-                    onAgree = if (thread.firstPostId <= 0) null else ({
-                        if (account == null) promptLogin() else viewModel.agree(thread)
-                    }),
-                )
-            }
-            if (threads.items.size > DEFAULT_VISIBLE_THREADS) {
-                item("thread-expand") {
-                    RankExpand(expandThreads) { expandThreads = !expandThreads }
-                }
-            }
-
-            // 3. 吧榜
-            item("forum-heading") {
-                RankHeading(
-                    title = R.string.hot_rank_forums,
-                    modifier = Modifier.padding(top = 6.dp),
-                )
-            }
-            item("forum-metrics") {
-                RankFilterPills(ForumMetric.entries, forumMetric, ForumMetric::label) { forumMetric = it }
-            }
-            rankStatus(
-                key = "forum",
-                section = forums,
-                skeletonCount = DEFAULT_VISIBLE_FORUMS,
-                skeletonRow = { HotForumSkeletonRow() },
-                retry = { viewModel.forums(forumMetric, refresh = true) },
-            )
-            items(
-                forums.items.take(if (expandForums) forums.items.size else DEFAULT_VISIBLE_FORUMS),
-                key = { "forum-${it.id}" }
-            ) { forum ->
-                val followed = authenticatedState.follows[forum.id] ?: forum.followed
-                HotForumCompactRow(
-                    forum = forum,
-                    followed = followed,
-                    onOpenForum = { navigator.navigate(ForumPageDestination(forum.name)) },
-                    onToggleFollow = { if (account == null) promptLogin() else viewModel.follow(forum, account.tbs) },
-                )
-            }
-            if (forums.items.size > DEFAULT_VISIBLE_FORUMS) {
-                item("forum-expand") {
-                    RankExpand(expandForums) { expandForums = !expandForums }
-                }
-            }
-        }
+            },
+        )
         PullRefreshLogoIndicator(
             refreshing = refreshing,
             state = pullRefreshState,
@@ -340,20 +537,26 @@ private fun HotThreadCompactRow(
     agreed: Boolean,
     likes: Long?,
     isRead: Boolean,
+    inGrid: Boolean = false,
     onOpenThread: () -> Unit,
     onOpenForum: () -> Unit,
     onOpenTopic: (() -> Unit)?,
     onAgree: (() -> Unit)?,
 ) {
     val colors = ExtendedTheme.colors
+    val shape = RoundedCornerShape(if (inGrid) 16.dp else 14.dp)
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 12.dp)
-            .clip(RoundedCornerShape(14.dp))
+            .then(if (inGrid) Modifier else Modifier.padding(horizontal = 12.dp))
+            .clip(shape)
             .background(hotCardSurface())
+            .then(
+                if (inGrid) Modifier.border(0.5.dp, colors.divider.copy(alpha = 0.55f), shape)
+                else Modifier
+            )
             .debounceClickable(onClick = onOpenThread)
-            .padding(horizontal = 11.dp, vertical = 9.dp),
+            .padding(horizontal = if (inGrid) 13.dp else 11.dp, vertical = if (inGrid) 11.dp else 9.dp),
         horizontalArrangement = Arrangement.spacedBy(9.dp),
         verticalAlignment = Alignment.Top,
     ) {
@@ -491,18 +694,24 @@ private fun HotThreadCompactRow(
 private fun HotForumCompactRow(
     forum: RankedForum,
     followed: Boolean,
+    inGrid: Boolean = false,
     onOpenForum: () -> Unit,
     onToggleFollow: () -> Unit,
 ) {
     val colors = ExtendedTheme.colors
+    val shape = RoundedCornerShape(if (inGrid) 16.dp else 14.dp)
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 12.dp)
-            .clip(RoundedCornerShape(14.dp))
+            .then(if (inGrid) Modifier else Modifier.padding(horizontal = 12.dp))
+            .clip(shape)
             .background(hotCardSurface())
+            .then(
+                if (inGrid) Modifier.border(0.5.dp, colors.divider.copy(alpha = 0.55f), shape)
+                else Modifier
+            )
             .debounceClickable(onClick = onOpenForum)
-            .padding(horizontal = 11.dp, vertical = 9.dp),
+            .padding(horizontal = if (inGrid) 13.dp else 11.dp, vertical = if (inGrid) 11.dp else 9.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(9.dp),
     ) {

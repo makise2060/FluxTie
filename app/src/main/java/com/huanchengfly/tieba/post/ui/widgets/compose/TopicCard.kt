@@ -10,7 +10,9 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import com.huanchengfly.tieba.post.ui.page.main.adaptive.LocalFeedCardGridMode
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
@@ -104,8 +106,13 @@ fun TopicCard(
 ) {
     val colors = ExtendedTheme.colors
     val compact = LocalContext.current.appPreferences.compactFeedCard
+    val inGrid = LocalFeedCardGridMode.current
     val corner = if (compact) 14.dp else 16.dp
-    val outerPadding = if (compact) 10.dp else 12.dp
+    val outerPadding = when {
+        inGrid -> 0.dp
+        compact -> 10.dp
+        else -> 12.dp
+    }
     val rowSpacing = if (compact) 8.dp else 10.dp
     val cardBg = if (colors.card == colors.background) colors.floorCard else colors.card
 
@@ -113,6 +120,7 @@ fun TopicCard(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(rowSpacing),
         modifier = modifier
+            .then(if (inGrid) Modifier.fillMaxWidth().heightIn(min = 104.dp) else Modifier)
             .padding(horizontal = outerPadding)
             .clip(RoundedCornerShape(corner))
             .background(cardBg)

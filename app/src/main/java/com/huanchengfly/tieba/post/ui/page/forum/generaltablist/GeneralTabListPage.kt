@@ -17,6 +17,12 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.lazy.staggeredgrid.LazyStaggeredGridState
+import androidx.compose.foundation.lazy.staggeredgrid.LazyVerticalStaggeredGrid
+import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridCells
+import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridItemSpan
+import androidx.compose.foundation.lazy.staggeredgrid.itemsIndexed as staggeredItemsIndexed
+import androidx.compose.foundation.lazy.staggeredgrid.rememberLazyStaggeredGridState
 import androidx.compose.material.ExperimentalMaterialApi
 import androidx.compose.material.MaterialTheme
 import androidx.compose.material.SnackbarResult
@@ -51,6 +57,7 @@ import com.huanchengfly.tieba.post.arch.pageViewModel
 import com.huanchengfly.tieba.post.ui.common.theme.compose.ExtendedTheme
 import com.huanchengfly.tieba.post.ui.common.theme.compose.pullRefreshIndicator
 import androidx.compose.foundation.layout.widthIn
+import com.huanchengfly.tieba.post.ui.page.main.adaptive.AdaptiveFeedLayout
 import com.huanchengfly.tieba.post.ui.page.main.adaptive.ContentWidth
 import com.huanchengfly.tieba.post.ui.page.main.adaptive.rememberOpenFeedThread
 import com.huanchengfly.tieba.post.ui.models.ThreadItemData
@@ -88,6 +95,7 @@ fun GeneralTabListPage(
     val snackbarHostState = LocalSnackbarHostState.current
     val coroutineScope = rememberCoroutineScope()
     val lazyListState = rememberLazyListState()
+    val staggeredGridState = rememberLazyStaggeredGridState()
 
     LazyLoad(loaded = viewModel.initialized) {
         viewModel.send(
@@ -144,6 +152,7 @@ fun GeneralTabListPage(
 
     onGlobalEvent<GeneralTabListUiEvent.BackToTop> {
         lazyListState.animateScrollToItem(0)
+        staggeredGridState.animateScrollToItem(0)
     }
     onGlobalEvent<GeneralTabListUiEvent.Refresh> { event ->
         viewModel.send(
@@ -221,6 +230,7 @@ fun GeneralTabListPage(
                 onLoadMore = loadNext,
                 loadEnd = !hasMore,
                 lazyListState = lazyListState,
+                staggeredGridState = staggeredGridState,
                 isEmpty = visibleThreads.isEmpty(),
                 modifier = Modifier.weight(1f)
             ) {
@@ -229,6 +239,7 @@ fun GeneralTabListPage(
                     ForumFilteredEmpty(onNext = loadNext.takeIf { hasMore }, loading = isLoadingMore)
                 } else ThreadList(
                     state = lazyListState,
+                    staggeredGridState = staggeredGridState,
                     items = visibleThreads,
                     forum = forum,
                     onItemClicked = {
@@ -304,6 +315,7 @@ private fun TopThreadItem(
 @Composable
 private fun ThreadList(
     state: androidx.compose.foundation.lazy.LazyListState,
+    staggeredGridState: LazyStaggeredGridState,
     items: ImmutableList<ThreadItemData>,
     forum: SimpleForum,
     onItemClicked: (ThreadInfo) -> Unit,
@@ -311,66 +323,130 @@ private fun ThreadList(
     onAgree: (ThreadInfo) -> Unit,
     onUserClicked: (User) -> Unit,
 ) {
-    MyLazyColumn(
-        state = state,
-        modifier = Modifier.fillMaxSize(),
-        verticalArrangement = Arrangement.spacedBy(feedCardListSpacing()),
-        contentPadding = PaddingValues(
-            top = 4.dp,
-            bottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
-        ),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        itemsIndexed(
-            items = items,
-            key = { index, (holder) ->
-                val (item) = holder
-                "${index}_${item.id}"
-            },
-            contentType = { _, (holder) ->
-                val (item) = holder
-                if (item.isTop == 1) ItemType.Top
-                else {
-                    if (item.media.isNotEmpty())
-                        if (item.media.size == 1) ItemType.SingleMedia else ItemType.MultiMedia
-                    else if (item.videoInfo != null) ItemType.Video
-                    else ItemType.PlainText
-                }
-            }
-        ) { index, (holder, blocked) ->
-            BlockableContent(
-                blocked = blocked,
-                blockedTip = { BlockTip(text = { Text(text = stringResource(id = R.string.tip_blocked_thread)) }) },
-                modifier = Modifier
-                    .widthIn(max = ContentWidth.FeedSingle)
-                    .fillMaxWidth()
-                    .padding(vertical = 6.dp, horizontal = 10.dp),
+    val spacing = feedCardListSpacing()
+    val navBarBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+    AdaptiveFeedLayout(
+        lazyListState = state,
+        staggeredGridState = staggeredGridState,
+        singleColumnContent = { listState ->
+            MyLazyColumn(
+                state = listState,
+                modifier = Modifier.fillMaxSize(),
+                verticalArrangement = Arrangement.spacedBy(spacing),
+                contentPadding = PaddingValues(top = 4.dp, bottom = navBarBottom),
+                horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                val (item) = holder
-                Column(
-                    modifier = Modifier
-                        .widthIn(max = ContentWidth.FeedSingle)
-                        .fillMaxWidth()
-                ) {
-                    if (item.isTop == 1) {
-                        val title = item.title.takeUnless { it.isBlank() } ?: item.abstractText
-                        TopThreadItem(
-                            title = title,
-                            onClick = { onItemClicked(item) },
-                            modifier = Modifier.fillMaxWidth(),
-                        )
-                    } else {
-                        FeedCard(
-                            item = holder,
-                            fallbackForum = forum,
-                            onClick = onItemClicked,
-                            onClickReply = onItemReplyClicked,
-                            onAgree = onAgree,
-                            onClickUser = onUserClicked,
-                        )
+                itemsIndexed(
+                    items = items,
+                    key = { index, (holder) ->
+                        val (item) = holder
+                        "${index}_${item.id}"
+                    },
+                    contentType = { _, (holder) ->
+                        val (item) = holder
+                        if (item.isTop == 1) ItemType.Top
+                        else {
+                            if (item.media.isNotEmpty())
+                                if (item.media.size == 1) ItemType.SingleMedia else ItemType.MultiMedia
+                            else if (item.videoInfo != null) ItemType.Video
+                            else ItemType.PlainText
+                        }
+                    }
+                ) { _, (holder, blocked) ->
+                    BlockableContent(
+                        blocked = blocked,
+                        blockedTip = { BlockTip(text = { Text(text = stringResource(id = R.string.tip_blocked_thread)) }) },
+                        modifier = Modifier
+                            .widthIn(max = ContentWidth.FeedSingle)
+                            .fillMaxWidth()
+                            .padding(vertical = 6.dp, horizontal = 10.dp),
+                    ) {
+                        val (item) = holder
+                        Column(
+                            modifier = Modifier
+                                .widthIn(max = ContentWidth.FeedSingle)
+                                .fillMaxWidth()
+                        ) {
+                            if (item.isTop == 1) {
+                                val title = item.title.takeUnless { it.isBlank() } ?: item.abstractText
+                                TopThreadItem(
+                                    title = title,
+                                    onClick = { onItemClicked(item) },
+                                    modifier = Modifier.fillMaxWidth(),
+                                )
+                            } else {
+                                FeedCard(
+                                    item = holder,
+                                    fallbackForum = forum,
+                                    onClick = onItemClicked,
+                                    onClickReply = onItemReplyClicked,
+                                    onAgree = onAgree,
+                                    onClickUser = onUserClicked,
+                                )
+                            }
+                        }
                     }
                 }
             }
-        }
-    }
+        },
+        staggeredGridContent = { columns, gridState ->
+            LazyVerticalStaggeredGrid(
+                columns = StaggeredGridCells.Fixed(columns),
+                state = gridState,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalItemSpacing = spacing,
+                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 12.dp + navBarBottom),
+                modifier = Modifier.fillMaxSize(),
+            ) {
+                staggeredItemsIndexed(
+                    items = items,
+                    key = { index, (holder) ->
+                        val (item) = holder
+                        "${index}_${item.id}"
+                    },
+                    contentType = { _, (holder) ->
+                        val (item) = holder
+                        if (item.isTop == 1) ItemType.Top
+                        else {
+                            if (item.media.isNotEmpty())
+                                if (item.media.size == 1) ItemType.SingleMedia else ItemType.MultiMedia
+                            else if (item.videoInfo != null) ItemType.Video
+                            else ItemType.PlainText
+                        }
+                    },
+                    span = { _, (holder) ->
+                        if (holder.get { isTop } == 1) StaggeredGridItemSpan.FullLine
+                        else StaggeredGridItemSpan.SingleLane
+                    },
+                ) { _, (holder, blocked) ->
+                    BlockableContent(
+                        blocked = blocked,
+                        blockedTip = { BlockTip(text = { Text(text = stringResource(id = R.string.tip_blocked_thread)) }) },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .animateItem(),
+                    ) {
+                        val (item) = holder
+                        if (item.isTop == 1) {
+                            val title = item.title.takeUnless { it.isBlank() } ?: item.abstractText
+                            TopThreadItem(
+                                title = title,
+                                onClick = { onItemClicked(item) },
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                        } else {
+                            FeedCard(
+                                item = holder,
+                                fallbackForum = forum,
+                                onClick = onItemClicked,
+                                onClickReply = onItemReplyClicked,
+                                onAgree = onAgree,
+                                onClickUser = onUserClicked,
+                            )
+                        }
+                    }
+                }
+            }
+        },
+    )
 }

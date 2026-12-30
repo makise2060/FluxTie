@@ -64,6 +64,7 @@ import com.huanchengfly.tieba.post.ui.widgets.compose.LoadMoreLayout
 import com.huanchengfly.tieba.post.ui.widgets.compose.MyLazyColumn
 import com.huanchengfly.tieba.post.ui.widgets.compose.TipScreen
 import com.huanchengfly.tieba.post.ui.widgets.compose.UserHeader
+import com.huanchengfly.tieba.post.ui.widgets.compose.states.AdaptiveFeedSkeleton
 import com.huanchengfly.tieba.post.ui.widgets.compose.states.StateScreen
 import com.huanchengfly.tieba.post.utils.DateTimeUtils
 import kotlinx.collections.immutable.ImmutableList
@@ -136,19 +137,7 @@ fun UserPostPage(
             viewModel.send(UserPostUiIntent.Refresh(uid, isThread))
         },
         loadingScreen = {
-            Box(
-                modifier = Modifier.fillMaxSize(),
-                contentAlignment = Alignment.TopCenter
-            ) {
-                Column(
-                    modifier = Modifier.padding(top = 8.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    repeat(4) {
-                        FeedCardPlaceholder()
-                    }
-                }
-            }
+            AdaptiveFeedSkeleton()
         },
         errorScreen = { ErrorScreen(error = error.getOrNull()) },
         emptyScreen = {

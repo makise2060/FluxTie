@@ -36,8 +36,9 @@ import com.huanchengfly.tieba.post.ui.common.windowsizeclass.WindowWidthSizeClas
 import com.huanchengfly.tieba.post.ui.page.LocalNavigator
 import com.huanchengfly.tieba.post.ui.page.ProvideNavigator
 import com.huanchengfly.tieba.post.ui.page.chat.ChatListPage
+import com.huanchengfly.tieba.post.ui.page.destinations.MainPageDestination
 import com.huanchengfly.tieba.post.ui.page.destinations.NotificationsPageDestination
-import com.huanchengfly.tieba.post.ui.page.main.adaptive.AdaptiveNotificationsSplitHost
+import com.huanchengfly.tieba.post.ui.page.main.adaptive.AdaptiveChatSplitHost
 import com.huanchengfly.tieba.post.ui.page.main.notifications.list.LikesNotificationsPage
 import com.huanchengfly.tieba.post.ui.page.main.notifications.list.NotificationsListPage
 import com.huanchengfly.tieba.post.ui.page.main.notifications.list.NotificationsType
@@ -59,9 +60,7 @@ import kotlinx.coroutines.launch
 @Composable
 fun NotificationsPage(navigator: DestinationsNavigator, initialTab: String = "reply") {
     ProvideNavigator(navigator = navigator) {
-        AdaptiveNotificationsSplitHost(navigator, NotificationsPageDestination) {
-            NotificationsPageContent(initialTab, showBack = true)
-        }
+        NotificationsPageContent(initialTab, showBack = true)
     }
 }
 
@@ -92,7 +91,16 @@ private fun NotificationsPageContent(initialTab: String, showBack: Boolean) {
         add(NotificationTab("at", stringResource(R.string.title_at_me)) { NotificationsListPage(NotificationsType.AtMe) })
         add(NotificationTab("likes", stringResource(R.string.title_notifications_likes)) { LikesNotificationsPage() })
         if (!hideChatEntry) {
-            add(NotificationTab("chat", stringResource(R.string.title_chat)) { ChatListPage() })
+            add(
+                NotificationTab("chat", stringResource(R.string.title_chat)) {
+                    AdaptiveChatSplitHost(
+                        navigator = navigator,
+                        currentRoute = if (showBack) NotificationsPageDestination else MainPageDestination,
+                    ) {
+                        ChatListPage()
+                    }
+                }
+            )
         }
     }
     val startPage = notificationTabId(initialTab, hideChatEntry = hideChatEntry)

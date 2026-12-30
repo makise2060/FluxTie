@@ -1,6 +1,7 @@
 package com.huanchengfly.tieba.post.ui.page.main.notifications.list
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -13,6 +14,11 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.lazy.staggeredgrid.LazyVerticalStaggeredGrid
+import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridCells
+import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridItemSpan
+import androidx.compose.foundation.lazy.staggeredgrid.items as staggeredItems
+import androidx.compose.foundation.lazy.staggeredgrid.rememberLazyStaggeredGridState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.Icon
 import androidx.compose.material.Surface
@@ -55,6 +61,7 @@ import com.huanchengfly.tieba.post.ui.page.destinations.LoginPageDestination
 import com.huanchengfly.tieba.post.ui.page.destinations.SubPostsPageDestination
 import com.huanchengfly.tieba.post.ui.page.destinations.ThreadPageDestination
 import com.huanchengfly.tieba.post.ui.page.destinations.UserProfilePageDestination
+import com.huanchengfly.tieba.post.ui.page.main.adaptive.AdaptiveFeedLayout
 import com.huanchengfly.tieba.post.ui.page.main.adaptive.SplitThreadRequest
 import com.huanchengfly.tieba.post.ui.page.main.adaptive.rememberOpenSplitSubPosts
 import com.huanchengfly.tieba.post.ui.page.main.adaptive.rememberOpenSplitThreadRequest
@@ -133,67 +140,138 @@ fun LikesNotificationsPage(viewModel: LikesViewModel = hiltViewModel()) {
                     },
                 )
             }
-            else -> LoadMoreLayout(
-                isLoading = state.isLoadingMore,
-                onLoadMore = viewModel::loadMore,
-                loadEnd = !state.hasMore,
-                lazyListState = listState,
-                indicatorBottomInset = LocalMainBottomInsets.current,
-            ) {
-                MyLazyColumn(
-                    state = listState,
-                    modifier = Modifier.fillMaxSize(),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                    contentPadding = PaddingValues(
-                        start = 12.dp,
-                        end = 12.dp,
-                        top = 6.dp,
-                        bottom = 14.dp + LocalMainBottomInsets.current,
-                    ),
+            else -> {
+                val staggeredGridState = rememberLazyStaggeredGridState()
+                var activeColumns by remember { mutableStateOf(1) }
+                val openSplitThread = rememberOpenSplitThreadRequest(navigator)
+                val openSplitSubPosts = rememberOpenSplitSubPosts(navigator)
+                LoadMoreLayout(
+                    isLoading = state.isLoadingMore,
+                    onLoadMore = viewModel::loadMore,
+                    loadEnd = !state.hasMore,
+                    lazyListState = if (activeColumns > 1) null else listState,
+                    staggeredGridState = if (activeColumns > 1) staggeredGridState else null,
+                    indicatorBottomInset = LocalMainBottomInsets.current,
                 ) {
-                    state.error?.let { error ->
-                        item(key = "LikesError") {
-                            Container {
-                                Column(
-                                    Modifier
-                                        .fillMaxWidth()
-                                        .clip(RoundedCornerShape(16.dp))
-                                        .background(ExtendedTheme.colors.floorCard)
-                                        .padding(14.dp),
-                                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                                ) {
-                                    Text(error.message ?: context.getString(R.string.notifications_likes_error), color = ExtendedTheme.colors.textSecondary, fontSize = 13.sp)
-                                    Button(onClick = viewModel::refresh) { Text(stringResource(R.string.btn_refresh)) }
+                    AdaptiveFeedLayout(
+                        lazyListState = listState,
+                        staggeredGridState = staggeredGridState,
+                        onColumnsChanged = { activeColumns = it },
+                        singleColumnContent = { singleListState ->
+                            MyLazyColumn(
+                                state = singleListState,
+                                modifier = Modifier.fillMaxSize(),
+                                verticalArrangement = Arrangement.spacedBy(8.dp),
+                                contentPadding = PaddingValues(
+                                    start = 12.dp,
+                                    end = 12.dp,
+                                    top = 6.dp,
+                                    bottom = 14.dp + LocalMainBottomInsets.current,
+                                ),
+                            ) {
+                                state.error?.let { error ->
+                                    item(key = "LikesError") {
+                                        Container {
+                                            Column(
+                                                Modifier
+                                                    .fillMaxWidth()
+                                                    .clip(RoundedCornerShape(16.dp))
+                                                    .background(ExtendedTheme.colors.floorCard)
+                                                    .padding(14.dp),
+                                                verticalArrangement = Arrangement.spacedBy(8.dp),
+                                            ) {
+                                                Text(error.message ?: context.getString(R.string.notifications_likes_error), color = ExtendedTheme.colors.textSecondary, fontSize = 13.sp)
+                                                Button(onClick = viewModel::refresh) { Text(stringResource(R.string.btn_refresh)) }
+                                            }
+                                        }
+                                    }
+                                }
+                                items(groups, key = { "like_" + uid + ":" + it.key.stableId }) { group ->
+                                    val item = group.participants.first()
+                                    LikeNotificationCard(
+                                        item = item.wrapImmutable(),
+                                        participants = group.participants,
+                                        inGrid = false,
+                                        onClick = {
+                                            val thread = item.thread_info ?: return@LikeNotificationCard
+                                            val post = item.post_info ?: return@LikeNotificationCard
+                                            if (item.type == 2) {
+                                                openSplitSubPosts(
+                                                    thread.id,
+                                                    0L,
+                                                    post.quote_id.toLongOrNull() ?: 0L,
+                                                    post.id,
+                                                    true,
+                                                )
+                                            } else {
+                                                openSplitThread(SplitThreadRequest(threadId = thread.id, postId = post.id))
+                                            }
+                                        },
+                                        onUserClick = { userId -> navigator.navigate(UserProfilePageDestination(userId)) },
+                                        onForumClick = { forumName -> navigator.navigate(ForumPageDestination(forumName)) },
+                                    )
                                 }
                             }
-                        }
-                    }
-                    items(groups, key = { "like_" + uid + ":" + it.key.stableId }) { group ->
-                        val item = group.participants.first()
-                        val openSplitThread = rememberOpenSplitThreadRequest(navigator)
-                        val openSplitSubPosts = rememberOpenSplitSubPosts(navigator)
-                        LikeNotificationCard(
-                            item = item.wrapImmutable(),
-                            participants = group.participants,
-                            onClick = {
-                                val thread = item.thread_info ?: return@LikeNotificationCard
-                                val post = item.post_info ?: return@LikeNotificationCard
-                                if (item.type == 2) {
-                                    openSplitSubPosts(
-                                        thread.id,
-                                        0L,
-                                        post.quote_id.toLongOrNull() ?: 0L,
-                                        post.id,
-                                        true,
-                                    )
-                                } else {
-                                    openSplitThread(SplitThreadRequest(threadId = thread.id, postId = post.id))
+                        },
+                        staggeredGridContent = { columns, gridState ->
+                            LazyVerticalStaggeredGrid(
+                                columns = StaggeredGridCells.Fixed(columns),
+                                state = gridState,
+                                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                verticalItemSpacing = 12.dp,
+                                contentPadding = PaddingValues(
+                                    start = 16.dp,
+                                    end = 16.dp,
+                                    top = 8.dp,
+                                    bottom = 16.dp + LocalMainBottomInsets.current,
+                                ),
+                                modifier = Modifier.fillMaxSize(),
+                            ) {
+                                state.error?.let { error ->
+                                    item(key = "LikesError", span = StaggeredGridItemSpan.FullLine) {
+                                        Column(
+                                            Modifier
+                                                .fillMaxWidth()
+                                                .clip(RoundedCornerShape(16.dp))
+                                                .background(ExtendedTheme.colors.floorCard)
+                                                .padding(14.dp),
+                                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                                        ) {
+                                            Text(error.message ?: context.getString(R.string.notifications_likes_error), color = ExtendedTheme.colors.textSecondary, fontSize = 13.sp)
+                                            Button(onClick = viewModel::refresh) { Text(stringResource(R.string.btn_refresh)) }
+                                        }
+                                    }
                                 }
-                            },
-                            onUserClick = { userId -> navigator.navigate(UserProfilePageDestination(userId)) },
-                            onForumClick = { forumName -> navigator.navigate(ForumPageDestination(forumName)) },
-                        )
-                    }
+                                staggeredItems(groups, key = { "like_" + uid + ":" + it.key.stableId }) { group ->
+                                    val item = group.participants.first()
+                                    Box(modifier = Modifier.animateItem()) {
+                                        LikeNotificationCard(
+                                            item = item.wrapImmutable(),
+                                            participants = group.participants,
+                                            inGrid = true,
+                                            onClick = {
+                                                val thread = item.thread_info ?: return@LikeNotificationCard
+                                                val post = item.post_info ?: return@LikeNotificationCard
+                                                if (item.type == 2) {
+                                                    openSplitSubPosts(
+                                                        thread.id,
+                                                        0L,
+                                                        post.quote_id.toLongOrNull() ?: 0L,
+                                                        post.id,
+                                                        true,
+                                                    )
+                                                } else {
+                                                    openSplitThread(SplitThreadRequest(threadId = thread.id, postId = post.id))
+                                                }
+                                            },
+                                            onUserClick = { userId -> navigator.navigate(UserProfilePageDestination(userId)) },
+                                            onForumClick = { forumName -> navigator.navigate(ForumPageDestination(forumName)) },
+                                        )
+                                    }
+                                }
+                            }
+                        },
+                    )
                 }
             }
         }
@@ -211,6 +289,7 @@ fun LikesNotificationsPage(viewModel: LikesViewModel = hiltViewModel()) {
 private fun LikeNotificationCard(
     item: ImmutableHolder<AgreeItem>,
     participants: ImmutableList<AgreeItem>,
+    inGrid: Boolean = false,
     onClick: () -> Unit,
     onUserClick: (Long) -> Unit,
     onForumClick: (String) -> Unit,
@@ -230,12 +309,19 @@ private fun LikeNotificationCard(
             }?.avatar?.takeIf(String::isNotBlank)
     }
 
-    Container {
+    Container(fluid = inGrid) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(16.dp))
                 .background(cardSurface)
+                .then(
+                    if (inGrid) Modifier.border(
+                        0.5.dp,
+                        colors.divider.copy(alpha = 0.55f),
+                        RoundedCornerShape(16.dp),
+                    ) else Modifier
+                )
                 .debounceClickable(onClick = onClick)
                 .padding(horizontal = 14.dp, vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),

@@ -228,10 +228,6 @@ fun ThreadStorePage(
         }
     }
 
-    AdaptiveThreadSplitHost(
-        navigator = navigator,
-        currentRoute = ThreadStorePageDestination,
-    ) {
     val openSplitThread = rememberOpenSplitThreadRequest(navigator)
     MyScaffold(
         backgroundColor = Color.Transparent,
@@ -260,6 +256,7 @@ fun ThreadStorePage(
             onRefresh = { viewModel.send(ThreadStoreUiIntent.Refresh) }
         )
         val lazyListState = rememberLazyListState()
+        val staggeredGridState = androidx.compose.foundation.lazy.staggeredgrid.rememberLazyStaggeredGridState()
         Box(
             modifier = Modifier
                 .fillMaxSize()
@@ -268,24 +265,29 @@ fun ThreadStorePage(
             contentAlignment = Alignment.TopCenter,
         ) {
             Column(
-                modifier = Modifier
-                    .widthIn(max = ContentWidth.FeedSingle)
-                    .fillMaxSize()
+                modifier = Modifier.fillMaxSize(),
+                horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 if (account != null) {
-                    PageSearchField(
-                        value = folderState.query,
-                        onValueChange = viewModel::setQuery,
-                        placeholder = stringResource(R.string.personal_favorites_search),
-                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-                    )
-                    FavoriteFolderFilterBar(
-                        folders = folderState.data.folders,
-                        selectedFolderId = folderState.selectedFolderId,
-                        onSelect = viewModel::selectFolder,
-                    )
+                    Column(
+                        modifier = Modifier
+                            .widthIn(max = ContentWidth.FeedSingle)
+                            .fillMaxWidth()
+                    ) {
+                        PageSearchField(
+                            value = folderState.query,
+                            onValueChange = viewModel::setQuery,
+                            placeholder = stringResource(R.string.personal_favorites_search),
+                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                        )
+                        FavoriteFolderFilterBar(
+                            folders = folderState.data.folders,
+                            selectedFolderId = folderState.selectedFolderId,
+                            onSelect = viewModel::selectFolder,
+                        )
+                    }
                 }
-                Box(modifier = Modifier.weight(1f)) {
+                Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
                     val errorHolder = error
                     when {
                         !accountsLoaded -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { ThreeDotsLoading() }
@@ -319,11 +321,98 @@ fun ThreadStorePage(
                                 onLoadMore = { viewModel.send(ThreadStoreUiIntent.LoadMore(currentPage + 1)) },
                                 loadEnd = !hasMore,
                                 lazyListState = lazyListState,
+                                staggeredGridState = staggeredGridState,
                                 isEmpty = filteredEmpty,
                             ) {
-                                MyLazyColumn(state = lazyListState, contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                                    if (filteredEmpty) {
-                                        item(key = "favorite_empty_hint") {
+                                com.huanchengfly.tieba.post.ui.page.main.adaptive.AdaptiveFeedLayout(
+                                    lazyListState = lazyListState,
+                                    staggeredGridState = staggeredGridState,
+                                    singleColumnContent = { activeListState ->
+                                        Box(
+                                            modifier = Modifier.fillMaxSize(),
+                                            contentAlignment = Alignment.TopCenter,
+                                        ) {
+                                            MyLazyColumn(
+                                                state = activeListState,
+                                                modifier = Modifier
+                                                    .widthIn(max = ContentWidth.FeedSingle)
+                                                    .fillMaxSize(),
+                                                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+                                                verticalArrangement = Arrangement.spacedBy(12.dp),
+                                            ) {
+                                                if (filteredEmpty) {
+                                                    item(key = "favorite_empty_hint") {
+                                                        EmptyState(
+                                                            title = stringResource(if (data.isEmpty() && folderState.query.isBlank() && folderState.selectedFolderId == null) R.string.personal_favorites_empty else R.string.personal_search_empty),
+                                                            subtitle = stringResource(when {
+                                                                data.isEmpty() && folderState.query.isBlank() && folderState.selectedFolderId == null -> R.string.personal_favorites_empty_summary
+                                                                hasMore -> R.string.favorite_folders_empty_loading
+                                                                else -> R.string.favorite_folders_empty
+                                                            }),
+                                                            illustration = EmptyIllustration.Box,
+                                                            modifier = Modifier.fillParentMaxSize(),
+                                                            scrollable = false,
+                                                            actions = {
+                                                                if (hasMore) {
+                                                                    Button(
+                                                                        onClick = { viewModel.send(ThreadStoreUiIntent.LoadMore(currentPage + 1)) },
+                                                                        enabled = !isLoadingMore,
+                                                                    ) { Text(stringResource(R.string.favorite_folders_load_more)) }
+                                                                }
+                                                                if (folderState.query.isNotBlank() || folderState.selectedFolderId != null) {
+                                                                    TextButton(onClick = { viewModel.setQuery(""); viewModel.selectFolder(null) }) {
+                                                                        Text(stringResource(R.string.personal_filter_clear))
+                                                                    }
+                                                                }
+                                                            },
+                                                        )
+                                                    }
+                                                }
+                                                items(
+                                                    items = visibleThreads,
+                                                    key = { it.threadId }
+                                                ) { info ->
+                                                    StoreItem(
+                                                        info = info,
+                                                        folderName = folderState.data.folderOfThread(info.threadId)?.name,
+                                                        onForumClick = { navigator.navigate(ForumPageDestination(info.forumName)) },
+                                                        onReply = {
+                                                            info.threadId.toLongOrNull()?.let {
+                                                                openSplitThread(SplitThreadRequest(threadId = it, scrollToReply = true))
+                                                            }
+                                                        },
+                                                        onUserClick = {
+                                                            info.author.lzUid?.let {
+                                                                navigator.navigate(UserProfilePageDestination(it.toLong()))
+                                                            }
+                                                        },
+                                                        onClick = {
+                                                            val tid = info.threadId.toLongOrNull() ?: return@StoreItem
+                                                            val pid = info.markPid.toLongOrNull() ?: 0L
+                                                            openSplitThread(
+                                                                SplitThreadRequest(
+                                                                    threadId = tid,
+                                                                    postId = pid,
+                                                                    seeLz = context.appPreferences.collectThreadSeeLz,
+                                                                    sortType = if (context.appPreferences.collectThreadDescSort) ThreadSortType.SORT_TYPE_DESC else ThreadSortType.SORT_TYPE_DEFAULT,
+                                                                )
+                                                            )
+                                                        },
+                                                        onAssignFolder = { assignTarget = info },
+                                                        onDelete = {
+                                                            viewModel.send(
+                                                                ThreadStoreUiIntent.Delete(
+                                                                    info.threadId
+                                                                )
+                                                            )
+                                                        },
+                                                    )
+                                                }
+                                            }
+                                        }
+                                    },
+                                    staggeredGridContent = { columns, gridState ->
+                                        if (filteredEmpty) {
                                             EmptyState(
                                                 title = stringResource(if (data.isEmpty() && folderState.query.isBlank() && folderState.selectedFolderId == null) R.string.personal_favorites_empty else R.string.personal_search_empty),
                                                 subtitle = stringResource(when {
@@ -332,7 +421,7 @@ fun ThreadStorePage(
                                                     else -> R.string.favorite_folders_empty
                                                 }),
                                                 illustration = EmptyIllustration.Box,
-                                                modifier = Modifier.fillParentMaxSize(),
+                                                modifier = Modifier.fillMaxSize(),
                                                 scrollable = false,
                                                 actions = {
                                                     if (hasMore) {
@@ -348,49 +437,62 @@ fun ThreadStorePage(
                                                     }
                                                 },
                                             )
+                                        } else {
+                                            androidx.compose.foundation.lazy.staggeredgrid.LazyVerticalStaggeredGrid(
+                                                columns = androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridCells.Fixed(columns),
+                                                state = gridState,
+                                                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                                verticalItemSpacing = 12.dp,
+                                                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
+                                                modifier = Modifier.fillMaxSize(),
+                                            ) {
+                                                items(
+                                                    count = visibleThreads.size,
+                                                    key = { visibleThreads[it].threadId }
+                                                ) { idx ->
+                                                    val info = visibleThreads[idx]
+                                                    Box(modifier = Modifier.animateItem()) {
+                                                        StoreItem(
+                                                            info = info,
+                                                            folderName = folderState.data.folderOfThread(info.threadId)?.name,
+                                                            onForumClick = { navigator.navigate(ForumPageDestination(info.forumName)) },
+                                                            onReply = {
+                                                                info.threadId.toLongOrNull()?.let {
+                                                                    openSplitThread(SplitThreadRequest(threadId = it, scrollToReply = true))
+                                                                }
+                                                            },
+                                                            onUserClick = {
+                                                                info.author.lzUid?.let {
+                                                                    navigator.navigate(UserProfilePageDestination(it.toLong()))
+                                                                }
+                                                            },
+                                                            onClick = {
+                                                                val tid = info.threadId.toLongOrNull() ?: return@StoreItem
+                                                                val pid = info.markPid.toLongOrNull() ?: 0L
+                                                                openSplitThread(
+                                                                    SplitThreadRequest(
+                                                                        threadId = tid,
+                                                                        postId = pid,
+                                                                        seeLz = context.appPreferences.collectThreadSeeLz,
+                                                                        sortType = if (context.appPreferences.collectThreadDescSort) ThreadSortType.SORT_TYPE_DESC else ThreadSortType.SORT_TYPE_DEFAULT,
+                                                                    )
+                                                                )
+                                                            },
+                                                            onAssignFolder = { assignTarget = info },
+                                                            onDelete = {
+                                                                viewModel.send(
+                                                                    ThreadStoreUiIntent.Delete(
+                                                                        info.threadId
+                                                                    )
+                                                                )
+                                                            },
+                                                        )
+                                                    }
+                                                }
+                                            }
                                         }
-                                    }
-                                    items(
-                                        items = visibleThreads,
-                                        key = { it.threadId }
-                                    ) { info ->
-                                        StoreItem(
-                                            info = info,
-                                            folderName = folderState.data.folderOfThread(info.threadId)?.name,
-                                            onForumClick = { navigator.navigate(ForumPageDestination(info.forumName)) },
-                                            onReply = {
-                                                info.threadId.toLongOrNull()?.let {
-                                                    openSplitThread(SplitThreadRequest(threadId = it, scrollToReply = true))
-                                                }
-                                            },
-                                            onUserClick = {
-                                                info.author.lzUid?.let {
-                                                    navigator.navigate(UserProfilePageDestination(it.toLong()))
-                                                }
-                                            },
-                                            onClick = {
-                                                val tid = info.threadId.toLongOrNull() ?: return@StoreItem
-                                                val pid = info.markPid.toLongOrNull() ?: 0L
-                                                openSplitThread(
-                                                    SplitThreadRequest(
-                                                        threadId = tid,
-                                                        postId = pid,
-                                                        seeLz = context.appPreferences.collectThreadSeeLz,
-                                                        sortType = if (context.appPreferences.collectThreadDescSort) ThreadSortType.SORT_TYPE_DESC else ThreadSortType.SORT_TYPE_DEFAULT,
-                                                    )
-                                                )
-                                            },
-                                            onAssignFolder = { assignTarget = info },
-                                            onDelete = {
-                                                viewModel.send(
-                                                    ThreadStoreUiIntent.Delete(
-                                                        info.threadId
-                                                    )
-                                                )
-                                            },
-                                        )
-                                    }
-                                }
+                                    },
+                                )
                             }
                         }
                     }
@@ -405,7 +507,6 @@ fun ThreadStorePage(
                 contentColor = ExtendedTheme.colors.onPrimary,
             )
         }
-    }
     }
 
     if (showFolderManager) {

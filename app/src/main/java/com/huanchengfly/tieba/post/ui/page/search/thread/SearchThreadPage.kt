@@ -30,6 +30,7 @@ import com.huanchengfly.tieba.post.ui.widgets.compose.LazyLoad
 import com.huanchengfly.tieba.post.ui.widgets.compose.LoadMoreLayout
 import com.huanchengfly.tieba.post.ui.widgets.compose.LocalShouldLoad
 import com.huanchengfly.tieba.post.ui.widgets.compose.SearchThreadList
+import com.huanchengfly.tieba.post.ui.widgets.compose.states.AdaptiveFeedSkeleton
 import com.huanchengfly.tieba.post.ui.widgets.compose.states.StateScreen
 import kotlinx.collections.immutable.persistentListOf
 
@@ -97,6 +98,7 @@ fun SearchThreadPage(
         onRefresh = { viewModel.send(SearchThreadUiIntent.Refresh(keyword, sortType)) }
     )
     val lazyListState = rememberLazyListState()
+    val staggeredGridState = androidx.compose.foundation.lazy.staggeredgrid.rememberLazyStaggeredGridState()
 
     val isEmpty by remember {
         derivedStateOf { data.isEmpty() }
@@ -111,6 +113,7 @@ fun SearchThreadPage(
         isEmpty = isEmpty,
         isError = error != null,
         isLoading = isRefreshing,
+        loadingScreen = { AdaptiveFeedSkeleton() },
         onReload = { viewModel.send(SearchThreadUiIntent.Refresh(keyword, sortType)) },
         errorScreen = {
             error?.let {
@@ -133,11 +136,13 @@ fun SearchThreadPage(
                 },
                 loadEnd = !hasMore,
                 lazyListState = lazyListState,
+                staggeredGridState = staggeredGridState,
             ) {
                 val openFeedThread = rememberOpenFeedThread(navigator)
                 SearchThreadList(
                     data = data,
                     lazyListState = lazyListState,
+                    staggeredGridState = staggeredGridState,
                     onItemClick = {
                         it.tid.toLongOrNull()?.let { tid ->
                             openFeedThread(tid, null, null, false)

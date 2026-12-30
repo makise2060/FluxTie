@@ -25,6 +25,12 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.lazy.staggeredgrid.LazyStaggeredGridState
+import androidx.compose.foundation.lazy.staggeredgrid.LazyVerticalStaggeredGrid
+import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridCells
+import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridItemSpan
+import androidx.compose.foundation.lazy.staggeredgrid.itemsIndexed as staggeredItemsIndexed
+import androidx.compose.foundation.lazy.staggeredgrid.rememberLazyStaggeredGridState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.ExperimentalMaterialApi
 import androidx.compose.material.Icon
@@ -79,6 +85,7 @@ import com.huanchengfly.tieba.post.ui.common.theme.compose.pullRefreshIndicator
 import com.huanchengfly.tieba.post.ui.models.ThreadItemData
 import com.huanchengfly.tieba.post.ui.page.LocalNavigator
 import com.huanchengfly.tieba.post.ui.page.destinations.ForumPageDestination
+import com.huanchengfly.tieba.post.ui.page.main.adaptive.AdaptiveFeedLayout
 import com.huanchengfly.tieba.post.ui.page.main.adaptive.rememberOpenFeedThread
 import com.huanchengfly.tieba.post.ui.page.destinations.UserProfilePageDestination
 import com.huanchengfly.tieba.post.ui.widgets.compose.BlockTip
@@ -92,6 +99,7 @@ import com.huanchengfly.tieba.post.ui.widgets.compose.feedCardListSpacing
 import com.huanchengfly.tieba.post.ui.widgets.compose.LoadMoreLayout
 import com.huanchengfly.tieba.post.ui.widgets.compose.MyLazyColumn
 import com.huanchengfly.tieba.post.ui.widgets.compose.rememberBlockForumAction
+import com.huanchengfly.tieba.post.ui.widgets.compose.states.AdaptiveFeedSkeleton
 import com.huanchengfly.tieba.post.ui.widgets.compose.states.StateScreen
 import com.huanchengfly.tieba.post.utils.BlockManager
 import com.huanchengfly.tieba.post.utils.BlockRules
@@ -146,6 +154,7 @@ fun PersonalizedPage(
         onRefresh = { viewModel.send(PersonalizedUiIntent.Refresh) }
     )
     val lazyListState = key(accountUid) { rememberLazyListState() }
+    val staggeredGridState = key(accountUid) { rememberLazyStaggeredGridState() }
     viewModel.bindScrollToTopEvent(lazyListState = lazyListState)
     val loadNext: () -> Unit = {
         if (!isRefreshing && !isLoadingMore) viewModel.send(PersonalizedUiIntent.LoadMore(currentPage + 1))
@@ -174,6 +183,7 @@ fun PersonalizedPage(
             launch {
                 delay(20)
                 lazyListState.scrollToItem(0, 0)
+                staggeredGridState.scrollToItem(0, 0)
             }
             delay(2000)
             showRefreshTip = false
@@ -194,6 +204,7 @@ fun PersonalizedPage(
         isLoading = isRefreshing,
         clickToReload = true,
         onReload = { viewModel.send(PersonalizedUiIntent.Refresh) },
+        loadingScreen = { AdaptiveFeedSkeleton() },
         errorScreen = {
             error?.let {
                 ErrorScreen(
@@ -208,6 +219,7 @@ fun PersonalizedPage(
                 onLoadMore = loadNext,
                 loadEnd = false,
                 lazyListState = lazyListState,
+                staggeredGridState = staggeredGridState,
                 isEmpty = visibleData.isEmpty(),
                 // 真悬浮底栏胶囊浮于内容之上,加载提示胶囊需停在呼吸位上(经典贴底模式为 0)
                 indicatorBottomInset = LocalMainBottomInsets.current,
@@ -220,6 +232,7 @@ fun PersonalizedPage(
                     )
                 } else FeedList(
                     state = lazyListState,
+                    staggeredGridState = staggeredGridState,
                     dataProvider = { visibleData },
                     refreshPositionProvider = { visibleRefreshPosition },
                     hiddenThreadIdsProvider = { hiddenThreadIds },
@@ -304,6 +317,7 @@ private fun BoxScope.RefreshTip(refreshCount: Int) {
 @Composable
 private fun FeedList(
     state: LazyListState,
+    staggeredGridState: LazyStaggeredGridState,
     dataProvider: () -> ImmutableList<ThreadItemData>,
     refreshPositionProvider: () -> Int,
     hiddenThreadIdsProvider: () -> ImmutableList<Long>,
@@ -324,6 +338,9 @@ private fun FeedList(
     val latestData by rememberUpdatedState(data)
     val latestRules by rememberUpdatedState(rules)
     val latestHidden by rememberUpdatedState(hiddenThreadIds)
+    val spacing = feedCardListSpacing()
+    val bottomInset = LocalMainBottomInsets.current
+
     LaunchedEffect(state, context) {
         snapshotFlow {
             val loadedRules = latestRules ?: return@snapshotFlow emptyList()
@@ -341,59 +358,127 @@ private fun FeedList(
         }.collect { urls -> ImageRequestWarmup.submit(context, urls) }
     }
 
-    MyLazyColumn(
-        state = state,
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(feedCardListSpacing()),
-        contentPadding = PaddingValues(top = 4.dp, bottom = LocalMainBottomInsets.current),
-        modifier = Modifier.fillMaxWidth(),
-    ) {
-        itemsIndexed(
-            items = data,
-            key = { _, (item) -> "${item.get { id }}" },
-            contentType = { _, (item) ->
-                when {
-                    item.get { videoInfo } != null -> "Video"
-                    item.get { media }.size == 1 -> "SingleMedia"
-                    item.get { media }.size > 1 -> "MultiMedia"
-                    else -> "PlainText"
-                }
-            }
-        ) { index, (item, _, personalized) ->
-            val isHidden =
-                remember(
-                    hiddenThreadIds,
-                    item,
-                ) { hiddenThreadIds.contains(item.get { threadId }) }
-            val reason = remember(rules, item) { rules?.threadMatch(item.get()) }
-            val isRefreshPosition =
-                remember(index, refreshPosition) { index + 1 == refreshPosition }
-            Container {
-                AnimatedVisibility(
-                    visible = !isHidden,
-                    enter = EnterTransition.None,
-                    exit = shrinkVertically() + fadeOut()
-                ) {
-                    Column {
-                        BlockableContent(
-                            blocked = reason != null,
-                            reason = reason,
-                            blockedTip = { BlockTip(text = { Text(text = stringResource(id = R.string.tip_blocked_thread)) }) },
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(vertical = 6.dp, horizontal = 10.dp)
+    AdaptiveFeedLayout(
+        lazyListState = state,
+        staggeredGridState = staggeredGridState,
+        singleColumnContent = { listState ->
+            MyLazyColumn(
+                state = listState,
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(spacing),
+                contentPadding = PaddingValues(top = 4.dp, bottom = bottomInset),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                itemsIndexed(
+                    items = data,
+                    key = { _, (item) -> "${item.get { id }}" },
+                    contentType = { _, (item) ->
+                        when {
+                            item.get { videoInfo } != null -> "Video"
+                            item.get { media }.size == 1 -> "SingleMedia"
+                            item.get { media }.size > 1 -> "MultiMedia"
+                            else -> "PlainText"
+                        }
+                    }
+                ) { index, (item, _, personalized) ->
+                    val isHidden = remember(hiddenThreadIds, item) {
+                        hiddenThreadIds.contains(item.get { threadId })
+                    }
+                    val reason = remember(rules, item) { rules?.threadMatch(item.get()) }
+                    val isRefreshPosition = remember(index, refreshPosition) {
+                        index + 1 == refreshPosition
+                    }
+                    Container {
+                        AnimatedVisibility(
+                            visible = !isHidden,
+                            enter = EnterTransition.None,
+                            exit = shrinkVertically() + fadeOut()
                         ) {
                             Column {
+                                BlockableContent(
+                                    blocked = reason != null,
+                                    reason = reason,
+                                    blockedTip = { BlockTip(text = { Text(text = stringResource(id = R.string.tip_blocked_thread)) }) },
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(vertical = 6.dp, horizontal = 10.dp)
+                                ) {
+                                    FeedCard(
+                                        item = item,
+                                        onClick = onItemClick,
+                                        onClickReply = onItemReplyClick,
+                                        onAgree = onAgree,
+                                        onClickForum = remember { { onOpenForum(it.name) } },
+                                        onClickUser = onClickUser,
+                                    ) {
+                                        ThreadFeedbackMenu(
+                                            forumName = item.get { forumNameForBlock() },
+                                            onBlockForum = onBlockForum,
+                                            personalized = personalized,
+                                            onDislike = { clickTime, reasons -> onDislike(item.get(), clickTime, reasons) },
+                                        )
+                                    }
+                                }
+                                if (isRefreshPosition) {
+                                    RefreshTip(onRefresh)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        staggeredGridContent = { columns, gridState ->
+            LazyVerticalStaggeredGrid(
+                columns = StaggeredGridCells.Fixed(columns),
+                state = gridState,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalItemSpacing = spacing,
+                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 12.dp + bottomInset),
+                modifier = Modifier.fillMaxSize(),
+            ) {
+                staggeredItemsIndexed(
+                    items = data,
+                    key = { _, (item) -> "${item.get { id }}" },
+                    contentType = { _, (item) ->
+                        when {
+                            item.get { videoInfo } != null -> "Video"
+                            item.get { media }.size == 1 -> "SingleMedia"
+                            item.get { media }.size > 1 -> "MultiMedia"
+                            else -> "PlainText"
+                        }
+                    },
+                    span = { index, _ ->
+                        if (index + 1 == refreshPosition) StaggeredGridItemSpan.FullLine
+                        else StaggeredGridItemSpan.SingleLane
+                    },
+                ) { index, (item, _, personalized) ->
+                    val isHidden = remember(hiddenThreadIds, item) {
+                        hiddenThreadIds.contains(item.get { threadId })
+                    }
+                    val reason = remember(rules, item) { rules?.threadMatch(item.get()) }
+                    val isRefreshPosition = remember(index, refreshPosition) {
+                        index + 1 == refreshPosition
+                    }
+                    AnimatedVisibility(
+                        visible = !isHidden,
+                        enter = EnterTransition.None,
+                        exit = shrinkVertically() + fadeOut(),
+                        modifier = Modifier.animateItem(),
+                    ) {
+                        Column {
+                            BlockableContent(
+                                blocked = reason != null,
+                                reason = reason,
+                                blockedTip = { BlockTip(text = { Text(text = stringResource(id = R.string.tip_blocked_thread)) }) },
+                                modifier = Modifier.fillMaxWidth(),
+                            ) {
                                 FeedCard(
                                     item = item,
                                     onClick = onItemClick,
                                     onClickReply = onItemReplyClick,
                                     onAgree = onAgree,
-                                    onClickForum = remember {
-                                        {
-                                            onOpenForum(it.name)
-                                        }
-                                    },
+                                    onClickForum = remember { { onOpenForum(it.name) } },
                                     onClickUser = onClickUser,
                                 ) {
                                     ThreadFeedbackMenu(
@@ -404,15 +489,15 @@ private fun FeedList(
                                     )
                                 }
                             }
-                        }
-                        if (isRefreshPosition) {
-                            RefreshTip(onRefresh)
+                            if (isRefreshPosition) {
+                                RefreshTip(onRefresh)
+                            }
                         }
                     }
                 }
             }
-        }
-    }
+        },
+    )
 }
 
 @Composable

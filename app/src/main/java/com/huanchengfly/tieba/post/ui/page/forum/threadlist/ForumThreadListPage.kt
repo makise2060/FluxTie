@@ -21,6 +21,12 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.lazy.staggeredgrid.LazyStaggeredGridState
+import androidx.compose.foundation.lazy.staggeredgrid.LazyVerticalStaggeredGrid
+import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridCells
+import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridItemSpan
+import androidx.compose.foundation.lazy.staggeredgrid.itemsIndexed as staggeredItemsIndexed
+import androidx.compose.foundation.lazy.staggeredgrid.rememberLazyStaggeredGridState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.ExperimentalMaterialApi
 import androidx.compose.material.Icon
@@ -63,6 +69,7 @@ import com.huanchengfly.tieba.post.arch.pageViewModel
 import com.huanchengfly.tieba.post.ui.common.theme.compose.ExtendedTheme
 import com.huanchengfly.tieba.post.ui.common.theme.compose.pullRefreshIndicator
 import androidx.compose.foundation.layout.widthIn
+import com.huanchengfly.tieba.post.ui.page.main.adaptive.AdaptiveFeedLayout
 import com.huanchengfly.tieba.post.ui.page.main.adaptive.ContentWidth
 import com.huanchengfly.tieba.post.ui.page.main.adaptive.rememberOpenFeedThread
 import com.huanchengfly.tieba.post.ui.models.ThreadItemData
@@ -208,6 +215,7 @@ private fun TopThreadItem(
 @Composable
 private fun ThreadList(
     state: LazyListState,
+    staggeredGridState: LazyStaggeredGridState,
     items: ImmutableList<ThreadItemData>,
     forum: SimpleForum,
     onItemClicked: (ThreadInfo) -> Unit,
@@ -228,72 +236,145 @@ private fun ThreadList(
     }
     var pinnedExpanded by rememberSaveable(forum.name) { mutableStateOf(true) }
     val hasPinnedSection = pinned.isNotEmpty() || ruleTitle != null
+    val spacing = feedCardListSpacing()
+    val navBarBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
 
-    MyLazyColumn(
-        state = state,
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(feedCardListSpacing()),
-        modifier = Modifier.fillMaxWidth(),
-        contentPadding = PaddingValues(
-            top = 4.dp,
-            bottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
-        )
-    ) {
-        if (hasPinnedSection) {
-            item(key = "PinnedSectionHeader") {
-                PinnedSectionHeader(
-                    expanded = pinnedExpanded,
-                    itemCount = pinned.size + if (ruleTitle != null) 1 else 0,
-                    modifier = itemModifier,
-                    onToggle = { pinnedExpanded = !pinnedExpanded }
-                )
-            }
-        }
-        if (pinnedExpanded) {
-            if (ruleTitle != null) {
-                item(key = "ForumRule") {
-                    TopThreadItem(
-                        title = ruleTitle,
-                        onClick = {
-                            onOpenForumRule?.invoke()
-                        },
-                        modifier = itemModifier,
-                        type = stringResource(id = R.string.desc_forum_rule)
+    AdaptiveFeedLayout(
+        lazyListState = state,
+        staggeredGridState = staggeredGridState,
+        singleColumnContent = { listState ->
+            MyLazyColumn(
+                state = listState,
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(spacing),
+                modifier = Modifier.fillMaxWidth(),
+                contentPadding = PaddingValues(top = 4.dp, bottom = navBarBottom)
+            ) {
+                if (hasPinnedSection) {
+                    item(key = "PinnedSectionHeader") {
+                        PinnedSectionHeader(
+                            expanded = pinnedExpanded,
+                            itemCount = pinned.size + if (ruleTitle != null) 1 else 0,
+                            modifier = itemModifier,
+                            onToggle = { pinnedExpanded = !pinnedExpanded }
+                        )
+                    }
+                }
+                if (pinnedExpanded) {
+                    if (ruleTitle != null) {
+                        item(key = "ForumRule") {
+                            TopThreadItem(
+                                title = ruleTitle,
+                                onClick = {
+                                    onOpenForumRule?.invoke()
+                                },
+                                modifier = itemModifier,
+                                type = stringResource(id = R.string.desc_forum_rule)
+                            )
+                        }
+                    }
+                    itemsIndexed(
+                        items = pinned,
+                        key = { index, data -> "pinned_${index}_${data.thread.get { id }}" },
+                        contentType = { _, data -> data.contentType() }
+                    ) { _, data ->
+                        ThreadRow(
+                            data = data,
+                            forum = forum,
+                            onItemClicked = onItemClicked,
+                            onItemReplyClicked = onItemReplyClicked,
+                            onAgree = onAgree,
+                            onOriginThreadClicked = onOriginThreadClicked,
+                            onUserClicked = onUserClicked
+                        )
+                    }
+                }
+                itemsIndexed(
+                    items = normal,
+                    key = { index, data -> "thread_${index}_${data.thread.get { id }}" },
+                    contentType = { _, data -> data.contentType() }
+                ) { _, data ->
+                    ThreadRow(
+                        data = data,
+                        forum = forum,
+                        onItemClicked = onItemClicked,
+                        onItemReplyClicked = onItemReplyClicked,
+                        onAgree = onAgree,
+                        onOriginThreadClicked = onOriginThreadClicked,
+                        onUserClicked = onUserClicked
                     )
                 }
             }
-            itemsIndexed(
-                items = pinned,
-                key = { index, data -> "pinned_${index}_${data.thread.get { id }}" },
-                contentType = { _, data -> data.contentType() }
-            ) { _, data ->
-                ThreadRow(
-                    data = data,
-                    forum = forum,
-                    onItemClicked = onItemClicked,
-                    onItemReplyClicked = onItemReplyClicked,
-                    onAgree = onAgree,
-                    onOriginThreadClicked = onOriginThreadClicked,
-                    onUserClicked = onUserClicked
-                )
+        },
+        staggeredGridContent = { columns, gridState ->
+            LazyVerticalStaggeredGrid(
+                columns = StaggeredGridCells.Fixed(columns),
+                state = gridState,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalItemSpacing = spacing,
+                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 12.dp + navBarBottom),
+                modifier = Modifier.fillMaxSize(),
+            ) {
+                if (hasPinnedSection) {
+                    item(key = "PinnedSectionHeader", span = StaggeredGridItemSpan.FullLine) {
+                        PinnedSectionHeader(
+                            expanded = pinnedExpanded,
+                            itemCount = pinned.size + if (ruleTitle != null) 1 else 0,
+                            modifier = Modifier.fillMaxWidth(),
+                            onToggle = { pinnedExpanded = !pinnedExpanded }
+                        )
+                    }
+                }
+                if (pinnedExpanded) {
+                    if (ruleTitle != null) {
+                        item(key = "ForumRule", span = StaggeredGridItemSpan.FullLine) {
+                            TopThreadItem(
+                                title = ruleTitle,
+                                onClick = { onOpenForumRule?.invoke() },
+                                modifier = Modifier.fillMaxWidth(),
+                                type = stringResource(id = R.string.desc_forum_rule)
+                            )
+                        }
+                    }
+                    staggeredItemsIndexed(
+                        items = pinned,
+                        key = { index, data -> "pinned_${index}_${data.thread.get { id }}" },
+                        contentType = { _, data -> data.contentType() },
+                        span = { _, _ -> StaggeredGridItemSpan.FullLine },
+                    ) { _, data ->
+                        ThreadRow(
+                            data = data,
+                            forum = forum,
+                            inGrid = true,
+                            onItemClicked = onItemClicked,
+                            onItemReplyClicked = onItemReplyClicked,
+                            onAgree = onAgree,
+                            onOriginThreadClicked = onOriginThreadClicked,
+                            onUserClicked = onUserClicked,
+                            modifier = Modifier.animateItem(),
+                        )
+                    }
+                }
+                staggeredItemsIndexed(
+                    items = normal,
+                    key = { index, data -> "thread_${index}_${data.thread.get { id }}" },
+                    contentType = { _, data -> data.contentType() },
+                ) { _, data ->
+                    ThreadRow(
+                        data = data,
+                        forum = forum,
+                        inGrid = true,
+                        onItemClicked = onItemClicked,
+                        onItemReplyClicked = onItemReplyClicked,
+                        onAgree = onAgree,
+                        onOriginThreadClicked = onOriginThreadClicked,
+                        onUserClicked = onUserClicked,
+                        modifier = Modifier.animateItem(),
+                    )
+                }
             }
-        }
-        itemsIndexed(
-            items = normal,
-            key = { index, data -> "thread_${index}_${data.thread.get { id }}" },
-            contentType = { _, data -> data.contentType() }
-        ) { _, data ->
-            ThreadRow(
-                data = data,
-                forum = forum,
-                onItemClicked = onItemClicked,
-                onItemReplyClicked = onItemReplyClicked,
-                onAgree = onAgree,
-                onOriginThreadClicked = onOriginThreadClicked,
-                onUserClicked = onUserClicked
-            )
-        }
-    }
+        },
+    )
 }
 
 private fun ThreadItemData.contentType(): ItemType {
@@ -317,19 +398,29 @@ private fun ThreadRow(
     onAgree: (ThreadInfo) -> Unit,
     onOriginThreadClicked: (OriginThreadInfo) -> Unit,
     onUserClicked: (User) -> Unit,
+    inGrid: Boolean = false,
+    modifier: Modifier = Modifier,
 ) {
     BlockableContent(
         blocked = data.blocked,
         blockedTip = { BlockTip(text = { Text(text = stringResource(id = R.string.tip_blocked_thread)) }) },
-        modifier = Modifier
-            .widthIn(max = ContentWidth.FeedSingle)
-            .fillMaxWidth()
-            .padding(vertical = 6.dp, horizontal = 10.dp),
-    ) {
-        Column(
-            modifier = Modifier
+        modifier = if (inGrid) {
+            modifier.fillMaxWidth()
+        } else {
+            modifier
                 .widthIn(max = ContentWidth.FeedSingle)
                 .fillMaxWidth()
+                .padding(vertical = 6.dp, horizontal = 10.dp)
+        },
+    ) {
+        Column(
+            modifier = if (inGrid) {
+                Modifier.fillMaxWidth()
+            } else {
+                Modifier
+                    .widthIn(max = ContentWidth.FeedSingle)
+                    .fillMaxWidth()
+            }
         ) {
             val item = data.thread.get()
             if (item.isTop == 1) {
@@ -413,6 +504,7 @@ fun ForumThreadListPage(
     val context = LocalContext.current
     val navigator = LocalNavigator.current
     val snackbarHostState = LocalSnackbarHostState.current
+    val staggeredGridState = rememberLazyStaggeredGridState()
 
     LazyLoad(loaded = viewModel.initialized) {
         viewModel.send(getFirstLoadIntent(context, forumName, type))
@@ -427,6 +519,7 @@ fun ForumThreadListPage(
         filter = { it.type == type },
     ) {
         lazyListState.animateScrollToItem(0)
+        staggeredGridState.animateScrollToItem(0)
     }
     viewModel.onEvent<ForumThreadListUiEvent.AgreeFail> {
         val snackbarResult = snackbarHostState.showSnackbar(
@@ -525,6 +618,7 @@ fun ForumThreadListPage(
                 onLoadMore = loadNext,
                 loadEnd = !hasMore,
                 lazyListState = lazyListState,
+                staggeredGridState = staggeredGridState,
                 isEmpty = visibleThreads.isEmpty(),
                 modifier = Modifier.weight(1f)
             ) {
@@ -533,6 +627,7 @@ fun ForumThreadListPage(
                     ForumFilteredEmpty(onNext = loadNext.takeIf { hasMore }, loading = isLoadingMore)
                 } else ThreadList(
                     state = lazyListState,
+                    staggeredGridState = staggeredGridState,
                     items = visibleThreads,
                     forum = forum,
                     onItemClicked = {

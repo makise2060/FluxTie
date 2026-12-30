@@ -1,13 +1,19 @@
 package com.huanchengfly.tieba.post.ui.page.hottopic.detail
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -16,10 +22,21 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.draw.shadow
+import com.huanchengfly.tieba.post.ui.page.main.adaptive.LocalFeedCardGridMode
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.lazy.staggeredgrid.LazyVerticalStaggeredGrid
+import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridCells
+import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridItemSpan
+import androidx.compose.foundation.lazy.staggeredgrid.itemsIndexed as staggeredItemsIndexed
+import androidx.compose.foundation.lazy.staggeredgrid.rememberLazyStaggeredGridState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.ExperimentalMaterialApi
@@ -35,7 +52,9 @@ import androidx.compose.material.pullrefresh.rememberPullRefreshState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -64,6 +83,7 @@ import com.huanchengfly.tieba.post.ui.page.ProvideNavigator
 import com.huanchengfly.tieba.post.ui.page.destinations.ForumPageDestination
 import com.huanchengfly.tieba.post.ui.page.destinations.ThreadPageDestination
 import com.huanchengfly.tieba.post.ui.page.destinations.UserProfilePageDestination
+import com.huanchengfly.tieba.post.ui.page.main.adaptive.AdaptiveFeedLayout
 import com.huanchengfly.tieba.post.ui.widgets.compose.Avatar
 import com.huanchengfly.tieba.post.ui.widgets.compose.Container
 import com.huanchengfly.tieba.post.ui.widgets.compose.FeedCard
@@ -78,6 +98,7 @@ import com.huanchengfly.tieba.post.ui.widgets.compose.TopicTagChip
 import com.huanchengfly.tieba.post.ui.widgets.compose.debounceClickable
 import com.huanchengfly.tieba.post.ui.widgets.compose.feedCardListSpacing
 import com.huanchengfly.tieba.post.ui.widgets.compose.states.StateScreen
+import com.huanchengfly.tieba.post.ui.widgets.compose.states.TopicDetailSkeleton
 import com.huanchengfly.tieba.post.utils.BlockManager
 import com.huanchengfly.tieba.post.utils.StringUtil.getShortNumString
 import com.ramcosta.composedestinations.annotation.Destination
@@ -148,16 +169,20 @@ fun TopicDetailPage(
         }
     }
     val lazyListState = rememberLazyListState()
+    val staggeredGridState = rememberLazyStaggeredGridState()
+    var activeColumns by remember { mutableIntStateOf(1) }
     viewModel.bindScrollToTopEvent(lazyListState = lazyListState)
 
     val density = LocalDensity.current
     val heroCollapseRangePx = with(density) { 180.dp.toPx() }.coerceAtLeast(1f)
     val topBarProgress by remember(heroCollapseRangePx, topicInfo != null) {
         derivedStateOf {
+            val firstIdx = if (activeColumns > 1) staggeredGridState.firstVisibleItemIndex else lazyListState.firstVisibleItemIndex
+            val firstOffset = if (activeColumns > 1) staggeredGridState.firstVisibleItemScrollOffset else lazyListState.firstVisibleItemScrollOffset
             when {
                 topicInfo == null -> 1f
-                lazyListState.firstVisibleItemIndex > 0 -> 1f
-                else -> (lazyListState.firstVisibleItemScrollOffset / heroCollapseRangePx).coerceIn(0f, 1f)
+                firstIdx > 0 -> 1f
+                else -> (firstOffset / heroCollapseRangePx).coerceIn(0f, 1f)
             }
         }
     }
@@ -168,20 +193,164 @@ fun TopicDetailPage(
     )
 
     ProvideNavigator(navigator = navigator) {
-        Box(
+        BoxWithConstraints(
             modifier = Modifier
                 .fillMaxSize()
                 .background(ExtendedTheme.colors.background)
         ) {
+            val useSplitLayout = maxWidth >= 840.dp && maxHeight >= 480.dp && maxWidth > maxHeight
+            val leftPaneWidth = (maxWidth.value * 0.34f).coerceIn(320f, 420f).dp
+            val rightColumns = if (useSplitLayout && (maxWidth - leftPaneWidth) >= 560.dp) 2 else 1
+            val statusBarTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+            val splitTopPadding = statusBarTop + 60.dp
+
             StateScreen(
                 modifier = Modifier.fillMaxSize(),
                 isEmpty = topicInfo == null,
                 isLoading = isRefreshing && topicInfo == null,
                 isError = isError && topicInfo == null,
+                loadingScreen = { TopicDetailSkeleton() },
                 onReload = {
                     viewModel.send(TopicDetailUiIntent.Refresh(topicId, topicName, pageSize))
                 }
             ) {
+                if (useSplitLayout) {
+                    activeColumns = rightColumns
+                    Row(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .navigationBarsPadding(),
+                    ) {
+                        // 左侧栏：清晰 16:9 头图 + 排名/热度/简介卡 + 关联贴吧卡（独立滚动）
+                        Column(
+                            modifier = Modifier
+                                .width(leftPaneWidth)
+                                .fillMaxHeight()
+                                .verticalScroll(rememberScrollState())
+                                .padding(start = 14.dp, end = 8.dp, top = splitTopPadding, bottom = 20.dp),
+                            verticalArrangement = Arrangement.spacedBy(12.dp),
+                        ) {
+                            topicInfo?.let { info ->
+                                TopicSplitInfoCard(
+                                    topicInfo = info,
+                                    fallbackRank = rank,
+                                    tag = tag,
+                                )
+                            }
+                            if (relateForum.isNotEmpty()) {
+                                TopicSplitRelatedForumsCard(
+                                    relateForums = relateForum,
+                                    onForumClick = { name ->
+                                        navigator.navigate(ForumPageDestination(name))
+                                    },
+                                )
+                            }
+                        }
+
+                        // 右侧栏：2 列错落瀑布流信息流
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxHeight()
+                                .pullRefresh(pullRefreshState),
+                        ) {
+                            LoadMoreLayout(
+                                isLoading = isLoadingMore,
+                                onLoadMore = loadNextPage,
+                                staggeredGridState = staggeredGridState,
+                                isEmpty = visibleThreads.isEmpty(),
+                                loadEnd = !hasMore,
+                                indicatorBottomInset = 18.dp,
+                            ) {
+                                CompositionLocalProvider(LocalFeedCardGridMode provides true) {
+                                    LazyVerticalStaggeredGrid(
+                                        columns = StaggeredGridCells.Fixed(rightColumns),
+                                        state = staggeredGridState,
+                                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                        verticalItemSpacing = 12.dp,
+                                        contentPadding = PaddingValues(
+                                            start = 6.dp,
+                                            end = 16.dp,
+                                            top = splitTopPadding,
+                                            bottom = 24.dp,
+                                        ),
+                                        modifier = Modifier.fillMaxSize(),
+                                    ) {
+                                        if (blockRules != null && visibleThreads.isEmpty() && relateThread.isNotEmpty()) {
+                                            item(key = "FilteredEmpty", span = StaggeredGridItemSpan.FullLine) {
+                                                ForumFilteredEmpty(
+                                                    onNext = loadNextPage.takeIf { hasMore },
+                                                    loading = isLoadingMore,
+                                                )
+                                            }
+                                        }
+                                        staggeredItemsIndexed(
+                                            items = visibleThreads,
+                                            key = { _, item -> "${item.feedId}" },
+                                        ) { _, item ->
+                                            val thread = item.threadInfo
+                                            val relatedForum = relateForum.firstOrNull { forum ->
+                                                if (thread.forumId > 0L && forum.forumId > 0L) forum.forumId == thread.forumId
+                                                else forum.forumName.equals(thread.forumName, ignoreCase = true)
+                                            }
+                                            Box(modifier = Modifier.animateItem()) {
+                                                FeedCard(
+                                                    item = wrapImmutable(item),
+                                                    forumAvatar = relatedForum?.avatar,
+                                                    onClick = {
+                                                        navigator.navigate(
+                                                            ThreadPageDestination(
+                                                                item.threadInfo.threadId,
+                                                                item.threadInfo.forumId
+                                                            )
+                                                        )
+                                                    },
+                                                    onClickReply = {
+                                                        navigator.navigate(
+                                                            ThreadPageDestination(
+                                                                item.threadInfo.threadId,
+                                                                item.threadInfo.forumId,
+                                                                scrollToReply = true
+                                                            )
+                                                        )
+                                                    },
+                                                    onAgree = {
+                                                        viewModel.send(
+                                                            TopicDetailUiIntent.Agree(
+                                                                item.threadInfo.threadId,
+                                                                item.threadInfo.forumId,
+                                                                item.threadInfo.userAgree
+                                                            )
+                                                        )
+                                                    },
+                                                    onClickForum = {
+                                                        navigator.navigate(
+                                                            ForumPageDestination(item.threadInfo.forumName)
+                                                        )
+                                                    },
+                                                    onClickUser = {
+                                                        navigator.navigate(
+                                                            UserProfilePageDestination(item.threadInfo.userId)
+                                                        )
+                                                    },
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                            PullRefreshLogoIndicator(
+                                refreshing = isRefreshing && topicInfo != null,
+                                state = pullRefreshState,
+                                modifier = Modifier
+                                    .align(Alignment.TopCenter)
+                                    .padding(top = splitTopPadding),
+                                backgroundColor = ExtendedTheme.colors.pullRefreshIndicator,
+                                contentColor = ExtendedTheme.colors.onPrimary,
+                            )
+                        }
+                    }
+                } else {
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
@@ -190,94 +359,189 @@ fun TopicDetailPage(
                     LoadMoreLayout(
                         isLoading = isLoadingMore,
                         onLoadMore = loadNextPage,
-                        lazyListState = lazyListState,
+                        lazyListState = if (activeColumns > 1) null else lazyListState,
+                        staggeredGridState = if (activeColumns > 1) staggeredGridState else null,
                         isEmpty = visibleThreads.isEmpty(),
                         loadEnd = !hasMore,
                     ) {
-                        MyLazyColumn(
-                            state = lazyListState,
-                            verticalArrangement = Arrangement.spacedBy(feedCardListSpacing()),
-                            contentPadding = PaddingValues(bottom = 16.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .navigationBarsPadding(),
-                        ) {
-                            topicInfo?.let { info ->
-                                item(key = "TopicHeader") {
-                                    TopicImmersiveHeader(
-                                        topicInfo = info,
-                                        relateForums = relateForum,
-                                        fallbackRank = rank,
-                                        tag = tag,
-                                        onForumClick = { name ->
-                                            navigator.navigate(ForumPageDestination(name))
-                                        },
-                                        modifier = Modifier.fillMaxWidth()
-                                    )
+                        AdaptiveFeedLayout(
+                            lazyListState = lazyListState,
+                            staggeredGridState = staggeredGridState,
+                            onColumnsChanged = { activeColumns = it },
+                            singleColumnContent = { singleState ->
+                                MyLazyColumn(
+                                    state = singleState,
+                                    verticalArrangement = Arrangement.spacedBy(feedCardListSpacing()),
+                                    contentPadding = PaddingValues(bottom = 16.dp),
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .navigationBarsPadding(),
+                                ) {
+                                    topicInfo?.let { info ->
+                                        item(key = "TopicHeader") {
+                                            TopicImmersiveHeader(
+                                                topicInfo = info,
+                                                relateForums = relateForum,
+                                                fallbackRank = rank,
+                                                tag = tag,
+                                                onForumClick = { name ->
+                                                    navigator.navigate(ForumPageDestination(name))
+                                                },
+                                                modifier = Modifier.fillMaxWidth()
+                                            )
+                                        }
+                                    }
+                                    if (blockRules != null && visibleThreads.isEmpty() && relateThread.isNotEmpty()) {
+                                        item(key = "FilteredEmpty") {
+                                            ForumFilteredEmpty(
+                                                onNext = loadNextPage.takeIf { hasMore },
+                                                loading = isLoadingMore,
+                                            )
+                                        }
+                                    }
+                                    itemsIndexed(
+                                        items = visibleThreads,
+                                        key = { _, item -> "${item.feedId}" },
+                                    ) { _, item ->
+                                        val thread = item.threadInfo
+                                        val relatedForum = relateForum.firstOrNull { forum ->
+                                            if (thread.forumId > 0L && forum.forumId > 0L) forum.forumId == thread.forumId
+                                            else forum.forumName.equals(thread.forumName, ignoreCase = true)
+                                        }
+                                        Container {
+                                            FeedCard(
+                                                item = wrapImmutable(item),
+                                                forumAvatar = relatedForum?.avatar,
+                                                onClick = {
+                                                    navigator.navigate(
+                                                        ThreadPageDestination(
+                                                            item.threadInfo.threadId,
+                                                            item.threadInfo.forumId
+                                                        )
+                                                    )
+                                                },
+                                                onClickReply = {
+                                                    navigator.navigate(
+                                                        ThreadPageDestination(
+                                                            item.threadInfo.threadId,
+                                                            item.threadInfo.forumId,
+                                                            scrollToReply = true
+                                                        )
+                                                    )
+                                                },
+                                                onAgree = {
+                                                    viewModel.send(
+                                                        TopicDetailUiIntent.Agree(
+                                                            item.threadInfo.threadId,
+                                                            item.threadInfo.forumId,
+                                                            item.threadInfo.userAgree
+                                                        )
+                                                    )
+                                                },
+                                                onClickForum = {
+                                                    navigator.navigate(
+                                                        ForumPageDestination(item.threadInfo.forumName)
+                                                    )
+                                                },
+                                                onClickUser = {
+                                                    navigator.navigate(
+                                                        UserProfilePageDestination(item.threadInfo.userId)
+                                                    )
+                                                },
+                                            )
+                                        }
+                                    }
                                 }
-                            }
-                            if (blockRules != null && visibleThreads.isEmpty() && relateThread.isNotEmpty()) {
-                                item(key = "FilteredEmpty") {
-                                    ForumFilteredEmpty(
-                                        onNext = loadNextPage.takeIf { hasMore },
-                                        loading = isLoadingMore,
-                                    )
+                            },
+                            staggeredGridContent = { columns, gridState ->
+                                LazyVerticalStaggeredGrid(
+                                    columns = StaggeredGridCells.Fixed(columns),
+                                    state = gridState,
+                                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                    verticalItemSpacing = 12.dp,
+                                    contentPadding = PaddingValues(bottom = 16.dp),
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        .navigationBarsPadding(),
+                                ) {
+                                    topicInfo?.let { info ->
+                                        item(key = "TopicHeader", span = StaggeredGridItemSpan.FullLine) {
+                                            TopicImmersiveHeader(
+                                                topicInfo = info,
+                                                relateForums = relateForum,
+                                                fallbackRank = rank,
+                                                tag = tag,
+                                                onForumClick = { name ->
+                                                    navigator.navigate(ForumPageDestination(name))
+                                                },
+                                                modifier = Modifier.fillMaxWidth()
+                                            )
+                                        }
+                                    }
+                                    if (blockRules != null && visibleThreads.isEmpty() && relateThread.isNotEmpty()) {
+                                        item(key = "FilteredEmpty", span = StaggeredGridItemSpan.FullLine) {
+                                            ForumFilteredEmpty(
+                                                onNext = loadNextPage.takeIf { hasMore },
+                                                loading = isLoadingMore,
+                                            )
+                                        }
+                                    }
+                                    staggeredItemsIndexed(
+                                        items = visibleThreads,
+                                        key = { _, item -> "${item.feedId}" },
+                                    ) { _, item ->
+                                        val thread = item.threadInfo
+                                        val relatedForum = relateForum.firstOrNull { forum ->
+                                            if (thread.forumId > 0L && forum.forumId > 0L) forum.forumId == thread.forumId
+                                            else forum.forumName.equals(thread.forumName, ignoreCase = true)
+                                        }
+                                        Box(modifier = Modifier.padding(horizontal = 6.dp).animateItem()) {
+                                            FeedCard(
+                                                item = wrapImmutable(item),
+                                                forumAvatar = relatedForum?.avatar,
+                                                onClick = {
+                                                    navigator.navigate(
+                                                        ThreadPageDestination(
+                                                            item.threadInfo.threadId,
+                                                            item.threadInfo.forumId
+                                                        )
+                                                    )
+                                                },
+                                                onClickReply = {
+                                                    navigator.navigate(
+                                                        ThreadPageDestination(
+                                                            item.threadInfo.threadId,
+                                                            item.threadInfo.forumId,
+                                                            scrollToReply = true
+                                                        )
+                                                    )
+                                                },
+                                                onAgree = {
+                                                    viewModel.send(
+                                                        TopicDetailUiIntent.Agree(
+                                                            item.threadInfo.threadId,
+                                                            item.threadInfo.forumId,
+                                                            item.threadInfo.userAgree
+                                                        )
+                                                    )
+                                                },
+                                                onClickForum = {
+                                                    navigator.navigate(
+                                                        ForumPageDestination(item.threadInfo.forumName)
+                                                    )
+                                                },
+                                                onClickUser = {
+                                                    navigator.navigate(
+                                                        UserProfilePageDestination(item.threadInfo.userId)
+                                                    )
+                                                },
+                                            )
+                                        }
+                                    }
                                 }
-                            }
-                            itemsIndexed(
-                                items = visibleThreads,
-                                key = { _, item -> "${item.feedId}" },
-                            ) { _, item ->
-                                val thread = item.threadInfo
-                                val relatedForum = relateForum.firstOrNull { forum ->
-                                    if (thread.forumId > 0L && forum.forumId > 0L) forum.forumId == thread.forumId
-                                    else forum.forumName.equals(thread.forumName, ignoreCase = true)
-                                }
-                                Container {
-                                    FeedCard(
-                                        item = wrapImmutable(item),
-                                        forumAvatar = relatedForum?.avatar,
-                                        onClick = {
-                                            navigator.navigate(
-                                                ThreadPageDestination(
-                                                    item.threadInfo.threadId,
-                                                    item.threadInfo.forumId
-                                                )
-                                            )
-                                        },
-                                        onClickReply = {
-                                            navigator.navigate(
-                                                ThreadPageDestination(
-                                                    item.threadInfo.threadId,
-                                                    item.threadInfo.forumId,
-                                                    scrollToReply = true
-                                                )
-                                            )
-                                        },
-                                        onAgree = {
-                                            viewModel.send(
-                                                TopicDetailUiIntent.Agree(
-                                                    item.threadInfo.threadId,
-                                                    item.threadInfo.forumId,
-                                                    item.threadInfo.userAgree
-                                                )
-                                            )
-                                        },
-                                        onClickForum = {
-                                            navigator.navigate(
-                                                ForumPageDestination(item.threadInfo.forumName)
-                                            )
-                                        },
-                                        onClickUser = {
-                                            navigator.navigate(
-                                                UserProfilePageDestination(item.threadInfo.userId)
-                                            )
-                                        },
-                                    )
-                                }
-                            }
-                        }
+                            },
+                        )
                     }
 
                     PullRefreshLogoIndicator(
@@ -290,16 +554,225 @@ fun TopicDetailPage(
                         contentColor = ExtendedTheme.colors.onPrimary,
                     )
                 }
+                }
             }
 
-            TopicImmersiveTopBar(
-                topicInfo = topicInfo,
-                topicName = topicName,
-                fallbackRank = rank,
-                progress = topBarProgress,
-                onBack = { navigator.navigateUp() },
-                modifier = Modifier.align(Alignment.TopCenter),
+            if (useSplitLayout) {
+                TopicSplitFloatingBackBar(
+                    topicInfo = topicInfo,
+                    topicName = topicName,
+                    fallbackRank = rank,
+                    onBack = { navigator.navigateUp() },
+                    modifier = Modifier.align(Alignment.TopStart),
+                )
+            } else {
+                TopicImmersiveTopBar(
+                    topicInfo = topicInfo,
+                    topicName = topicName,
+                    fallbackRank = rank,
+                    progress = topBarProgress,
+                    onBack = { navigator.navigateUp() },
+                    modifier = Modifier.align(Alignment.TopCenter),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun TopicSplitFloatingBackBar(
+    topicInfo: TopicInfoBean?,
+    topicName: String,
+    fallbackRank: Int,
+    onBack: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val colors = ExtendedTheme.colors
+    val displayRank = topicInfo?.idxNum?.takeIf { it > 0 } ?: fallbackRank
+    val pillBg = colors.card.copy(alpha = if (colors.isNightMode) 0.90f else 0.94f)
+    val pillBorder = colors.divider.copy(alpha = if (colors.isNightMode) 0.45f else 0.65f)
+    Row(
+        modifier = modifier
+            .statusBarsPadding()
+            .padding(start = 14.dp, top = 8.dp)
+            .height(44.dp)
+            .shadow(
+                elevation = 6.dp,
+                shape = CircleShape,
+                ambientColor = Color.Black.copy(alpha = 0.16f),
+                spotColor = Color.Black.copy(alpha = 0.22f),
             )
+            .clip(CircleShape)
+            .background(pillBg)
+            .border(0.5.dp, pillBorder, CircleShape)
+            .padding(start = 4.dp, end = 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        IconButton(
+            onClick = onBack,
+            modifier = Modifier.size(36.dp),
+        ) {
+            Icon(
+                imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                contentDescription = stringResource(id = R.string.button_back),
+                tint = colors.text,
+                modifier = Modifier.size(20.dp),
+            )
+        }
+        if (displayRank > 0) {
+            RankBadge(rank = displayRank)
+        }
+        Text(
+            text = stringResource(id = R.string.title_topic, topicName),
+            color = colors.text,
+            fontSize = 14.sp,
+            fontWeight = FontWeight.SemiBold,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
+}
+
+@Composable
+private fun TopicSplitInfoCard(
+    topicInfo: TopicInfoBean,
+    fallbackRank: Int,
+    tag: Int,
+) {
+    val colors = ExtendedTheme.colors
+    val cardBg = if (colors.card == colors.background) colors.floorCard else colors.card
+    val borderColor = colors.divider.copy(alpha = if (colors.isNightMode) 0.35f else 0.42f)
+    val displayRank = topicInfo.idxNum.takeIf { it > 0 } ?: fallbackRank
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(18.dp))
+            .background(cardBg)
+            .border(0.5.dp, borderColor, RoundedCornerShape(18.dp)),
+    ) {
+        if (topicInfo.topicImage.isNotBlank()) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .aspectRatio(16f / 9f)
+                    .clip(RoundedCornerShape(topStart = 18.dp, topEnd = 18.dp))
+                    .background(colors.chip),
+            ) {
+                NetworkImage(
+                    imageUri = topicInfo.topicImage,
+                    contentDescription = topicInfo.topicName,
+                    modifier = Modifier.fillMaxSize(),
+                    contentScale = ContentScale.Crop,
+                )
+            }
+        }
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                if (displayRank > 0) {
+                    RankBadge(rank = displayRank)
+                }
+                TopicTagChip(tag = tag)
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(3.dp),
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Whatshot,
+                        contentDescription = null,
+                        tint = colors.primary,
+                        modifier = Modifier.size(14.dp),
+                    )
+                    Text(
+                        text = stringResource(id = R.string.hot_num, topicInfo.discussNum.getShortNumString()),
+                        fontSize = 12.sp,
+                        color = colors.textSecondary,
+                        fontWeight = FontWeight.Medium,
+                    )
+                }
+            }
+            Text(
+                text = topicInfo.topicName,
+                fontSize = 18.sp,
+                lineHeight = 24.sp,
+                fontWeight = FontWeight.Bold,
+                color = colors.text,
+            )
+            if (topicInfo.topicDesc.isNotBlank()) {
+                Text(
+                    text = topicInfo.topicDesc,
+                    fontSize = 13.5.sp,
+                    lineHeight = 20.sp,
+                    color = colors.textSecondary,
+                )
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun TopicSplitRelatedForumsCard(
+    relateForums: List<RelateForumBean>,
+    onForumClick: (String) -> Unit,
+) {
+    val colors = ExtendedTheme.colors
+    val cardBg = if (colors.card == colors.background) colors.floorCard else colors.card
+    val borderColor = colors.divider.copy(alpha = if (colors.isNightMode) 0.35f else 0.42f)
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(18.dp))
+            .background(cardBg)
+            .border(0.5.dp, borderColor, RoundedCornerShape(18.dp))
+            .padding(14.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Text(
+            text = stringResource(R.string.title_forum_relate),
+            color = colors.text,
+            fontSize = 13.5.sp,
+            fontWeight = FontWeight.SemiBold,
+        )
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            relateForums.forEach { forum ->
+                Row(
+                    modifier = Modifier
+                        .clip(CircleShape)
+                        .background(colors.background.copy(alpha = 0.72f))
+                        .border(0.5.dp, borderColor, CircleShape)
+                        .debounceClickable(onClick = { onForumClick(forum.forumName.trim()) })
+                        .padding(start = 5.dp, end = 10.dp, top = 5.dp, bottom = 5.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    Avatar(
+                        data = forum.avatar,
+                        contentDescription = null,
+                        size = 22.dp,
+                    )
+                    Text(
+                        text = stringResource(R.string.title_forum_name, forum.forumName),
+                        fontSize = 12.5.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = colors.text,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
         }
     }
 }

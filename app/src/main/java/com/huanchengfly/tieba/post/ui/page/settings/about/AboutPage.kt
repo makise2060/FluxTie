@@ -15,6 +15,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
@@ -129,89 +130,187 @@ fun AboutPage(navigator: DestinationsNavigator) {
             )
         },
     ) { paddingValues ->
-        Box(
+        BoxWithConstraints(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(paddingValues),
             contentAlignment = Alignment.TopCenter,
         ) {
-            Column(
-                modifier = Modifier
-                    .widthIn(max = 500.dp)
-                    .fillMaxWidth()
-                    .verticalScroll(rememberScrollState())
-                    .padding(
-                        start = 16.dp,
-                        end = 16.dp,
-                        top = 6.dp,
-                        bottom = 16.dp + bottomInset,
-                    ),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                AboutHeroBentoCard(
-                    onStarClick = { launchUrl(context, navigator, REPO_URL) },
-                )
-
-                AboutDeveloperCompactCard(
-                    onOpenProfile = { launchUrl(context, navigator, AUTHOR_URL) },
-                )
-
-                Row(
+            val isTwoColumn = maxWidth >= 720.dp
+            if (isTwoColumn) {
+                Column(
                     modifier = Modifier
-                        .fillMaxWidth()
-                        .height(IntrinsicSize.Min),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        .widthIn(max = 1040.dp)
+                        .fillMaxSize()
+                        .verticalScroll(rememberScrollState())
+                        .padding(
+                            start = 24.dp,
+                            end = 24.dp,
+                            top = 12.dp,
+                            bottom = 24.dp + bottomInset,
+                        ),
+                    verticalArrangement = Arrangement.spacedBy(20.dp),
                 ) {
-                    AboutQuickTile(
-                        icon = Icons.Rounded.Code,
-                        title = stringResource(R.string.title_project_source),
-                        subtitle = stringResource(R.string.summary_project_source_short),
-                        onClick = { launchUrl(context, navigator, "$REPO_URL/tree/main") },
-                        modifier = Modifier
-                            .weight(1f)
-                            .fillMaxHeight(),
-                    )
-                    AboutQuickTile(
-                        icon = Icons.Rounded.Description,
-                        title = stringResource(R.string.title_open_source_license),
-                        subtitle = stringResource(R.string.summary_open_source_license_short),
-                        onClick = { launchUrl(context, navigator, "$REPO_URL/blob/main/LICENSE") },
-                        modifier = Modifier
-                            .weight(1f)
-                            .fillMaxHeight(),
-                    )
-                    AboutQuickTile(
-                        icon = Icons.Rounded.BugReport,
-                        title = stringResource(R.string.title_app_logs),
-                        subtitle = stringResource(R.string.summary_app_logs_short),
-                        onClick = { navigator.navigate(LogPageDestination) },
-                        modifier = Modifier
-                            .weight(1f)
-                            .fillMaxHeight(),
-                    )
-                }
-
-                AboutSupportCard(
-                    onIssueClick = { launchUrl(context, navigator, "$REPO_URL/issues/new") },
-                    onEmailClick = {
-                        runCatching {
-                            context.startActivity(
-                                Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:$FEEDBACK_EMAIL"))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(20.dp),
+                        verticalAlignment = Alignment.Top,
+                    ) {
+                        // 左栏：品牌主卡 + 开发者名片
+                        Column(
+                            modifier = Modifier.weight(0.46f),
+                            verticalArrangement = Arrangement.spacedBy(12.dp),
+                        ) {
+                            AboutHeroBentoCard(
+                                onStarClick = { launchUrl(context, navigator, REPO_URL) },
+                            )
+                            AboutDeveloperCompactCard(
+                                onOpenProfile = { launchUrl(context, navigator, AUTHOR_URL) },
                             )
                         }
-                    },
-                )
 
-                // 6. 克制页脚
-                Text(
-                    text = stringResource(R.string.summary_about_footer),
-                    color = colors.textDisabled,
-                    fontSize = 11.5.sp,
-                    textAlign = TextAlign.Center,
+                        // 右栏：源码/许可/日志快捷卡 + 反馈支持卡
+                        Column(
+                            modifier = Modifier.weight(0.54f),
+                            verticalArrangement = Arrangement.spacedBy(12.dp),
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(IntrinsicSize.Min),
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            ) {
+                                AboutQuickTile(
+                                    icon = Icons.Rounded.Code,
+                                    title = stringResource(R.string.title_project_source),
+                                    subtitle = stringResource(R.string.summary_project_source_short),
+                                    onClick = { launchUrl(context, navigator, "$REPO_URL/tree/main") },
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .fillMaxHeight(),
+                                )
+                                AboutQuickTile(
+                                    icon = Icons.Rounded.Description,
+                                    title = stringResource(R.string.title_open_source_license),
+                                    subtitle = stringResource(R.string.summary_open_source_license_short),
+                                    onClick = { launchUrl(context, navigator, "$REPO_URL/blob/main/LICENSE") },
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .fillMaxHeight(),
+                                )
+                                AboutQuickTile(
+                                    icon = Icons.Rounded.BugReport,
+                                    title = stringResource(R.string.title_app_logs),
+                                    subtitle = stringResource(R.string.summary_app_logs_short),
+                                    onClick = { navigator.navigate(LogPageDestination) },
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .fillMaxHeight(),
+                                )
+                            }
+
+                            AboutSupportCard(
+                                onIssueClick = { launchUrl(context, navigator, "$REPO_URL/issues/new") },
+                                onEmailClick = {
+                                    runCatching {
+                                        context.startActivity(
+                                            Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:$FEEDBACK_EMAIL"))
+                                        )
+                                    }
+                                },
+                            )
+                        }
+                    }
+
+                    Text(
+                        text = stringResource(R.string.summary_about_footer),
+                        color = colors.textDisabled,
+                        fontSize = 12.sp,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(top = 4.dp),
+                    )
+                }
+            } else {
+                Column(
                     modifier = Modifier
+                        .widthIn(max = 500.dp)
                         .fillMaxWidth()
-                        .padding(top = 4.dp),
-                )
+                        .verticalScroll(rememberScrollState())
+                        .padding(
+                            start = 16.dp,
+                            end = 16.dp,
+                            top = 6.dp,
+                            bottom = 16.dp + bottomInset,
+                        ),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    AboutHeroBentoCard(
+                        onStarClick = { launchUrl(context, navigator, REPO_URL) },
+                    )
+
+                    AboutDeveloperCompactCard(
+                        onOpenProfile = { launchUrl(context, navigator, AUTHOR_URL) },
+                    )
+
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(IntrinsicSize.Min),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        AboutQuickTile(
+                            icon = Icons.Rounded.Code,
+                            title = stringResource(R.string.title_project_source),
+                            subtitle = stringResource(R.string.summary_project_source_short),
+                            onClick = { launchUrl(context, navigator, "$REPO_URL/tree/main") },
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxHeight(),
+                        )
+                        AboutQuickTile(
+                            icon = Icons.Rounded.Description,
+                            title = stringResource(R.string.title_open_source_license),
+                            subtitle = stringResource(R.string.summary_open_source_license_short),
+                            onClick = { launchUrl(context, navigator, "$REPO_URL/blob/main/LICENSE") },
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxHeight(),
+                        )
+                        AboutQuickTile(
+                            icon = Icons.Rounded.BugReport,
+                            title = stringResource(R.string.title_app_logs),
+                            subtitle = stringResource(R.string.summary_app_logs_short),
+                            onClick = { navigator.navigate(LogPageDestination) },
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxHeight(),
+                        )
+                    }
+
+                    AboutSupportCard(
+                        onIssueClick = { launchUrl(context, navigator, "$REPO_URL/issues/new") },
+                        onEmailClick = {
+                            runCatching {
+                                context.startActivity(
+                                    Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:$FEEDBACK_EMAIL"))
+                                )
+                            }
+                        },
+                    )
+
+                    // 6. 克制页脚
+                    Text(
+                        text = stringResource(R.string.summary_about_footer),
+                        color = colors.textDisabled,
+                        fontSize = 11.5.sp,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(top = 4.dp),
+                    )
+                }
             }
         }
     }

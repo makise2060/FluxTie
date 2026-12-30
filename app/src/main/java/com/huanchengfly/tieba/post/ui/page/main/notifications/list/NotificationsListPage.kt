@@ -1,6 +1,7 @@
 package com.huanchengfly.tieba.post.ui.page.main.notifications.list
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -12,6 +13,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.lazy.staggeredgrid.LazyVerticalStaggeredGrid
+import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridCells
+import androidx.compose.foundation.lazy.staggeredgrid.items as staggeredItems
+import androidx.compose.foundation.lazy.staggeredgrid.rememberLazyStaggeredGridState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.ExperimentalMaterialApi
 import android.app.NotificationManager
@@ -49,6 +54,7 @@ import com.huanchengfly.tieba.post.ui.page.destinations.LoginPageDestination
 import com.huanchengfly.tieba.post.ui.page.destinations.SubPostsPageDestination
 import com.huanchengfly.tieba.post.ui.page.destinations.ThreadPageDestination
 import com.huanchengfly.tieba.post.ui.page.destinations.UserProfilePageDestination
+import com.huanchengfly.tieba.post.ui.page.main.adaptive.AdaptiveFeedLayout
 import com.huanchengfly.tieba.post.ui.page.main.adaptive.SplitThreadRequest
 import com.huanchengfly.tieba.post.ui.page.main.adaptive.rememberOpenSplitSubPosts
 import com.huanchengfly.tieba.post.ui.page.main.adaptive.rememberOpenSplitThreadRequest
@@ -177,161 +183,212 @@ fun NotificationsListPage(
                 )
             }
 
-            else -> LoadMoreLayout(
-            isLoading = isLoadingMore,
-            onLoadMore = { viewModel.send(NotificationsListUiIntent.LoadMore(currentPage + 1)) },
-            loadEnd = !hasMore,
-            lazyListState = lazyListState,
-            indicatorBottomInset = LocalMainBottomInsets.current,
-        ) {
-            val colors = ExtendedTheme.colors
-            val cardSurface = if (colors.card == colors.background) colors.floorCard else colors.card
-            val followedSnapshot by FollowedForumsCache.snapshots.collectAsStateWithLifecycle()
-            MyLazyColumn(
-                contentPadding = PaddingValues(
-                    start = 12.dp,
-                    end = 12.dp,
-                    top = 6.dp,
-                    bottom = 14.dp + LocalMainBottomInsets.current
-                ),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-                state = lazyListState,
-            ) {
-                items(
-                    items = data,
-                    key = { "${it.info.postId}_${it.info.replyer?.id}_${it.info.time}" },
-                ) { (info, blocked) ->
-                    Container {
-                        BlockableContent(
-                            blocked = blocked,
-                            blockedTip = {
-                                BlockTip {
-                                    Text(
-                                        text = stringResource(id = R.string.tip_blocked_message)
-                                    )
-                                }
-                            },
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            val openSplitThread = rememberOpenSplitThreadRequest(navigator)
-                            val openSplitSubPosts = rememberOpenSplitSubPosts(navigator)
-                            val openTarget: () -> Unit = {
-                                if (info.isFloor == "1") {
-                                    openSplitSubPosts(
-                                        info.threadId!!.toLong(),
-                                        0L,
-                                        0L,
-                                        info.postId!!.toLong(),
-                                        true,
-                                    )
-                                } else {
-                                    openSplitThread(
-                                        SplitThreadRequest(
-                                            threadId = info.threadId!!.toLong(),
-                                            postId = info.postId!!.toLong(),
-                                        )
-                                    )
-                                }
-                            }
-                            Column(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clip(RoundedCornerShape(16.dp))
-                                    .background(cardSurface)
-                                    .debounceClickable(onClick = openTarget)
-                                    .padding(horizontal = 14.dp, vertical = 12.dp),
-                                verticalArrangement = Arrangement.spacedBy(8.dp)
+            else -> {
+                val staggeredGridState = rememberLazyStaggeredGridState()
+                var activeColumns by remember { mutableStateOf(1) }
+                LoadMoreLayout(
+                    isLoading = isLoadingMore,
+                    onLoadMore = { viewModel.send(NotificationsListUiIntent.LoadMore(currentPage + 1)) },
+                    loadEnd = !hasMore,
+                    lazyListState = if (activeColumns > 1) null else lazyListState,
+                    staggeredGridState = if (activeColumns > 1) staggeredGridState else null,
+                    indicatorBottomInset = LocalMainBottomInsets.current,
+                ) {
+                    val colors = ExtendedTheme.colors
+                    val cardSurface = if (colors.card == colors.background) colors.floorCard else colors.card
+                    val followedSnapshot by FollowedForumsCache.snapshots.collectAsStateWithLifecycle()
+                    val openSplitThread = rememberOpenSplitThreadRequest(navigator)
+                    val openSplitSubPosts = rememberOpenSplitSubPosts(navigator)
+
+                    @Composable
+                    fun NotificationItemCard(
+                        item: MessageItemData,
+                        inGrid: Boolean,
+                    ) {
+                        val (info, blocked) = item
+                        val content: @Composable () -> Unit = {
+                            BlockableContent(
+                                blocked = blocked,
+                                blockedTip = {
+                                    BlockTip {
+                                        Text(text = stringResource(id = R.string.tip_blocked_message))
+                                    }
+                                },
+                                modifier = Modifier.fillMaxWidth()
                             ) {
-                                if (info.replyer != null) {
-                                    UserHeader(
-                                        avatar = {
-                                            Avatar(
-                                                data = StringUtil.getAvatarUrl(info.replyer.portrait),
-                                                size = Sizes.Small,
-                                                contentDescription = null
-                                            )
-                                        },
-                                        name = {
-                                            Text(
-                                                text = info.replyer.nameShow ?: info.replyer.name
-                                                ?: ""
-                                            )
-                                        },
-                                        onClick = {
-                                            navigator.navigate(UserProfilePageDestination(info.replyer.id!!.toLong()))
-                                        },
-                                        desc = {
-                                            Text(
-                                                text = DateTimeUtils.getRelativeTimeString(
-                                                    LocalContext.current,
-                                                    info.time!!
-                                                )
-                                            )
-                                        },
-                                    ) {}
-                                }
-                                EmoticonText(text = info.content ?: "", fontSize = 14.sp)
-                                val quoteText = if (type == NotificationsType.ReplyMe) {
-                                    if ("1" == info.isFloor) {
-                                        info.quoteContent
+                                val openTarget: () -> Unit = {
+                                    if (info.isFloor == "1") {
+                                        openSplitSubPosts(
+                                            info.threadId!!.toLong(),
+                                            0L,
+                                            0L,
+                                            info.postId!!.toLong(),
+                                            true,
+                                        )
                                     } else {
-                                        stringResource(
-                                            id = R.string.text_message_list_item_reply_my_thread,
-                                            info.title ?: ""
+                                        openSplitThread(
+                                            SplitThreadRequest(
+                                                threadId = info.threadId!!.toLong(),
+                                                postId = info.postId!!.toLong(),
+                                            )
                                         )
                                     }
-                                } else {
-                                    info.title
                                 }
-                                if (quoteText != null) {
-                                    EmoticonText(
-                                        text = quoteText,
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .clip(RoundedCornerShape(12.dp))
-                                            .background(colors.floorCard)
-                                            .padding(horizontal = 10.dp, vertical = 8.dp),
-                                        color = colors.textSecondary,
-                                        fontSize = 12.5.sp,
-                                    )
-                                }
-                                val forumName = info.forumName?.trim().orEmpty()
-                                if (forumName.isNotEmpty()) {
-                                    val cachedAvatar = remember(followedSnapshot, forumName) {
-                                        followedSnapshot.forums.values.firstOrNull {
-                                            it.forumName.equals(forumName, ignoreCase = true)
-                                        }?.avatar?.takeIf(String::isNotBlank)
-                                    }
-                                    Row(
-                                        modifier = Modifier
-                                            .clip(RoundedCornerShape(100))
-                                            .background(colors.floorCard)
-                                            .debounceClickable(onClick = { navigator.navigate(ForumPageDestination(forumName)) })
-                                            .padding(start = 4.dp, end = 9.dp, top = 3.dp, bottom = 3.dp),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(5.dp),
-                                    ) {
-                                        Avatar(
-                                            data = cachedAvatar,
-                                            contentDescription = null,
-                                            modifier = Modifier.size(17.dp),
-                                            placeholderIcon = Icons.Rounded.Forum,
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clip(RoundedCornerShape(16.dp))
+                                        .background(cardSurface)
+                                        .then(
+                                            if (inGrid) Modifier.border(
+                                                0.5.dp,
+                                                colors.divider.copy(alpha = 0.55f),
+                                                RoundedCornerShape(16.dp),
+                                            ) else Modifier
                                         )
-                                        Text(
-                                            text = stringResource(R.string.title_forum_name, forumName),
+                                        .debounceClickable(onClick = openTarget)
+                                        .padding(horizontal = 14.dp, vertical = 12.dp),
+                                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    if (info.replyer != null) {
+                                        UserHeader(
+                                            avatar = {
+                                                Avatar(
+                                                    data = StringUtil.getAvatarUrl(info.replyer.portrait),
+                                                    size = Sizes.Small,
+                                                    contentDescription = null
+                                                )
+                                            },
+                                            name = {
+                                                Text(
+                                                    text = info.replyer.nameShow ?: info.replyer.name ?: ""
+                                                )
+                                            },
+                                            onClick = {
+                                                navigator.navigate(UserProfilePageDestination(info.replyer.id!!.toLong()))
+                                            },
+                                            desc = {
+                                                Text(
+                                                    text = DateTimeUtils.getRelativeTimeString(
+                                                        LocalContext.current,
+                                                        info.time!!
+                                                    )
+                                                )
+                                            },
+                                        ) {}
+                                    }
+                                    EmoticonText(text = info.content ?: "", fontSize = 14.sp)
+                                    val quoteText = if (type == NotificationsType.ReplyMe) {
+                                        if ("1" == info.isFloor) {
+                                            info.quoteContent
+                                        } else {
+                                            stringResource(
+                                                id = R.string.text_message_list_item_reply_my_thread,
+                                                info.title ?: ""
+                                            )
+                                        }
+                                    } else {
+                                        info.title
+                                    }
+                                    if (quoteText != null) {
+                                        EmoticonText(
+                                            text = quoteText,
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .clip(RoundedCornerShape(12.dp))
+                                                .background(colors.floorCard)
+                                                .padding(horizontal = 10.dp, vertical = 8.dp),
                                             color = colors.textSecondary,
-                                            fontSize = 11.5.sp,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis,
+                                            fontSize = 12.5.sp,
                                         )
+                                    }
+                                    val forumName = info.forumName?.trim().orEmpty()
+                                    if (forumName.isNotEmpty()) {
+                                        val cachedAvatar = remember(followedSnapshot, forumName) {
+                                            followedSnapshot.forums.values.firstOrNull {
+                                                it.forumName.equals(forumName, ignoreCase = true)
+                                            }?.avatar?.takeIf(String::isNotBlank)
+                                        }
+                                        Row(
+                                            modifier = Modifier
+                                                .clip(RoundedCornerShape(100))
+                                                .background(colors.floorCard)
+                                                .debounceClickable(onClick = { navigator.navigate(ForumPageDestination(forumName)) })
+                                                .padding(start = 4.dp, end = 9.dp, top = 3.dp, bottom = 3.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(5.dp),
+                                        ) {
+                                            Avatar(
+                                                data = cachedAvatar,
+                                                contentDescription = null,
+                                                modifier = Modifier.size(17.dp),
+                                                placeholderIcon = Icons.Rounded.Forum,
+                                            )
+                                            Text(
+                                                text = stringResource(R.string.title_forum_name, forumName),
+                                                color = colors.textSecondary,
+                                                fontSize = 11.5.sp,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis,
+                                            )
+                                        }
                                     }
                                 }
                             }
                         }
+                        if (inGrid) content() else Container { content() }
                     }
+
+                    AdaptiveFeedLayout(
+                        lazyListState = lazyListState,
+                        staggeredGridState = staggeredGridState,
+                        onColumnsChanged = { activeColumns = it },
+                        singleColumnContent = { listState ->
+                            MyLazyColumn(
+                                contentPadding = PaddingValues(
+                                    start = 12.dp,
+                                    end = 12.dp,
+                                    top = 6.dp,
+                                    bottom = 14.dp + LocalMainBottomInsets.current
+                                ),
+                                verticalArrangement = Arrangement.spacedBy(8.dp),
+                                state = listState,
+                            ) {
+                                items(
+                                    items = data,
+                                    key = { "${it.info.postId}_${it.info.replyer?.id}_${it.info.time}" },
+                                ) { item ->
+                                    NotificationItemCard(item = item, inGrid = false)
+                                }
+                            }
+                        },
+                        staggeredGridContent = { columns, gridState ->
+                            LazyVerticalStaggeredGrid(
+                                columns = StaggeredGridCells.Fixed(columns),
+                                state = gridState,
+                                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                verticalItemSpacing = 12.dp,
+                                contentPadding = PaddingValues(
+                                    start = 16.dp,
+                                    end = 16.dp,
+                                    top = 8.dp,
+                                    bottom = 16.dp + LocalMainBottomInsets.current,
+                                ),
+                                modifier = Modifier.fillMaxSize(),
+                            ) {
+                                staggeredItems(
+                                    items = data,
+                                    key = { "${it.info.postId}_${it.info.replyer?.id}_${it.info.time}" },
+                                ) { item ->
+                                    Box(modifier = Modifier.animateItem()) {
+                                        NotificationItemCard(item = item, inGrid = true)
+                                    }
+                                }
+                            }
+                        },
+                    )
                 }
             }
-        }
         }
 
         if (loggedIn && data.isNotEmpty()) {

@@ -17,6 +17,12 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.staggeredgrid.LazyStaggeredGridState
+import androidx.compose.foundation.lazy.staggeredgrid.LazyVerticalStaggeredGrid
+import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridCells
+import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridItemSpan
+import androidx.compose.foundation.lazy.staggeredgrid.itemsIndexed as staggeredItemsIndexed
+import androidx.compose.foundation.lazy.staggeredgrid.rememberLazyStaggeredGridState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -59,6 +65,7 @@ import com.huanchengfly.tieba.post.arch.BaseComposeActivity
 import com.huanchengfly.tieba.post.ui.common.PbContentText
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.widthIn
+import com.huanchengfly.tieba.post.ui.page.main.adaptive.AdaptiveFeedLayout
 import com.huanchengfly.tieba.post.ui.page.main.adaptive.ContentWidth
 import com.huanchengfly.tieba.post.ui.common.theme.compose.ExtendedTheme
 import com.huanchengfly.tieba.post.ui.common.windowsizeclass.WindowWidthSizeClass
@@ -163,6 +170,7 @@ fun SearchThreadList(
     onItemForumClick: (SearchThreadBean.ForumInfo) -> Unit,
     onItemReplyClick: (SearchThreadBean.ThreadInfoBean) -> Unit,
     modifier: Modifier = Modifier,
+    staggeredGridState: LazyStaggeredGridState = rememberLazyStaggeredGridState(),
     onQuotePostClick: (SearchThreadBean.PostInfo) -> Unit = {},
     onMainPostClick: (SearchThreadBean.MainPost) -> Unit = {},
     searchKeyword: String? = null,
@@ -173,40 +181,89 @@ fun SearchThreadList(
         val snapshot = rules
         if (snapshot == null) emptyList() else data.filterNot { snapshot.forumMatch(it.forumName) != null }
     }
-    Box(
-        modifier = modifier.fillMaxWidth(),
-        contentAlignment = Alignment.TopCenter,
-    ) {
-        MyLazyColumn(
-            state = lazyListState,
-            verticalArrangement = Arrangement.spacedBy(feedCardListSpacing()),
-            contentPadding = PaddingValues(vertical = 8.dp),
-            modifier = Modifier
-                .widthIn(max = ContentWidth.FeedSingle)
-                .fillMaxSize(),
-        ) {
-            header()
-            if (rules != null && items.isEmpty() && data.isNotEmpty()) {
-                item { ForumFilteredEmpty() }
-            }
-            itemsIndexed(items) { _, item ->
-                val reason = remember(rules, item) {
-                    rules?.keywordMatch(item.title, item.content)
-                        ?: rules?.userMatch(item.user.userId.toLongOrNull() ?: 0L, item.user.userName)
+    val spacing = feedCardListSpacing()
+    AdaptiveFeedLayout(
+        lazyListState = lazyListState,
+        staggeredGridState = staggeredGridState,
+        modifier = modifier,
+        singleColumnContent = { listState ->
+            Box(
+                modifier = Modifier.fillMaxSize(),
+                contentAlignment = Alignment.TopCenter,
+            ) {
+                MyLazyColumn(
+                    state = listState,
+                    verticalArrangement = Arrangement.spacedBy(spacing),
+                    contentPadding = PaddingValues(vertical = 8.dp),
+                    modifier = Modifier
+                        .widthIn(max = ContentWidth.FeedSingle)
+                        .fillMaxSize(),
+                ) {
+                    header()
+                    if (rules != null && items.isEmpty() && data.isNotEmpty()) {
+                        item { ForumFilteredEmpty() }
+                    }
+                    itemsIndexed(items) { _, item ->
+                        val reason = remember(rules, item) {
+                            rules?.keywordMatch(item.title, item.content)
+                                ?: rules?.userMatch(item.user.userId.toLongOrNull() ?: 0L, item.user.userName)
+                        }
+                        BlockableContent(blocked = reason != null, reason = reason) {
+                            SearchThreadItem(
+                                item = item,
+                                onClick = onItemClick,
+                                onUserClick = onItemUserClick,
+                                onForumClick = onItemForumClick,
+                                onQuotePostClick = onQuotePostClick,
+                                onMainPostClick = onMainPostClick,
+                                onReplyClick = onItemReplyClick,
+                                searchKeyword = searchKeyword
+                            )
+                        }
+                    }
                 }
-                BlockableContent(blocked = reason != null, reason = reason) { SearchThreadItem(
-                    item = item,
-                    onClick = onItemClick,
-                    onUserClick = onItemUserClick,
-                    onForumClick = onItemForumClick,
-                    onQuotePostClick = onQuotePostClick,
-                    onMainPostClick = onMainPostClick,
-                    onReplyClick = onItemReplyClick,
-                    searchKeyword = searchKeyword
-                ) }
             }
-        }
-    }
+        },
+        staggeredGridContent = { columns, gridState ->
+            LazyVerticalStaggeredGrid(
+                columns = StaggeredGridCells.Fixed(columns),
+                state = gridState,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalItemSpacing = spacing,
+                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
+                modifier = Modifier.fillMaxSize(),
+            ) {
+                if (rules != null && items.isEmpty() && data.isNotEmpty()) {
+                    item(span = StaggeredGridItemSpan.FullLine) { ForumFilteredEmpty() }
+                }
+                staggeredItemsIndexed(
+                    items = items,
+                    key = { index, item -> "${index}_${item.tid}_${item.pid}" },
+                ) { _, item ->
+                    val reason = remember(rules, item) {
+                        rules?.keywordMatch(item.title, item.content)
+                            ?: rules?.userMatch(item.user.userId.toLongOrNull() ?: 0L, item.user.userName)
+                    }
+                    BlockableContent(
+                        blocked = reason != null,
+                        reason = reason,
+                        modifier = Modifier.animateItem(),
+                    ) {
+                        SearchThreadItem(
+                            item = item,
+                            onClick = onItemClick,
+                            onUserClick = onItemUserClick,
+                            onForumClick = onItemForumClick,
+                            onQuotePostClick = onQuotePostClick,
+                            onMainPostClick = onMainPostClick,
+                            onReplyClick = onItemReplyClick,
+                            searchKeyword = searchKeyword
+                        )
+                    }
+                }
+            }
+        },
+    )
 }
 
 @Composable

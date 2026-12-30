@@ -7,12 +7,19 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.itemsIndexed as gridItemsIndexed
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.lazy.staggeredgrid.rememberLazyStaggeredGridState
 import androidx.compose.material.ExperimentalMaterialApi
 import androidx.compose.material.Text
 import androidx.compose.material.pullrefresh.pullRefresh
 import androidx.compose.material.pullrefresh.rememberPullRefreshState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -25,6 +32,8 @@ import com.huanchengfly.tieba.post.arch.pageViewModel
 import com.huanchengfly.tieba.post.ui.common.theme.compose.ExtendedTheme
 import com.huanchengfly.tieba.post.ui.common.theme.compose.pullRefreshIndicator
 import com.huanchengfly.tieba.post.ui.page.destinations.TopicDetailPageDestination
+import com.huanchengfly.tieba.post.ui.page.main.adaptive.AdaptiveFeedLayout
+import com.huanchengfly.tieba.post.ui.page.main.adaptive.LocalFeedCardGridMode
 import com.huanchengfly.tieba.post.ui.widgets.compose.BackNavigationIcon
 import com.huanchengfly.tieba.post.ui.widgets.compose.Button
 import com.huanchengfly.tieba.post.ui.widgets.compose.EmptyIllustration
@@ -102,38 +111,90 @@ fun HotTopicListPage(
                     }
                 )
             } else {
-                MyLazyColumn(
-                    verticalArrangement = Arrangement.spacedBy(feedCardListSpacing()),
-                    contentPadding = PaddingValues(top = 6.dp, bottom = 14.dp),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .navigationBarsPadding()
-                ) {
-                    itemsIndexed(
-                        items = topicList,
-                        key = { _, item -> item.topic_id },
-                        contentType = { _, _ -> "TopicCard" }
-                    ) { index, item ->
-                        TopicCard(
-                            rank = index + 1,
-                            title = item.topic_name,
-                            intro = item.topic_desc,
-                            discussNum = item.discuss_num,
-                            tag = item.topic_tag,
-                            imageUrl = item.topic_image,
-                            onClick = {
-                                navigator.navigate(
-                                    TopicDetailPageDestination(
-                                        item.topic_id,
-                                        item.topic_name,
-                                        rank = index + 1,
-                                        tag = item.topic_tag
-                                    )
+                val lazyListState = rememberLazyListState()
+                val staggeredGridState = rememberLazyStaggeredGridState()
+                val orderedGridState = rememberLazyGridState()
+                AdaptiveFeedLayout(
+                    lazyListState = lazyListState,
+                    staggeredGridState = staggeredGridState,
+                    singleColumnContent = { listState ->
+                        MyLazyColumn(
+                            state = listState,
+                            verticalArrangement = Arrangement.spacedBy(feedCardListSpacing()),
+                            contentPadding = PaddingValues(top = 6.dp, bottom = 14.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .navigationBarsPadding()
+                        ) {
+                            itemsIndexed(
+                                items = topicList,
+                                key = { _, item -> item.topic_id },
+                                contentType = { _, _ -> "TopicCard" }
+                            ) { index, item ->
+                                TopicCard(
+                                    rank = index + 1,
+                                    title = item.topic_name,
+                                    intro = item.topic_desc,
+                                    discussNum = item.discuss_num,
+                                    tag = item.topic_tag,
+                                    imageUrl = item.topic_image,
+                                    onClick = {
+                                        navigator.navigate(
+                                            TopicDetailPageDestination(
+                                                item.topic_id,
+                                                item.topic_name,
+                                                rank = index + 1,
+                                                tag = item.topic_tag
+                                            )
+                                        )
+                                    }
                                 )
                             }
-                        )
-                    }
-                }
+                        }
+                    },
+                    staggeredGridContent = { columns, _ ->
+                        // 榜单带严格名次序号，使用行优先等宽网格而非瀑布流，避免按列高贪心填充导致数字乱序
+                        CompositionLocalProvider(LocalFeedCardGridMode provides true) {
+                            LazyVerticalGrid(
+                                columns = GridCells.Fixed(columns),
+                                state = orderedGridState,
+                                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                verticalArrangement = Arrangement.spacedBy(12.dp),
+                                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .navigationBarsPadding(),
+                            ) {
+                                gridItemsIndexed(
+                                    items = topicList,
+                                    key = { _, item -> item.topic_id },
+                                    contentType = { _, _ -> "TopicCard" },
+                                ) { index, item ->
+                                    Box(modifier = Modifier.animateItem()) {
+                                        TopicCard(
+                                            rank = index + 1,
+                                            title = item.topic_name,
+                                            intro = item.topic_desc,
+                                            discussNum = item.discuss_num,
+                                            tag = item.topic_tag,
+                                            imageUrl = item.topic_image,
+                                            onClick = {
+                                                navigator.navigate(
+                                                    TopicDetailPageDestination(
+                                                        item.topic_id,
+                                                        item.topic_name,
+                                                        rank = index + 1,
+                                                        tag = item.topic_tag
+                                                    )
+                                                )
+                                            }
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    },
+                )
             }
 
             PullRefreshLogoIndicator(

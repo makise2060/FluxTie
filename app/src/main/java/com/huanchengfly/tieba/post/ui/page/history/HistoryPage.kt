@@ -76,10 +76,6 @@ fun HistoryPage(navigator: DestinationsNavigator) {
             }
         },
     )
-    AdaptiveThreadSplitHost(
-        navigator = navigator,
-        currentRoute = HistoryPageDestination,
-    ) {
     MyScaffold(
         backgroundColor = Color.Transparent,
         scaffoldState = scaffoldState,
@@ -105,7 +101,6 @@ fun HistoryPage(navigator: DestinationsNavigator) {
                 HistoryListPage(type = if (page == 0) HistoryUtil.TYPE_THREAD else HistoryUtil.TYPE_FORUM, searchQuery = query, onClearSearch = { query = "" })
             }
         }
-    }
     }
 }
 

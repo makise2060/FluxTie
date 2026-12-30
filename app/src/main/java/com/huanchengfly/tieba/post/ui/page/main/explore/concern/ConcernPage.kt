@@ -9,6 +9,10 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.lazy.staggeredgrid.LazyVerticalStaggeredGrid
+import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridCells
+import androidx.compose.foundation.lazy.staggeredgrid.itemsIndexed as staggeredItemsIndexed
+import androidx.compose.foundation.lazy.staggeredgrid.rememberLazyStaggeredGridState
 import androidx.compose.material.ExperimentalMaterialApi
 import androidx.compose.material.pullrefresh.pullRefresh
 import androidx.compose.material.pullrefresh.rememberPullRefreshState
@@ -35,6 +39,7 @@ import com.huanchengfly.tieba.post.ui.page.LocalNavigator
 import com.huanchengfly.tieba.post.ui.page.destinations.ForumPageDestination
 import com.huanchengfly.tieba.post.ui.page.destinations.UserProfilePageDestination
 import com.huanchengfly.tieba.post.ui.page.main.LocalMainBottomInsets
+import com.huanchengfly.tieba.post.ui.page.main.adaptive.AdaptiveFeedLayout
 import com.huanchengfly.tieba.post.ui.page.main.adaptive.rememberOpenFeedThread
 import com.huanchengfly.tieba.post.ui.page.main.explore.personalized.ThreadFeedbackMenu
 import com.huanchengfly.tieba.post.ui.widgets.compose.Container
@@ -48,6 +53,7 @@ import com.huanchengfly.tieba.post.ui.widgets.compose.MyLazyColumn
 import com.huanchengfly.tieba.post.ui.widgets.compose.PullRefreshLogoIndicator
 import com.huanchengfly.tieba.post.ui.widgets.compose.feedCardListSpacing
 import com.huanchengfly.tieba.post.ui.widgets.compose.rememberBlockForumAction
+import com.huanchengfly.tieba.post.ui.widgets.compose.states.AdaptiveFeedSkeleton
 import com.huanchengfly.tieba.post.ui.widgets.compose.states.StateScreen
 import com.huanchengfly.tieba.post.utils.AccountUtil.LocalAccount
 import com.huanchengfly.tieba.post.utils.BlockManager
@@ -95,6 +101,7 @@ fun ConcernPage(
     }
 
     val lazyListState = key(accountUid) { rememberLazyListState() }
+    val staggeredGridState = key(accountUid) { rememberLazyStaggeredGridState() }
     viewModel.bindScrollToTopEvent(lazyListState = lazyListState)
 
     val allFiltered = rules != null && visibleData.isEmpty() && data.isNotEmpty()
@@ -110,12 +117,7 @@ fun ConcernPage(
             isLoading = isRefreshing && data.isEmpty(),
             onReload = { viewModel.send(ConcernUiIntent.Refresh) },
             loadingScreen = {
-                Column(
-                    verticalArrangement = Arrangement.spacedBy(feedCardListSpacing()),
-                    modifier = Modifier.padding(top = 6.dp),
-                ) {
-                    repeat(4) { FeedCardPlaceholder() }
-                }
+                AdaptiveFeedSkeleton()
             },
             emptyScreen = {
                 EmptyState(
@@ -129,50 +131,103 @@ fun ConcernPage(
                 isLoading = isLoadingMore,
                 onLoadMore = loadNext,
                 lazyListState = lazyListState,
+                staggeredGridState = staggeredGridState,
                 isEmpty = visibleData.isEmpty(),
                 loadEnd = !hasMore,
                 indicatorBottomInset = LocalMainBottomInsets.current,
             ) {
                 if (allFiltered) {
                     ForumFilteredEmpty(onNext = loadNext.takeIf { hasMore }, loading = isLoadingMore)
-                } else MyLazyColumn(
-                    state = lazyListState,
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(feedCardListSpacing()),
-                    contentPadding = PaddingValues(top = 6.dp, bottom = 12.dp + LocalMainBottomInsets.current),
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    itemsIndexed(
-                        items = visibleData,
-                        key = { _, item -> "${item.recommendType}_${item.threadList?.id}" },
-                        contentType = { _, item -> item.recommendType }
-                    ) { _, item ->
-                        val thread = item.threadList ?: return@itemsIndexed
-                        Container {
-                            FeedCard(
-                                item = wrapImmutable(thread),
-                                onClick = {
-                                    openThread(it.threadId, it.forumId, it, false)
-                                },
-                                onClickReply = {
-                                    openThread(it.threadId, it.forumId, null, true)
-                                },
-                                onAgree = {
-                                    viewModel.send(
-                                        ConcernUiIntent.Agree(
-                                            it.threadId,
-                                            it.firstPostId,
-                                            it.hasAgree
-                                        )
-                                    )
-                                },
-                                onClickForum = { navigator.navigate(ForumPageDestination(it.name)) },
-                                onClickUser = { navigator.navigate(UserProfilePageDestination(it.id)) },
+                } else {
+                    val spacing = feedCardListSpacing()
+                    val bottomInset = LocalMainBottomInsets.current
+                    AdaptiveFeedLayout(
+                        lazyListState = lazyListState,
+                        staggeredGridState = staggeredGridState,
+                        singleColumnContent = { listState ->
+                            MyLazyColumn(
+                                state = listState,
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(spacing),
+                                contentPadding = PaddingValues(top = 6.dp, bottom = 12.dp + bottomInset),
+                                modifier = Modifier.fillMaxWidth(),
                             ) {
-                                ThreadFeedbackMenu(thread.forumNameForBlock(), blockForum)
+                                itemsIndexed(
+                                    items = visibleData,
+                                    key = { _, item -> "${item.recommendType}_${item.threadList?.id}" },
+                                    contentType = { _, item -> item.recommendType }
+                                ) { _, item ->
+                                    val thread = item.threadList ?: return@itemsIndexed
+                                    Container {
+                                        FeedCard(
+                                            item = wrapImmutable(thread),
+                                            onClick = {
+                                                openThread(it.threadId, it.forumId, it, false)
+                                            },
+                                            onClickReply = {
+                                                openThread(it.threadId, it.forumId, null, true)
+                                            },
+                                            onAgree = {
+                                                viewModel.send(
+                                                    ConcernUiIntent.Agree(
+                                                        it.threadId,
+                                                        it.firstPostId,
+                                                        it.hasAgree
+                                                    )
+                                                )
+                                            },
+                                            onClickForum = { navigator.navigate(ForumPageDestination(it.name)) },
+                                            onClickUser = { navigator.navigate(UserProfilePageDestination(it.id)) },
+                                        ) {
+                                            ThreadFeedbackMenu(thread.forumNameForBlock(), blockForum)
+                                        }
+                                    }
+                                }
                             }
-                        }
-                    }
+                        },
+                        staggeredGridContent = { columns, gridState ->
+                            LazyVerticalStaggeredGrid(
+                                columns = StaggeredGridCells.Fixed(columns),
+                                state = gridState,
+                                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                verticalItemSpacing = spacing,
+                                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 12.dp + bottomInset),
+                                modifier = Modifier.fillMaxSize(),
+                            ) {
+                                staggeredItemsIndexed(
+                                    items = visibleData,
+                                    key = { _, item -> "${item.recommendType}_${item.threadList?.id}" },
+                                    contentType = { _, item -> item.recommendType }
+                                ) { _, item ->
+                                    val thread = item.threadList ?: return@staggeredItemsIndexed
+                                    Box(modifier = Modifier.animateItem()) {
+                                        FeedCard(
+                                            item = wrapImmutable(thread),
+                                            onClick = {
+                                                openThread(it.threadId, it.forumId, it, false)
+                                            },
+                                            onClickReply = {
+                                                openThread(it.threadId, it.forumId, null, true)
+                                            },
+                                            onAgree = {
+                                                viewModel.send(
+                                                    ConcernUiIntent.Agree(
+                                                        it.threadId,
+                                                        it.firstPostId,
+                                                        it.hasAgree
+                                                    )
+                                                )
+                                            },
+                                            onClickForum = { navigator.navigate(ForumPageDestination(it.name)) },
+                                            onClickUser = { navigator.navigate(UserProfilePageDestination(it.id)) },
+                                        ) {
+                                            ThreadFeedbackMenu(thread.forumNameForBlock(), blockForum)
+                                        }
+                                    }
+                                }
+                            }
+                        },
+                    )
                 }
             }
         }

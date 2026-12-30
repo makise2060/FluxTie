@@ -275,10 +275,6 @@ fun SearchPage(
         }
     }
     val pagerState = rememberPagerState { pages.size }
-    AdaptiveThreadSplitHost(
-        navigator = navigator,
-        currentRoute = SearchPageDestination,
-    ) {
     MyScaffold(
         topBar = {
             TopAppBarContainer(
@@ -380,7 +376,6 @@ fun SearchPage(
                 }
             }
         }
-    }
     }
 }
 

@@ -7,9 +7,11 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -17,6 +19,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.shape.CircleShape
@@ -87,9 +90,8 @@ import com.huanchengfly.tieba.post.ui.widgets.compose.PullRefreshLogoIndicator
 import com.huanchengfly.tieba.post.utils.AccountUtil
 import com.huanchengfly.tieba.post.utils.CuidUtils
 import com.huanchengfly.tieba.post.utils.StringUtil
-
-import androidx.compose.foundation.layout.widthIn
 import com.huanchengfly.tieba.post.ui.page.main.adaptive.ContentWidth
+import androidx.compose.ui.unit.Dp
 
 @OptIn(ExperimentalMaterialApi::class)
 @Composable
@@ -111,76 +113,210 @@ fun UserPage(
         }
     }
     val pullRefreshState = rememberPullRefreshState(refreshing = isLoading, onRefresh = { viewModel.send(UserUiIntent.Refresh) })
-    Box(
+    val openServiceCenter = {
+        val cuid = CuidUtils.getNewCuid()
+        navigator.navigate(
+            WebViewPageDestination(
+                initialUrl = "https://tieba.baidu.com/mo/q/hybrid-main-service/uegServiceCenter?cuid=$cuid&cuid_galaxy2=$cuid&cuid_gid=&timestamp=${System.currentTimeMillis()}&_client_version=${ClientVersion.TIEBA_V12.version}&nohead=1"
+            )
+        )
+    }
+
+    BoxWithConstraints(
         Modifier.fillMaxSize().statusBarsPadding().pullRefresh(pullRefreshState),
         contentAlignment = Alignment.TopCenter,
     ) {
-        Column(
-            Modifier
-                .widthIn(max = ContentWidth.Form)
-                .fillMaxSize()
-                .verticalScroll(rememberScrollState())
-                .padding(bottom = LocalMainBottomInsets.current + 24.dp),
-        ) {
-            Row(
-                Modifier.fillMaxWidth().padding(start = 16.dp, end = 12.dp, top = 10.dp, bottom = 10.dp),
-                verticalAlignment = Alignment.CenterVertically,
+        val isTwoColumn = maxWidth >= 720.dp
+        if (isTwoColumn) {
+            Column(
+                Modifier
+                    .widthIn(max = 1040.dp)
+                    .fillMaxSize()
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 24.dp)
+                    .padding(bottom = LocalMainBottomInsets.current + 28.dp),
             ) {
-                Text(
-                    stringResource(R.string.personal_page_title),
-                    Modifier.weight(1f).semantics { heading() },
-                    color = colors.text,
-                    fontSize = 20.sp,
-                    fontWeight = FontWeight.SemiBold,
-                )
-                if (account != null) {
-                    IconButton(
-                        onClick = { navigator.navigate(AccountManagePageDestination) },
-                        modifier = Modifier.size(40.dp).clip(CircleShape),
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 12.dp),
+                    horizontalArrangement = Arrangement.spacedBy(24.dp),
+                    verticalAlignment = Alignment.Top,
+                ) {
+                    // 左栏：「我的」标题 + 账号管理图标（同排对齐）、个人名片、统计、我的内容三格快捷卡
+                    Column(
+                        modifier = Modifier.weight(0.46f),
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
-                        Icon(
-                            Icons.Outlined.ManageAccounts,
-                            stringResource(R.string.title_account_manage),
-                            Modifier.size(22.dp),
-                            tint = colors.text.copy(alpha = 0.82f),
-                        )
+                        Row(
+                            Modifier
+                                .fillMaxWidth()
+                                .padding(bottom = 2.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                stringResource(R.string.personal_page_title),
+                                Modifier.weight(1f).semantics { heading() },
+                                color = colors.text,
+                                fontSize = 22.sp,
+                                fontWeight = FontWeight.SemiBold,
+                            )
+                            if (account != null) {
+                                IconButton(
+                                    onClick = { navigator.navigate(AccountManagePageDestination) },
+                                    modifier = Modifier.size(40.dp).clip(CircleShape),
+                                ) {
+                                    Icon(
+                                        Icons.Outlined.ManageAccounts,
+                                        stringResource(R.string.title_account_manage),
+                                        Modifier.size(22.dp),
+                                        tint = colors.text.copy(alpha = 0.82f),
+                                    )
+                                }
+                            }
+                        }
+                        if (waitingForAccount) {
+                            Box(
+                                Modifier
+                                    .fillMaxWidth()
+                                    .height(156.dp)
+                                    .clip(RoundedCornerShape(28.dp))
+                                    .placeholder(true, color = colors.card)
+                            )
+                        } else {
+                            PersonalIdentityCard(
+                                account = account,
+                                onLogin = { navigator.navigate(LoginPageDestination) },
+                                onProfile = {
+                                    account?.uid?.toLongOrNull()?.let { navigator.navigate(UserProfilePageDestination(it)) }
+                                },
+                                horizontalPadding = 0.dp,
+                            )
+                        }
+                        account?.let {
+                            PersonalStats(
+                                account = it,
+                                onFollow = { navigator.navigate(FollowListPageDestination()) },
+                                onPosts = { navigator.navigate(UserProfilePageDestination(it.uid.toLong())) },
+                                horizontalPadding = 0.dp,
+                                verticalPadding = 0.dp,
+                            )
+                        }
+                        Column(
+                            modifier = Modifier.padding(top = 4.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            PersonalSectionHeading(stringResource(R.string.my_content_title))
+                            Row(
+                                Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            ) {
+                                PersonalShortcut(Icons.Rounded.CollectionsBookmark, stringResource(R.string.title_my_collect), { navigator.navigate(ThreadStorePageDestination) })
+                                PersonalShortcut(Icons.Rounded.History, stringResource(R.string.title_history), { navigator.navigate(HistoryPageDestination) }, secondary = true)
+                                PersonalShortcut(Icons.Rounded.OfflinePin, stringResource(R.string.offline_thread_title), { navigator.navigate(OfflineThreadListPageDestination) })
+                            }
+                        }
+                    }
+
+                    // 右栏：贴吧服务 + 应用（与左栏名片卡齐顶呼应）
+                    Column(
+                        modifier = Modifier
+                            .weight(0.54f)
+                            .padding(top = 42.dp),
+                        verticalArrangement = Arrangement.spacedBy(14.dp),
+                    ) {
+                        if (account != null) {
+                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                PersonalSectionHeading(stringResource(R.string.my_service_title))
+                                PersonalCardGroup {
+                                    PersonalNavigationRow(Icons.Rounded.SupportAgent, stringResource(R.string.my_info_service_center), openServiceCenter)
+                                }
+                            }
+                        }
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            PersonalSectionHeading(stringResource(R.string.my_app_title))
+                            PersonalCardGroup {
+                                PersonalNavigationRow(Icons.Rounded.Settings, stringResource(R.string.title_settings)) {
+                                    navigator.navigate(SettingsPageDestination())
+                                }
+                                Divider(
+                                    thickness = 0.5.dp,
+                                    color = colors.divider.copy(alpha = if (colors.isNightMode) 0.24f else 0.30f),
+                                    modifier = Modifier.padding(start = 64.dp, end = 16.dp),
+                                )
+                                PersonalNavigationRow(Icons.Rounded.Info, stringResource(R.string.title_about)) {
+                                    navigator.navigate(AboutPageDestination)
+                                }
+                            }
+                        }
                     }
                 }
             }
-            if (waitingForAccount) {
-                Box(Modifier.padding(horizontal = 16.dp).fillMaxWidth().height(156.dp).clip(RoundedCornerShape(28.dp)).placeholder(true, color = colors.card))
-            } else {
-                PersonalIdentityCard(account, onLogin = { navigator.navigate(LoginPageDestination) }, onProfile = {
-                    account?.uid?.toLongOrNull()?.let { navigator.navigate(UserProfilePageDestination(it)) }
-                })
-            }
-            account?.let {
-                PersonalStats(it, onFollow = { navigator.navigate(FollowListPageDestination()) }, onPosts = { navigator.navigate(UserProfilePageDestination(it.uid.toLong())) })
-            }
-            SectionLabel(stringResource(R.string.my_content_title))
-            Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                PersonalShortcut(Icons.Rounded.CollectionsBookmark, stringResource(R.string.title_my_collect), { navigator.navigate(ThreadStorePageDestination) })
-                PersonalShortcut(Icons.Rounded.History, stringResource(R.string.title_history), { navigator.navigate(HistoryPageDestination) }, secondary = true)
-                PersonalShortcut(Icons.Rounded.OfflinePin, stringResource(R.string.offline_thread_title), { navigator.navigate(OfflineThreadListPageDestination) })
-            }
-            if (account != null) {
-                SectionLabel(stringResource(R.string.my_service_title))
+        } else {
+            Column(
+                Modifier
+                    .widthIn(max = ContentWidth.Form)
+                    .fillMaxSize()
+                    .verticalScroll(rememberScrollState())
+                    .padding(bottom = LocalMainBottomInsets.current + 24.dp),
+            ) {
+                Row(
+                    Modifier.fillMaxWidth().padding(start = 16.dp, end = 12.dp, top = 10.dp, bottom = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        stringResource(R.string.personal_page_title),
+                        Modifier.weight(1f).semantics { heading() },
+                        color = colors.text,
+                        fontSize = 20.sp,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                    if (account != null) {
+                        IconButton(
+                            onClick = { navigator.navigate(AccountManagePageDestination) },
+                            modifier = Modifier.size(40.dp).clip(CircleShape),
+                        ) {
+                            Icon(
+                                Icons.Outlined.ManageAccounts,
+                                stringResource(R.string.title_account_manage),
+                                Modifier.size(22.dp),
+                                tint = colors.text.copy(alpha = 0.82f),
+                            )
+                        }
+                    }
+                }
+                if (waitingForAccount) {
+                    Box(Modifier.padding(horizontal = 16.dp).fillMaxWidth().height(156.dp).clip(RoundedCornerShape(28.dp)).placeholder(true, color = colors.card))
+                } else {
+                    PersonalIdentityCard(account, onLogin = { navigator.navigate(LoginPageDestination) }, onProfile = {
+                        account?.uid?.toLongOrNull()?.let { navigator.navigate(UserProfilePageDestination(it)) }
+                    })
+                }
+                account?.let {
+                    PersonalStats(it, onFollow = { navigator.navigate(FollowListPageDestination()) }, onPosts = { navigator.navigate(UserProfilePageDestination(it.uid.toLong())) })
+                }
+                SectionLabel(stringResource(R.string.my_content_title))
+                Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    PersonalShortcut(Icons.Rounded.CollectionsBookmark, stringResource(R.string.title_my_collect), { navigator.navigate(ThreadStorePageDestination) })
+                    PersonalShortcut(Icons.Rounded.History, stringResource(R.string.title_history), { navigator.navigate(HistoryPageDestination) }, secondary = true)
+                    PersonalShortcut(Icons.Rounded.OfflinePin, stringResource(R.string.offline_thread_title), { navigator.navigate(OfflineThreadListPageDestination) })
+                }
+                if (account != null) {
+                    SectionLabel(stringResource(R.string.my_service_title))
+                    AppearanceCard {
+                        PersonalNavigationRow(Icons.Rounded.SupportAgent, stringResource(R.string.my_info_service_center), openServiceCenter)
+                    }
+                }
+                SectionLabel(stringResource(R.string.my_app_title))
                 AppearanceCard {
-                    PersonalNavigationRow(Icons.Rounded.SupportAgent, stringResource(R.string.my_info_service_center)) {
-                        val cuid = CuidUtils.getNewCuid()
-                        navigator.navigate(WebViewPageDestination(initialUrl = "https://tieba.baidu.com/mo/q/hybrid-main-service/uegServiceCenter?cuid=$cuid&cuid_galaxy2=$cuid&cuid_gid=&timestamp=${System.currentTimeMillis()}&_client_version=${ClientVersion.TIEBA_V12.version}&nohead=1"))
-                    }
+                    PersonalNavigationRow(Icons.Rounded.Settings, stringResource(R.string.title_settings)) { navigator.navigate(SettingsPageDestination()) }
+                    Divider(
+                        thickness = 0.5.dp,
+                        color = colors.divider.copy(alpha = if (colors.isNightMode) 0.24f else 0.30f),
+                        modifier = Modifier.padding(start = 64.dp, end = 16.dp),
+                    )
+                    PersonalNavigationRow(Icons.Rounded.Info, stringResource(R.string.title_about)) { navigator.navigate(AboutPageDestination) }
                 }
-            }
-            SectionLabel(stringResource(R.string.my_app_title))
-            AppearanceCard {
-                PersonalNavigationRow(Icons.Rounded.Settings, stringResource(R.string.title_settings)) { navigator.navigate(SettingsPageDestination) }
-                Divider(
-                    thickness = 0.5.dp,
-                    color = colors.divider.copy(alpha = if (colors.isNightMode) 0.24f else 0.30f),
-                    modifier = Modifier.padding(start = 64.dp, end = 16.dp),
-                )
-                PersonalNavigationRow(Icons.Rounded.Info, stringResource(R.string.title_about)) { navigator.navigate(AboutPageDestination) }
             }
         }
         PullRefreshLogoIndicator(isLoading, pullRefreshState, Modifier.align(Alignment.TopCenter), backgroundColor = colors.pullRefreshIndicator, contentColor = colors.onPrimary)
@@ -188,11 +324,39 @@ fun UserPage(
 }
 
 @Composable
-internal fun PersonalIdentityCard(account: Account?, onLogin: () -> Unit, onProfile: () -> Unit) {
+private fun PersonalSectionHeading(title: String) {
+    Text(
+        text = title,
+        color = ExtendedTheme.colors.primary,
+        style = MaterialTheme.typography.caption,
+        fontWeight = FontWeight.SemiBold,
+        modifier = Modifier.padding(start = 4.dp),
+    )
+}
+
+@Composable
+private fun PersonalCardGroup(content: @Composable () -> Unit) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(22.dp))
+            .background(ExtendedTheme.colors.card),
+    ) {
+        content()
+    }
+}
+
+@Composable
+internal fun PersonalIdentityCard(
+    account: Account?,
+    onLogin: () -> Unit,
+    onProfile: () -> Unit,
+    horizontalPadding: Dp = 16.dp,
+) {
     val colors = ExtendedTheme.colors
     val loggedIn = account != null
     Column(
-        Modifier.padding(horizontal = 16.dp).fillMaxWidth().clip(RoundedCornerShape(28.dp)).background(colors.primaryContainer)
+        Modifier.padding(horizontal = horizontalPadding).fillMaxWidth().clip(RoundedCornerShape(28.dp)).background(colors.primaryContainer)
             .then(if (loggedIn) Modifier.clickable(role = Role.Button, onClick = onProfile) else Modifier).padding(20.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
@@ -219,8 +383,14 @@ internal fun PersonalIdentityPlaceholder(modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun PersonalStats(account: Account, onFollow: () -> Unit, onPosts: () -> Unit) {
-    Row(Modifier.padding(horizontal = 16.dp, vertical = 12.dp).clip(RoundedCornerShape(24.dp)).background(ExtendedTheme.colors.card).padding(vertical = 12.dp)) {
+private fun PersonalStats(
+    account: Account,
+    onFollow: () -> Unit,
+    onPosts: () -> Unit,
+    horizontalPadding: Dp = 16.dp,
+    verticalPadding: Dp = 12.dp,
+) {
+    Row(Modifier.padding(horizontal = horizontalPadding, vertical = verticalPadding).clip(RoundedCornerShape(24.dp)).background(ExtendedTheme.colors.card).padding(vertical = 12.dp)) {
         PersonalStat(account.concernNum?.toIntOrNull() ?: 0, stringResource(R.string.text_stat_follow), onFollow)
         PersonalStat(account.fansNum?.toIntOrNull() ?: 0, stringResource(R.string.text_stat_fans))
         PersonalStat(account.postNum?.toIntOrNull() ?: 0, stringResource(R.string.title_stat_posts_num), onPosts)

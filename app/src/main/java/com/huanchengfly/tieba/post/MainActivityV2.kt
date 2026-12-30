@@ -65,6 +65,9 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import android.view.KeyEvent
+import com.huanchengfly.tieba.post.arch.emitGlobalEvent
+import com.huanchengfly.tieba.post.ui.page.destinations.SearchPageDestination
 import androidx.core.content.ContextCompat
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.core.view.doOnPreDraw
@@ -460,6 +463,29 @@ class MainActivityV2 : BaseComposeActivity() {
     private val firstPreDraw = kotlinx.coroutines.CompletableDeferred<Unit>()
     private val postingRiskCleared = kotlinx.coroutines.CompletableDeferred<Unit>()
 
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        if (event.action == KeyEvent.ACTION_DOWN) {
+            if (event.isCtrlPressed && event.keyCode == KeyEvent.KEYCODE_K) {
+                myNavController?.let { nav ->
+                    if (nav.currentDestination?.route != SearchPageDestination.route) {
+                        nav.navigate(SearchPageDestination.route)
+                    }
+                }
+                return true
+            }
+            if ((event.isCtrlPressed && event.keyCode == KeyEvent.KEYCODE_R) ||
+                event.keyCode == KeyEvent.KEYCODE_F5
+            ) {
+                lifecycleScope.launch {
+                    emitGlobalEvent(GlobalEvent.Refresh(key = "home"))
+                    emitGlobalEvent(GlobalEvent.Refresh(key = "explore"))
+                }
+                return true
+            }
+        }
+        return super.dispatchKeyEvent(event)
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         val splash = installSplashScreen()
         val splashDeadline = SystemClock.uptimeMillis() + MotionTokens.DurationSlow
@@ -721,6 +747,8 @@ class MainActivityV2 : BaseComposeActivity() {
                     }
                 }
 
+                val isCompactWindow = LocalRootWindowSizeClass.current.widthSizeClass ==
+                    com.huanchengfly.tieba.post.ui.common.windowsizeclass.WindowWidthSizeClass.Compact
                 CompositionLocalProvider(
                     LocalNavController provides navController,
                     LocalDestination provides currentDestination,
@@ -728,8 +756,17 @@ class MainActivityV2 : BaseComposeActivity() {
                 ) {
                     ModalBottomSheetLayout(
                         bottomSheetNavigator = navigator,
-                        sheetShape = RoundedCornerShape(topStart = 12.dp, topEnd = 12.dp),
-                        sheetBackgroundColor = ExtendedTheme.colors.windowBackground,
+                        sheetShape = if (isCompactWindow) {
+                            RoundedCornerShape(topStart = 12.dp, topEnd = 12.dp)
+                        } else {
+                            RoundedCornerShape(0.dp)
+                        },
+                        sheetBackgroundColor = if (isCompactWindow) {
+                            ExtendedTheme.colors.windowBackground
+                        } else {
+                            Color.Transparent
+                        },
+                        sheetElevation = if (isCompactWindow) 16.dp else 0.dp,
                         scrimColor = Color.Black.copy(alpha = 0.32f),
                     ) {
                         DestinationsNavHost(

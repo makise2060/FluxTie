@@ -8,11 +8,13 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -20,7 +22,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsTopHeight
+import com.huanchengfly.tieba.post.ui.page.main.adaptive.ContentWidth
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -276,44 +280,136 @@ internal fun ThreadAuthorReader(document: ThreadToolDocument, onClose: () -> Uni
     val scope = rememberCoroutineScope()
     Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Surface(modifier = Modifier.fillMaxSize(), color = ExtendedTheme.colors.background) {
-            Column {
-                TitleCentredToolbar(
-                    title = { Text(stringResource(R.string.thread_author_reader)) },
-                    navigationIcon = { BackNavigationIcon(onBackPressed = onClose) },
-                    actions = {
-                        TextButton(onClick = { directory = !directory }, enabled = posts.isNotEmpty()) {
-                            Text(stringResource(if (directory) R.string.thread_reader_text else R.string.thread_reader_directory))
-                        }
-                    },
-                )
-                if (posts.isEmpty()) {
-                    EmptyState(title = stringResource(R.string.thread_reader_empty), illustration = EmptyIllustration.Box)
-                } else if (directory) {
-                    LazyColumn(contentPadding = PaddingValues(16.dp)) {
-                        itemsIndexed(posts) { index, post ->
-                            Column(Modifier.fillMaxWidth().clickable {
-                                directory = false
-                                scope.launch { listState.scrollToItem(index + 1) }
-                            }.padding(vertical = 14.dp)) {
-                                Text(stringResource(R.string.tip_post_floor, post.floor), fontWeight = FontWeight.Medium)
-                                Text(post.content.plainText.take(60), color = ExtendedTheme.colors.textSecondary, maxLines = 2)
+            BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+                val twoPaneReader = maxWidth >= 840.dp && maxHeight >= 480.dp && posts.isNotEmpty()
+                Column(modifier = Modifier.fillMaxSize()) {
+                    TitleCentredToolbar(
+                        title = { Text(stringResource(R.string.thread_author_reader)) },
+                        navigationIcon = { BackNavigationIcon(onBackPressed = onClose) },
+                        actions = {
+                            if (!twoPaneReader) {
+                                TextButton(onClick = { directory = !directory }, enabled = posts.isNotEmpty()) {
+                                    Text(stringResource(if (directory) R.string.thread_reader_text else R.string.thread_reader_directory))
+                                }
+                            }
+                        },
+                    )
+                    if (posts.isEmpty()) {
+                        EmptyState(title = stringResource(R.string.thread_reader_empty), illustration = EmptyIllustration.Box)
+                    } else if (twoPaneReader) {
+                        Row(modifier = Modifier.fillMaxSize()) {
+                            // 大屏左侧常驻章节/楼层目录（300dp）
+                            LazyColumn(
+                                modifier = Modifier
+                                    .width(300.dp)
+                                    .fillMaxHeight(),
+                                contentPadding = PaddingValues(16.dp),
+                                verticalArrangement = Arrangement.spacedBy(4.dp),
+                            ) {
+                                itemsIndexed(posts) { index, post ->
+                                    Column(
+                                        Modifier
+                                            .fillMaxWidth()
+                                            .clip(RoundedCornerShape(12.dp))
+                                            .clickable {
+                                                scope.launch { listState.animateScrollToItem(index + 1) }
+                                            }
+                                            .padding(horizontal = 12.dp, vertical = 10.dp)
+                                    ) {
+                                        Text(
+                                            stringResource(R.string.tip_post_floor, post.floor),
+                                            fontWeight = FontWeight.Medium,
+                                            fontSize = 13.sp,
+                                            color = ExtendedTheme.colors.primary,
+                                        )
+                                        Text(
+                                            post.content.plainText.take(60).ifEmpty { stringResource(R.string.thread_reader_no_text) },
+                                            color = ExtendedTheme.colors.textSecondary,
+                                            fontSize = 12.5.sp,
+                                            maxLines = 2,
+                                            overflow = TextOverflow.Ellipsis,
+                                        )
+                                    }
+                                }
+                            }
+                            Box(
+                                modifier = Modifier
+                                    .width(0.5.dp)
+                                    .fillMaxHeight()
+                                    .background(ExtendedTheme.colors.divider.copy(alpha = 0.65f))
+                            )
+                            Box(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .fillMaxHeight(),
+                                contentAlignment = Alignment.TopCenter,
+                            ) {
+                                LazyColumn(
+                                    state = listState,
+                                    modifier = Modifier
+                                        .widthIn(max = ContentWidth.Reading)
+                                        .fillMaxSize(),
+                                    contentPadding = PaddingValues(horizontal = 28.dp, vertical = 20.dp),
+                                    verticalArrangement = Arrangement.spacedBy(24.dp),
+                                ) {
+                                    item {
+                                        Text(document.title, style = MaterialTheme.typography.h6, fontWeight = FontWeight.Bold)
+                                        Text(stringResource(R.string.thread_reader_scope), color = ExtendedTheme.colors.textSecondary)
+                                    }
+                                    itemsIndexed(posts) { _, post ->
+                                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                            Text(stringResource(R.string.tip_post_floor, post.floor), fontWeight = FontWeight.Medium)
+                                            Text(post.content.plainText.ifEmpty { stringResource(R.string.thread_reader_no_text) })
+                                        }
+                                    }
+                                }
                             }
                         }
-                    }
-                } else {
-                    LazyColumn(
-                        state = listState,
-                        contentPadding = PaddingValues(20.dp),
-                        verticalArrangement = Arrangement.spacedBy(24.dp),
-                    ) {
-                        item {
-                            Text(document.title, style = MaterialTheme.typography.h6, fontWeight = FontWeight.Bold)
-                            Text(stringResource(R.string.thread_reader_scope), color = ExtendedTheme.colors.textSecondary)
+                    } else if (directory) {
+                        Box(
+                            modifier = Modifier.fillMaxSize(),
+                            contentAlignment = Alignment.TopCenter,
+                        ) {
+                            LazyColumn(
+                                modifier = Modifier
+                                    .widthIn(max = ContentWidth.Reading)
+                                    .fillMaxSize(),
+                                contentPadding = PaddingValues(16.dp),
+                            ) {
+                                itemsIndexed(posts) { index, post ->
+                                    Column(Modifier.fillMaxWidth().clickable {
+                                        directory = false
+                                        scope.launch { listState.scrollToItem(index + 1) }
+                                    }.padding(vertical = 14.dp)) {
+                                        Text(stringResource(R.string.tip_post_floor, post.floor), fontWeight = FontWeight.Medium)
+                                        Text(post.content.plainText.take(60), color = ExtendedTheme.colors.textSecondary, maxLines = 2)
+                                    }
+                                }
+                            }
                         }
-                        itemsIndexed(posts) { _, post ->
-                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Text(stringResource(R.string.tip_post_floor, post.floor), fontWeight = FontWeight.Medium)
-                                Text(post.content.plainText.ifEmpty { stringResource(R.string.thread_reader_no_text) })
+                    } else {
+                        Box(
+                            modifier = Modifier.fillMaxSize(),
+                            contentAlignment = Alignment.TopCenter,
+                        ) {
+                            LazyColumn(
+                                state = listState,
+                                modifier = Modifier
+                                    .widthIn(max = ContentWidth.Reading)
+                                    .fillMaxSize(),
+                                contentPadding = PaddingValues(20.dp),
+                                verticalArrangement = Arrangement.spacedBy(24.dp),
+                            ) {
+                                item {
+                                    Text(document.title, style = MaterialTheme.typography.h6, fontWeight = FontWeight.Bold)
+                                    Text(stringResource(R.string.thread_reader_scope), color = ExtendedTheme.colors.textSecondary)
+                                }
+                                itemsIndexed(posts) { _, post ->
+                                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        Text(stringResource(R.string.tip_post_floor, post.floor), fontWeight = FontWeight.Medium)
+                                        Text(post.content.plainText.ifEmpty { stringResource(R.string.thread_reader_no_text) })
+                                    }
+                                }
                             }
                         }
                     }

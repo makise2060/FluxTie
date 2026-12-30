@@ -18,10 +18,17 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsPadding
+import com.huanchengfly.tieba.post.ui.page.main.adaptive.ContentWidth
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
@@ -361,18 +368,18 @@ class PhotoViewActivity : BaseComposeActivityWithParcelable<PhotoViewData>() {
                         ProvideContentColor(color = Color.White) {
                             val density = LocalDensity.current
                             val fixedNavBarsPadding = navigationBarsHeight.intValue
-                            Row(
+                            Box(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .background(
                                         Brush.verticalGradient(
                                             listOf(
                                                 Color.Black.copy(alpha = 0.0f),
-                                                Color.Black.copy(alpha = 0.5f)
+                                                Color.Black.copy(alpha = 0.55f)
                                             )
                                         )
                                     )
-                                    .padding(horizontal = 16.dp)
+                                    .windowInsetsPadding(WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal))
                                     .then(
                                         if (fixedNavBarsPadding > 0) {
                                             // 系统栏隐藏后 inset 会变为 0，改用隐藏前记录的固定高度
@@ -383,6 +390,13 @@ class PhotoViewActivity : BaseComposeActivityWithParcelable<PhotoViewData>() {
                                             Modifier.navigationBarsPadding()
                                         }
                                     ),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                            Row(
+                                modifier = Modifier
+                                    .widthIn(max = ContentWidth.Reading)
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 16.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 val index = pagerState.currentPage.coerceIn(items.indices)
@@ -507,6 +521,7 @@ class PhotoViewActivity : BaseComposeActivityWithParcelable<PhotoViewData>() {
                                         contentDescription = stringResource(id = R.string.desc_download_pic)
                                     )
                                 }
+                            }
                             }
                         }
                     }

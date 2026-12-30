@@ -87,6 +87,7 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.util.fastForEach
@@ -138,7 +139,25 @@ import com.huanchengfly.tieba.post.ui.page.ProvideNavigator
 import com.huanchengfly.tieba.post.ui.page.destinations.CopyTextDialogPageDestination
 import com.huanchengfly.tieba.post.ui.page.destinations.ForumPageDestination
 import com.huanchengfly.tieba.post.ui.page.destinations.ReplyPageDestination
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInWindow
+import androidx.compose.ui.platform.LocalDensity
+import androidx.window.layout.FoldingFeature
+import com.huanchengfly.tieba.post.LocalDevicePosture
+import com.huanchengfly.tieba.post.arch.BaseComposeActivity.Companion.LocalRootWindowSizeClass
+import com.huanchengfly.tieba.post.ui.common.windowsizeclass.WindowWidthSizeClass
 import com.huanchengfly.tieba.post.ui.page.destinations.SubPostsSheetPageDestination
+import com.huanchengfly.tieba.post.ui.page.main.adaptive.ContentWidth
+import com.huanchengfly.tieba.post.ui.page.main.adaptive.LocalInSplitDetailPane
+import com.huanchengfly.tieba.post.ui.page.main.adaptive.LocalSplitSubPostsOpener
+import com.huanchengfly.tieba.post.ui.page.main.adaptive.ReadingFold
+import com.huanchengfly.tieba.post.ui.page.main.adaptive.adaptiveThreadSplitLayout
+import com.huanchengfly.tieba.post.ui.page.main.adaptive.rememberAdaptiveThreadReplySingleColumn
+import com.huanchengfly.tieba.post.ui.page.main.adaptive.rememberAdaptiveThreadSplitMode
+import com.huanchengfly.tieba.post.ui.utils.DevicePosture
 import com.huanchengfly.tieba.post.ui.page.destinations.ThreadPageDestination
 import com.huanchengfly.tieba.post.ui.page.destinations.UserProfilePageDestination
 import com.huanchengfly.tieba.post.ui.widgets.compose.AgreeHeart
@@ -747,15 +766,28 @@ fun ThreadPage(
         closeBottomSheet()
     }
 
+    val inSplitDetailPane = LocalInSplitDetailPane.current
+    val threadSplitMode = rememberAdaptiveThreadSplitMode()
+    val replySingleColumn = rememberAdaptiveThreadReplySingleColumn()
+    val devicePosture by LocalDevicePosture.current
+    val isCompactRoot = LocalRootWindowSizeClass.current.widthSizeClass == WindowWidthSizeClass.Compact
+    val splitLeftListState = rememberLazyListState()
+    var activeSplitReplyColumns by remember { mutableIntStateOf(1) }
+    var isIndependentSplitActive by remember { mutableStateOf(false) }
+
     fun postListIndex(targetId: Long): Int? {
         if (firstPost?.get { id } == targetId) return 0
         val desc = curSortType == ThreadSortType.SORT_TYPE_DESC
+        val headerOffset = if (isIndependentSplitActive) 1 else 2
         val latestIndex = latestPosts.indexOfFirst { it.post.get { id } == targetId }
-        if (desc && latestIndex >= 0) return 2 + latestIndex
-        val beforePosts = 3 + if (desc && latestPosts.isNotEmpty()) latestPosts.size + 1 else 0
+        if (desc && latestIndex >= 0) return headerOffset + latestIndex
+        val beforePosts = headerOffset + 1 + if (desc && latestPosts.isNotEmpty()) latestPosts.size + 1 else 0
         val index = data.indexOfFirst { it.post.get { id } == targetId }
-        if (index >= 0) return beforePosts + index
-        return if (!desc && latestIndex >= 0) beforePosts + data.size + 1 + latestIndex else null
+        if (index >= 0) return beforePosts + (index / activeSplitReplyColumns.coerceAtLeast(1))
+        return if (!desc && latestIndex >= 0) {
+            val dataRowCount = (data.size + activeSplitReplyColumns.coerceAtLeast(1) - 1) / activeSplitReplyColumns.coerceAtLeast(1)
+            beforePosts + dataRowCount + 1 + latestIndex
+        } else null
     }
 
     fun loadedListIndex(location: ThreadToolLocation): Int? {
@@ -765,15 +797,20 @@ fun ThreadPage(
         }
         if (location.floor <= 0) return null
         val desc = curSortType == ThreadSortType.SORT_TYPE_DESC
+        val headerOffset = if (isIndependentSplitActive) 1 else 2
         val latestIndex = latestPosts.indexOfFirst { it.post.get { floor } == location.floor }
-        if (desc && latestIndex >= 0) return 2 + latestIndex
-        val beforePosts = 3 + if (desc && latestPosts.isNotEmpty()) latestPosts.size + 1 else 0
+        if (desc && latestIndex >= 0) return headerOffset + latestIndex
+        val beforePosts = headerOffset + 1 + if (desc && latestPosts.isNotEmpty()) latestPosts.size + 1 else 0
         val dataIndex = data.indexOfFirst { it.post.get { floor } == location.floor }
-        if (dataIndex >= 0) return beforePosts + dataIndex
-        return if (!desc && latestIndex >= 0) beforePosts + data.size + 1 + latestIndex else null
+        if (dataIndex >= 0) return beforePosts + (dataIndex / activeSplitReplyColumns.coerceAtLeast(1))
+        return if (!desc && latestIndex >= 0) {
+            val dataRowCount = (data.size + activeSplitReplyColumns.coerceAtLeast(1) - 1) / activeSplitReplyColumns.coerceAtLeast(1)
+            beforePosts + dataRowCount + 1 + latestIndex
+        } else null
     }
 
     var levelFilterTarget by rememberSaveable(threadId, postId) { mutableStateOf(postId) }
+    val splitSubPostsOpener = LocalSplitSubPostsOpener.current
 
     fun locateThreadLocation(location: ThreadToolLocation) {
         val index = loadedListIndex(location)
@@ -789,10 +826,15 @@ fun ThreadPage(
                 if (reducedMotion) lazyListState.scrollToItem(index) else lazyListState.animateScrollToItem(index)
             }
             if (location.subPostId != null && curForumId != null) {
-                navigator.navigate(SubPostsSheetPageDestination(
-                    forumId = curForumId, threadId = threadId, postId = location.postId,
-                    subPostId = location.subPostId, loadFromSubPost = true,
-                ))
+                val splitSubPosts = splitSubPostsOpener
+                if (splitSubPosts != null) {
+                    splitSubPosts(threadId, curForumId, location.postId, location.subPostId, true)
+                } else {
+                    navigator.navigate(SubPostsSheetPageDestination(
+                        forumId = curForumId, threadId = threadId, postId = location.postId,
+                        subPostId = location.subPostId, loadFromSubPost = true,
+                    ))
+                }
             }
         }
     }
@@ -1190,242 +1232,6 @@ fun ThreadPage(
     )
 
     @Composable
-    fun PollWidget(
-        poll: ThreadPoll,
-        isVoting: Boolean,
-        onPollSubmit: (selectedIds: Set<Int>) -> Unit,
-        modifier: Modifier = Modifier
-    ) {
-        val optionIds = poll.optionIds
-        var selectedIds by remember(poll.hostThreadId, poll.target, poll.isPolled, optionIds) {
-            mutableStateOf(setOf<Int>())
-        }
-        val activeSelectedIds = selectedIds.intersect(optionIds)
-
-        val currentTime = (System.currentTimeMillis() / 1000).toInt()
-        val displayState = poll.displayState(
-            currentTimeSeconds = currentTime,
-            isLoggedIn = LocalAccount.current != null,
-            isVoting = isVoting,
-        )
-        val showResult = when (displayState) {
-            ThreadPollDisplayState.VOTED,
-            ThreadPollDisplayState.EXPIRED,
-            ThreadPollDisplayState.CLOSED,
-            ThreadPollDisplayState.NEED_LOGIN -> true
-
-            else -> false
-        }
-        val canSelect = displayState == ThreadPollDisplayState.READY
-        val defaultTitle = stringResource(R.string.thread_poll_default_title)
-
-        Column(
-            modifier = modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 8.dp)
-                .background(
-                    color = MaterialTheme.colors.onSurface.copy(alpha = 0.05f),
-                    shape = RoundedCornerShape(12.dp)
-                )
-                .border(
-                    width = 1.dp,
-                    color = MaterialTheme.colors.onSurface.copy(alpha = 0.1f),
-                    shape = RoundedCornerShape(12.dp)
-                )
-                .padding(16.dp)
-        ) {
-            // 标题与类型标签
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    text = poll.title.ifEmpty { defaultTitle },
-                    fontSize = 15.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colors.onSurface,
-                    modifier = Modifier.weight(1f)
-                )
-
-                Text(
-                    text = stringResource(
-                        if (poll.isMulti) R.string.thread_poll_multi else R.string.thread_poll_single
-                    ),
-                    fontSize = 11.sp,
-                    color = MaterialTheme.colors.primary,
-                    modifier = Modifier
-                        .background(
-                            MaterialTheme.colors.primary.copy(alpha = 0.1f),
-                            RoundedCornerShape(4.dp)
-                        )
-                        .padding(horizontal = 6.dp, vertical = 2.dp)
-                )
-            }
-
-            if (poll.tips.isNotEmpty()) {
-                Spacer(modifier = Modifier.height(4.dp))
-                Text(
-                    text = poll.tips,
-                    fontSize = 12.sp,
-                    color = MaterialTheme.colors.onSurface.copy(alpha = 0.7f)
-                )
-            }
-
-            Spacer(modifier = Modifier.height(14.dp))
-
-            poll.options.forEach { option ->
-                val ratio = poll.ratioOf(option)
-                val animatedProgress by animateFloatAsState(
-                    targetValue = if (showResult) ratio else 0f,
-                    animationSpec = tween(durationMillis = 500),
-                    label = "pollRatioAnim"
-                )
-
-                val isUserVotedOption = option.id in poll.selectedOptionIds
-                val isHighlighted =
-                    activeSelectedIds.contains(option.id) || (poll.isPolled && isUserVotedOption)
-                val itemBackground =
-                    if (isHighlighted) MaterialTheme.colors.primary.copy(alpha = 0.08f) else MaterialTheme.colors.surface
-                val itemBorderColor =
-                    if (isHighlighted) MaterialTheme.colors.primary.copy(alpha = 0.7f) else MaterialTheme.colors.surface.copy(
-                        alpha = 0.15f
-                    )
-
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(36.dp)
-                        .clip(RoundedCornerShape(8.dp))
-                        .background(itemBackground)
-                        .border(1.dp, itemBorderColor, RoundedCornerShape(8.dp))
-                        .clickable(enabled = canSelect) {
-                            selectedIds = poll.toggleSelection(activeSelectedIds, option.id)
-                        }
-                ) {
-                    if (showResult) {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxHeight()
-                                .fillMaxWidth(animatedProgress)
-                                .background(MaterialTheme.colors.primary.copy(alpha = 0.15f))
-                        )
-                    }
-
-                    Row(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .padding(horizontal = 14.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            text = option.text,
-                            fontSize = 14.sp,
-                            color = if (isHighlighted) MaterialTheme.colors.primary else MaterialTheme.colors.onSurface,
-                            fontWeight = if (isHighlighted) FontWeight.Medium else FontWeight.Normal,
-                            modifier = Modifier.weight(1f)
-                        )
-
-                        if (showResult) {
-                            Text(
-                                text = stringResource(
-                                    R.string.thread_poll_option_result,
-                                    option.num,
-                                    poll.percentOf(option)
-                                ),
-                                fontSize = 12.sp,
-                                color = MaterialTheme.colors.onSurface,
-                                fontWeight = FontWeight.Medium
-                            )
-                        }
-                    }
-                }
-                Spacer(modifier = Modifier.height(8.dp))
-            }
-
-            Spacer(modifier = Modifier.height(10.dp))
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    text = stringResource(R.string.thread_poll_participants, poll.totalNum),
-                    fontSize = 12.sp,
-                    color = MaterialTheme.colors.onSurface
-                )
-
-                when (displayState) {
-                    ThreadPollDisplayState.READY, ThreadPollDisplayState.VOTING -> {
-                        val canSubmit =
-                            displayState == ThreadPollDisplayState.READY && activeSelectedIds.isNotEmpty()
-                        Row(
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(20.dp))
-                                .background(
-                                    if (canSubmit) MaterialTheme.colors.primary
-                                    else MaterialTheme.colors.primary.copy(alpha = 0.4f)
-                                )
-                                .debounceClickable(
-                                    enabled = canSubmit,
-                                    onClick = { onPollSubmit(activeSelectedIds) }
-                                )
-                                .padding(horizontal = 18.dp, vertical = 6.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            if (displayState == ThreadPollDisplayState.VOTING) {
-                                CircularProgressIndicator(
-                                    modifier = Modifier.size(14.dp),
-                                    strokeWidth = 2.dp,
-                                    color = MaterialTheme.colors.onPrimary
-                                )
-                                Spacer(modifier = Modifier.width(6.dp))
-                                Text(
-                                    text = stringResource(R.string.thread_poll_voting),
-                                    color = MaterialTheme.colors.onPrimary,
-                                    fontSize = 13.sp,
-                                    fontWeight = FontWeight.Medium
-                                )
-                            } else {
-                                Text(
-                                    text = stringResource(R.string.thread_poll_submit),
-                                    color = MaterialTheme.colors.onPrimary,
-                                    fontSize = 13.sp,
-                                    fontWeight = FontWeight.Medium
-                                )
-                            }
-                        }
-                    }
-
-                    else -> {
-                        val statusTextRes = when (displayState) {
-                            ThreadPollDisplayState.VOTED -> R.string.thread_poll_voted
-                            ThreadPollDisplayState.EXPIRED -> R.string.thread_poll_expired
-                            ThreadPollDisplayState.CLOSED -> R.string.thread_poll_closed
-
-                            ThreadPollDisplayState.NEED_LOGIN -> R.string.thread_poll_login_required
-                            else -> R.string.thread_poll_voted
-                        }
-                        Text(
-                            text = stringResource(statusTextRes),
-                            fontSize = 12.sp,
-                            color = when (displayState) {
-                                ThreadPollDisplayState.EXPIRED,
-                                ThreadPollDisplayState.CLOSED -> MaterialTheme.colors.error
-
-                                ThreadPollDisplayState.NEED_LOGIN -> MaterialTheme.colors.onSurface.copy(alpha = 0.7f)
-                                else -> MaterialTheme.colors.primary
-                            },
-                            fontWeight = FontWeight.Medium
-                        )
-                    }
-                }
-            }
-        }
-    }
-
-    @Composable
     fun GalleryContent(post: Post, content: ImmutableList<PbContentRender>): ImmutableList<PbContentRender> =
         remember(post.id, post.floor, content, threadId, curForumId, curForumName, isSeeLz) {
             content.withPostGallery(post.id, post.floor, threadId, curForumId ?: 0L, curForumName.orEmpty(), isSeeLz)
@@ -1500,15 +1306,20 @@ fun ThreadPage(
             },
             onOpenSubPosts = {
                 if (curForumId != null) {
-                    navigator.navigate(
-                        SubPostsSheetPageDestination(
-                            forumId = curForumId,
-                            threadId = threadId,
-                            postId = item.get { id },
-                            subPostId = it,
-                            loadFromSubPost = false
+                    val splitSubPosts = splitSubPostsOpener
+                    if (splitSubPosts != null) {
+                        splitSubPosts(threadId, curForumId, item.get { id }, it, false)
+                    } else {
+                        navigator.navigate(
+                            SubPostsSheetPageDestination(
+                                forumId = curForumId,
+                                threadId = threadId,
+                                postId = item.get { id },
+                                subPostId = it,
+                                loadFromSubPost = false
+                            )
                         )
-                    )
+                    }
                 }
             },
             onMenuCopyClick = {
@@ -1675,6 +1486,37 @@ fun ThreadPage(
                 )
             }
         ) {
+            var threadWindowLeft by remember { mutableStateOf<Float?>(null) }
+            val densityValue = LocalDensity.current.density
+            BoxWithConstraints(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .onGloballyPositioned { threadWindowLeft = it.positionInWindow().x }
+            ) {
+                val origin = threadWindowLeft
+                val fold = if (origin == null) null else when (val pos = devicePosture) {
+                    is DevicePosture.BookPosture -> ReadingFold(
+                        (pos.hingePosition.left - origin) / densityValue,
+                        (pos.hingePosition.right - origin) / densityValue,
+                    )
+                    is DevicePosture.Separating -> ReadingFold(
+                        (pos.hingePosition.left - origin) / densityValue,
+                        (pos.hingePosition.right - origin) / densityValue,
+                        horizontal = pos.orientation == FoldingFeature.Orientation.HORIZONTAL,
+                    )
+                    DevicePosture.NormalPosture -> null
+                }
+                val threadSplitPlan = adaptiveThreadSplitLayout(
+                    availableWidthDp = maxWidth.value,
+                    availableHeightDp = maxHeight.value,
+                    fold = fold,
+                    mode = threadSplitMode,
+                    replySingleColumn = replySingleColumn,
+                    inSplitDetailPane = inSplitDetailPane,
+                )
+                isIndependentSplitActive = threadSplitPlan.split
+                activeSplitReplyColumns = if (threadSplitPlan.split) threadSplitPlan.replyColumns else 1
+
             MyScaffold(
                 scaffoldState = scaffoldState,
                 modifier = Modifier
@@ -1706,7 +1548,7 @@ fun ThreadPage(
                             onBack = { navigator.navigateUp() },
                             onForumClick = { displayForumName?.let { navigator.navigate(ForumPageDestination(it)) } },
                             actions = {
-                                if (replyHeaderPassed) ThreadReplyControls(
+                                if (replyHeaderPassed || threadSplitPlan.split) ThreadReplyControls(
                                     curSortType, isSeeLz, !isRefreshing, sortMenuOpen,
                                     { sortMenuOpen = it }, changeFilter,
                                 )
@@ -1748,6 +1590,9 @@ fun ThreadPage(
                         },
                         hasAgreed = hasThreadAgreed,
                         agreeNum = threadAgreeNum,
+                        leadingSpacerWidth = if (threadSplitPlan.split) {
+                            (threadSplitPlan.leftWidthDp + threadSplitPlan.gapDp).dp
+                        } else 0.dp,
                         modifier = Modifier
                             .clickable(
                                 interactionSource = remember { MutableInteractionSource() },
@@ -1759,9 +1604,35 @@ fun ThreadPage(
             ) { paddingValues ->
                 ModalBottomSheetLayout(
                     sheetState = bottomSheetState,
-                    sheetShape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
-                    sheetBackgroundColor = ExtendedTheme.colors.windowBackground,
+                    sheetShape = if (isCompactRoot) {
+                        RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)
+                    } else {
+                        RoundedCornerShape(0.dp)
+                    },
+                    sheetBackgroundColor = if (isCompactRoot) {
+                        ExtendedTheme.colors.windowBackground
+                    } else {
+                        Color.Transparent
+                    },
+                    sheetElevation = if (isCompactRoot) 16.dp else 0.dp,
                     sheetContent = {
+                        Box(
+                            modifier = Modifier.fillMaxWidth(),
+                            contentAlignment = if (isCompactRoot) Alignment.BottomCenter else Alignment.BottomEnd,
+                        ) {
+                            Surface(
+                                modifier = if (isCompactRoot) {
+                                    Modifier.fillMaxWidth()
+                                } else {
+                                    Modifier
+                                        .padding(end = 24.dp)
+                                        .widthIn(max = ContentWidth.OverlayMenu)
+                                        .fillMaxWidth()
+                                },
+                                shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
+                                color = ExtendedTheme.colors.windowBackground,
+                                elevation = if (isCompactRoot) 0.dp else 8.dp,
+                            ) {
                         ThreadActionsSheet(
                             isSeeLz = isSeeLz,
                             isCollected = isCollected,
@@ -1826,326 +1697,688 @@ fun ThreadPage(
                                 }
                             },
                         )
+                            }
+                        }
                     },
                     scrimColor = Color.Black.copy(alpha = 0.26f),
                     modifier = Modifier
                         .fillMaxSize()
                         .padding(paddingValues)
                 ) {
-                    Box(
-                        modifier = Modifier
-                            .pullRefresh(state = pullRefreshState, enabled = enablePullRefresh)
-                    ) {
-                        LoadMoreLayout(
-                            isLoading = isLoadingMore,
-                            onLoadMore = onLoadMore@{
-                                if (isRefreshing) return@onLoadMore
-                                if (hasMore) {
-                                    viewModel.send(
-                                        ThreadUiIntent.LoadMore(
-                                            threadId = threadId,
-                                            page = if (curSortType == ThreadSortType.SORT_TYPE_DESC) totalPage - currentPageMax
-                                            else currentPageMax + 1,
-                                            forumId = forumId,
-                                            postId = if (curSortType == ThreadSortType.SORT_TYPE_HOT) 0L else nextPagePostId,
-                                            seeLz = isSeeLz,
-                                            sortType = curSortType,
-                                            postIds = data.map { it.post.get { id } }
+                    val isPollLoggedIn = LocalAccount.current != null
+                    Row(modifier = Modifier.fillMaxSize()) {
+                        if (threadSplitPlan.split) {
+                            MyLazyColumn(
+                                state = splitLeftListState,
+                                modifier = Modifier
+                                    .width(threadSplitPlan.leftWidthDp.dp)
+                                    .fillMaxHeight(),
+                                contentPadding = PaddingValues(top = 4.dp, bottom = 20.dp),
+                                verticalArrangement = Arrangement.spacedBy(12.dp),
+                            ) {
+                                item(key = "SplitFirstPost") {
+                                    if (firstPost != null) {
+                                        ThreadFirstPostSection(
+                                            fluid = true,
+                                            firstPost = firstPost!!,
+                                            contentRenders = GalleryContent(firstPost!!.get(), firstPostContentRenders),
+                                            user = user,
+                                            thread = thread,
+                                            poll = poll,
+                                            isImmersiveMode = isImmersiveMode,
+                                            isPollLoggedIn = isPollLoggedIn,
+                                            isPollVoting = isPollVoting,
+                                            onUserClick = { navigator.navigate(UserProfilePageDestination(it.id)) },
+                                            onReplyClick = {
+                                                navigator.navigate(
+                                                    ReplyPageDestination(
+                                                        forumId = curForumId ?: 0,
+                                                        forumName = forum?.get { name }.orEmpty(),
+                                                        threadId = threadId,
+                                                    )
+                                                )
+                                            },
+                                            onMenuCopyClick = { navigator.navigate(CopyTextDialogPageDestination(it)) },
+                                            onMenuFavoriteClick = { viewModel.send(ThreadUiIntent.AddFavorite(threadId, it.id, it.floor)) },
+                                            onMenuDeleteClick = {
+                                                deletePost = null
+                                                confirmDeleteDialogState.show()
+                                            },
+                                            onOriginThreadClick = { tid, fid ->
+                                                navigator.navigate(ThreadPageDestination(threadId = tid, forumId = fid))
+                                            },
+                                            onPollSubmit = { threadPoll, selectedIds ->
+                                                viewModel.send(
+                                                    ThreadUiIntent.PollThread(
+                                                        forumId = threadPoll.target.forumId,
+                                                        threadId = threadPoll.target.threadId,
+                                                        options = selectedIds.sorted().joinToString(separator = ","),
+                                                        selectedIds = selectedIds,
+                                                    )
+                                                )
+                                            },
                                         )
-                                    )
-                                } else if (data.isNotEmpty() && curSortType == ThreadSortType.SORT_TYPE_DEFAULT) {
-                                    viewModel.send(
-                                        ThreadUiIntent.LoadLatestPosts(
-                                            threadId = threadId,
-                                            curLatestPostId = data.last().post.get { id },
-                                            forumId = curForumId,
-                                            seeLz = isSeeLz,
-                                            sortType = curSortType
-                                        )
+                                    }
+                                }
+                                item(key = "SplitAlbum") {
+                                    ThreadSplitAlbumCard(document = threadToolDocument)
+                                }
+                                item(key = "SplitStats") {
+                                    ThreadSplitStatsCard(
+                                        document = threadToolDocument,
+                                        onLocate = ::locateThreadLocation,
+                                        onOpenFullStats = { threadStatsDialogState.show() },
                                     )
                                 }
-                            },
-                            loadEnd = loadMoreEnd,
-                            indicator = { isLoading, loadMoreEnd, willLoad ->
-                                ThreadLoadMoreIndicator(
-                                    isLoading,
-                                    loadMoreEnd,
-                                    willLoad,
-                                    hasMore
+                            }
+                            Box(
+                                modifier = Modifier
+                                    .width(0.5.dp)
+                                    .fillMaxHeight()
+                                    .background(ExtendedTheme.colors.divider.copy(alpha = 0.65f))
+                            )
+                        }
+
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxHeight()
+                                .then(
+                                    if (threadSplitPlan.split) {
+                                        Modifier.padding(start = (threadSplitPlan.gapDp - 0.5f).coerceAtLeast(0f).dp)
+                                    } else Modifier
                                 )
-                            },
-                            lazyListState = lazyListState,
-                            isEmpty = data.isEmpty(),
-                            preloadCount = loadMorePreloadCount,
-                            // 内容区已被 Scaffold 底栏避让(容器底缘即回复栏上沿),
-                            // 胶囊从回复栏后滑出、停在栏上方 8dp 处即可,不能再叠加一次栏高
-                            indicatorBottomInset = 8.dp,
+                                .pullRefresh(state = pullRefreshState, enabled = enablePullRefresh)
                         ) {
-                            MyLazyColumn(
-                                state = lazyListState,
-                                contentPadding = PaddingValues(bottom = if (showFloorDock) 64.dp else 0.dp),
-                                verticalArrangement = Arrangement.spacedBy(12.dp),
-                                modifier = Modifier.fillMaxWidth().nestedScroll(chrome.scroll)
-                                    .then(if (showFloorDock) Modifier.layerBackdrop(floorDockBackdrop) else Modifier),
+                            LoadMoreLayout(
+                                isLoading = isLoadingMore,
+                                onLoadMore = onLoadMore@{
+                                    if (isRefreshing) return@onLoadMore
+                                    if (hasMore) {
+                                        viewModel.send(
+                                            ThreadUiIntent.LoadMore(
+                                                threadId = threadId,
+                                                page = if (curSortType == ThreadSortType.SORT_TYPE_DESC) totalPage - currentPageMax
+                                                else currentPageMax + 1,
+                                                forumId = forumId,
+                                                postId = if (curSortType == ThreadSortType.SORT_TYPE_HOT) 0L else nextPagePostId,
+                                                seeLz = isSeeLz,
+                                                sortType = curSortType,
+                                                postIds = data.map { it.post.get { id } }
+                                            )
+                                        )
+                                    } else if (data.isNotEmpty() && curSortType == ThreadSortType.SORT_TYPE_DEFAULT) {
+                                        viewModel.send(
+                                            ThreadUiIntent.LoadLatestPosts(
+                                                threadId = threadId,
+                                                curLatestPostId = data.last().post.get { id },
+                                                forumId = curForumId,
+                                                seeLz = isSeeLz,
+                                                sortType = curSortType
+                                            )
+                                        )
+                                    }
+                                },
+                                loadEnd = loadMoreEnd,
+                                indicator = { isLoading, loadMoreEnd, willLoad ->
+                                    ThreadLoadMoreIndicator(
+                                        isLoading,
+                                        loadMoreEnd,
+                                        willLoad,
+                                        hasMore
+                                    )
+                                },
+                                lazyListState = lazyListState,
+                                isEmpty = data.isEmpty(),
+                                preloadCount = loadMorePreloadCount,
+                                indicatorBottomInset = 8.dp,
                             ) {
-                                item(key = "FirstPost") {
-                                    if (firstPost != null) {
-                                        Container {
-                                            Column {
-                                                PostCard(
-                                                    postHolder = firstPost!!,
+                                val twoColumnReplies = threadSplitPlan.split && threadSplitPlan.replyColumns == 2
+                                val replyRows = remember(data, twoColumnReplies) {
+                                    if (twoColumnReplies) data.chunked(2) else emptyList()
+                                }
+                                MyLazyColumn(
+                                    state = lazyListState,
+                                    contentPadding = PaddingValues(bottom = if (showFloorDock) 64.dp else 12.dp),
+                                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                                    modifier = Modifier.fillMaxWidth().nestedScroll(chrome.scroll)
+                                        .then(if (showFloorDock) Modifier.layerBackdrop(floorDockBackdrop) else Modifier),
+                                ) {
+                                    if (!threadSplitPlan.split) {
+                                        item(key = "FirstPost") {
+                                            if (firstPost != null) {
+                                                ThreadFirstPostSection(
+                                                    fluid = false,
+                                                    firstPost = firstPost!!,
                                                     contentRenders = GalleryContent(firstPost!!.get(), firstPostContentRenders),
-                                                    canDelete = { it.author_id == user.get { id } },
-                                                    immersiveMode = isImmersiveMode,
-                                                    isCollected = {
-                                                        it.id == thread?.get { collectMarkPid }
-                                                            ?.toLongOrNull()
-                                                    },
-                                                    showSubPosts = false,
-                                                    onUserClick = {
-                                                        navigator.navigate(
-                                                            UserProfilePageDestination(
-                                                                it.id
-                                                            )
-                                                        )
-                                                    },
+                                                    user = user,
+                                                    thread = thread,
+                                                    poll = poll,
+                                                    isImmersiveMode = isImmersiveMode,
+                                                    isPollLoggedIn = isPollLoggedIn,
+                                                    isPollVoting = isPollVoting,
+                                                    onUserClick = { navigator.navigate(UserProfilePageDestination(it.id)) },
                                                     onReplyClick = {
                                                         navigator.navigate(
                                                             ReplyPageDestination(
                                                                 forumId = curForumId ?: 0,
-                                                                forumName = forum?.get { name }
-                                                                    .orEmpty(),
+                                                                forumName = forum?.get { name }.orEmpty(),
                                                                 threadId = threadId,
                                                             )
                                                         )
                                                     },
-                                                    onMenuCopyClick = {
-                                                        navigator.navigate(
-                                                            CopyTextDialogPageDestination(it)
-                                                        )
+                                                    onMenuCopyClick = { navigator.navigate(CopyTextDialogPageDestination(it)) },
+                                                    onMenuFavoriteClick = { viewModel.send(ThreadUiIntent.AddFavorite(threadId, it.id, it.floor)) },
+                                                    onMenuDeleteClick = {
+                                                        deletePost = null
+                                                        confirmDeleteDialogState.show()
                                                     },
-                                                    onMenuFavoriteClick = {
+                                                    onOriginThreadClick = { tid, fid ->
+                                                        navigator.navigate(ThreadPageDestination(threadId = tid, forumId = fid))
+                                                    },
+                                                    onPollSubmit = { threadPoll, selectedIds ->
                                                         viewModel.send(
-                                                            ThreadUiIntent.AddFavorite(
-                                                                threadId,
-                                                                it.id,
-                                                                it.floor
+                                                            ThreadUiIntent.PollThread(
+                                                                forumId = threadPoll.target.forumId,
+                                                                threadId = threadPoll.target.threadId,
+                                                                options = selectedIds.sorted().joinToString(separator = ","),
+                                                                selectedIds = selectedIds,
                                                             )
                                                         )
                                                     },
-                                                ) {
-                                                    deletePost = null
-                                                    confirmDeleteDialogState.show()
+                                                )
+                                            }
+                                        }
+                                    }
+                                    item(key = "ThreadHeader") {
+                                        Container(fluid = twoColumnReplies) {
+                                            Row(
+                                                modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp),
+                                                verticalAlignment = Alignment.CenterVertically,
+                                            ) {
+                                                Text(
+                                                    text = stringResource(
+                                                        R.string.title_thread_header,
+                                                        "${(thread?.get { replyNum - 1 } ?: 0).coerceAtLeast(0)}",
+                                                    ),
+                                                    modifier = Modifier.weight(1f).padding(start = 8.dp),
+                                                    fontSize = 13.sp,
+                                                    fontWeight = FontWeight.SemiBold,
+                                                    color = ExtendedTheme.colors.text,
+                                                )
+                                                if (!replyHeaderPassed && !threadSplitPlan.split) {
+                                                    ThreadReplyControls(
+                                                        curSortType, isSeeLz, !isRefreshing, sortMenuOpen,
+                                                        { sortMenuOpen = it }, changeFilter,
+                                                    )
+                                                } else {
+                                                    Spacer(Modifier.height(40.dp))
                                                 }
-
-                                                thread?.getNullableImmutable { origin_thread_info }
-                                                    .takeIf { thread?.get { is_share_thread } == 1 }
-                                                    ?.let {
-                                                        OriginThreadCard(
-                                                            originThreadInfo = it,
-                                                            modifier = Modifier
-                                                                .padding(horizontal = 16.dp)
-                                                                .padding(bottom = 16.dp)
-                                                                .clip(RoundedCornerShape(12.dp))
-                                                                .background(ExtendedTheme.colors.floorCard)
-                                                                .debounceClickable(onClick = {
-                                                                    navigator.navigate(
-                                                                        ThreadPageDestination(
-                                                                            threadId = it.get { tid.toLong() },
-                                                                            forumId = it.get { fid },
-                                                                        )
-                                                                    )
-                                                                })
-                                                                .padding(12.dp)
-                                                        )
-                                                    }
-
-                                                val isPollLoggedIn = LocalAccount.current != null
-                                                poll?.let { threadPoll ->
-                                                    PollWidget(
-                                                        poll = threadPoll,
-                                                        isVoting = isPollVoting,
-                                                        onPollSubmit = { selectedIds ->
-                                                            val state = threadPoll.displayState(
-                                                                currentTimeSeconds = (System.currentTimeMillis() / 1000).toInt(),
-                                                                isLoggedIn = isPollLoggedIn,
-                                                                isVoting = isPollVoting,
+                                            }
+                                        }
+                                    }
+                                    if (curSortType == ThreadSortType.SORT_TYPE_DESC) {
+                                        latestPosts(true)
+                                    }
+                                    item(key = "LoadPreviousBtn") {
+                                        if (hasPrevious) {
+                                            Container(fluid = twoColumnReplies) {
+                                                Row(
+                                                    modifier = Modifier
+                                                        .fillMaxWidth()
+                                                        .debounceClickable(onClick = {
+                                                            viewModel.send(
+                                                                ThreadUiIntent.LoadPrevious(
+                                                                    threadId,
+                                                                    max(currentPageMax - 1, 1),
+                                                                    forumId,
+                                                                    postId = data
+                                                                        .first()
+                                                                        .post
+                                                                        .get { id },
+                                                                    seeLz = isSeeLz,
+                                                                    sortType = curSortType,
+                                                                    postIds = data.map { it.post.get { id } }
+                                                                )
                                                             )
-                                                            when (state) {
-                                                                ThreadPollDisplayState.NEED_LOGIN ->
-                                                                    context.toastShort(R.string.thread_poll_login_required)
-
-                                                                ThreadPollDisplayState.EXPIRED ->
-                                                                    context.toastShort(R.string.thread_poll_expired)
-
-                                                                ThreadPollDisplayState.CLOSED ->
-                                                                    context.toastShort(R.string.thread_poll_closed)
-
-                                                                ThreadPollDisplayState.VOTED ->
-                                                                    context.toastShort(R.string.thread_poll_voted)
-
-                                                                ThreadPollDisplayState.READY -> if (selectedIds.isNotEmpty()) {
-                                                                    viewModel.send(
-                                                                        ThreadUiIntent.PollThread(
-                                                                            forumId = threadPoll.target.forumId,
-                                                                            threadId = threadPoll.target.threadId,
-                                                                            options = selectedIds.sorted().joinToString(separator = ","),
-                                                                            selectedIds = selectedIds,
-                                                                        )
-                                                                    )
-                                                                }
-
-                                                                else -> Unit
-                                                            }
-                                                        }
+                                                        })
+                                                        .padding(8.dp),
+                                                    horizontalArrangement = Arrangement.Center,
+                                                    verticalAlignment = Alignment.CenterVertically
+                                                ) {
+                                                    Icon(
+                                                        imageVector = Icons.Rounded.AlignVerticalTop,
+                                                        contentDescription = null,
+                                                        modifier = Modifier.size(16.dp)
+                                                    )
+                                                    Spacer(modifier = Modifier.width(16.dp))
+                                                    Text(
+                                                        text = stringResource(id = R.string.btn_load_previous),
+                                                        color = ExtendedTheme.colors.text,
+                                                        fontSize = 14.sp
                                                     )
                                                 }
                                             }
                                         }
                                     }
-                                }
-                                item(key = "ThreadHeader") {
-                                    Container {
-                                        Row(
-                                            modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp),
-                                            verticalAlignment = Alignment.CenterVertically,
-                                        ) {
-                                            Text(
-                                                text = stringResource(
-                                                    R.string.title_thread_header,
-                                                    "${(thread?.get { replyNum - 1 } ?: 0).coerceAtLeast(0)}",
-                                                ),
-                                                modifier = Modifier.weight(1f).padding(start = 8.dp),
-                                                fontSize = 13.sp,
-                                                fontWeight = FontWeight.SemiBold,
-                                                color = ExtendedTheme.colors.text,
-                                            )
-                                            if (!replyHeaderPassed) {
-                                                ThreadReplyControls(
-                                                    curSortType, isSeeLz, !isRefreshing, sortMenuOpen,
-                                                    { sortMenuOpen = it }, changeFilter,
-                                                )
-                                            } else {
-                                                Spacer(Modifier.height(48.dp))
-                                            }
-                                        }
-                                    }
-                                }
-                                if (curSortType == ThreadSortType.SORT_TYPE_DESC) {
-                                    latestPosts(true)
-                                }
-                                item(key = "LoadPreviousBtn") {
-                                    if (hasPrevious) {
-                                        Container {
-                                            Row(
-                                                modifier = Modifier
-                                                    .fillMaxWidth()
-                                                    .debounceClickable(onClick = {
-                                                        viewModel.send(
-                                                            ThreadUiIntent.LoadPrevious(
-                                                                threadId,
-                                                                max(currentPageMax - 1, 1),
-                                                                forumId,
-                                                                postId = data
-                                                                    .first()
-                                                                    .post
-                                                                    .get { id },
-                                                                seeLz = isSeeLz,
-                                                                sortType = curSortType,
-                                                                postIds = data.map { it.post.get { id } }
-                                                            )
-                                                        )
-                                                    })
-                                                    .padding(8.dp),
-                                                horizontalArrangement = Arrangement.Center,
-                                                verticalAlignment = Alignment.CenterVertically
-                                            ) {
-                                                Icon(
-                                                    imageVector = Icons.Rounded.AlignVerticalTop,
-                                                    contentDescription = null,
-                                                    modifier = Modifier.size(16.dp)
-                                                )
-                                                Spacer(modifier = Modifier.width(16.dp))
-                                                Text(
-                                                    text = stringResource(id = R.string.btn_load_previous),
-                                                    color = ExtendedTheme.colors.text,
-                                                    fontSize = 14.sp
-                                                )
-                                            }
-                                        }
-                                    }
-                                }
-                                if (isRefreshing && data.isEmpty()) {
-                                    // 主贴已渲染但回复未达的中间态:回复区放楼层骨架,不留空白
-                                    item(key = "FloorSkeletons") {
-                                        Container {
-                                            Column(
-                                                verticalArrangement = Arrangement.spacedBy(12.dp)
-                                            ) {
-                                                repeat(3) {
-                                                    PostSkeletonCard()
+                                    if (isRefreshing && data.isEmpty()) {
+                                        item(key = "FloorSkeletons") {
+                                            Container(fluid = twoColumnReplies) {
+                                                Column(
+                                                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                                                ) {
+                                                    repeat(3) {
+                                                        PostSkeletonCard()
+                                                    }
                                                 }
                                             }
                                         }
                                     }
-                                }
-                                if (!isRefreshing && data.isEmpty()) {
-                                    item(key = "EmptyTip") {
-                                        Container {
-                                            EmptyState(
-                                                title = stringResource(id = R.string.title_empty),
-                                                illustration = EmptyIllustration.Box,
-                                                actions = {
-                                                    if (canReload) {
-                                                        Button(onClick = { reload() }) {
-                                                            Text(text = stringResource(id = R.string.btn_refresh))
+                                    if (!isRefreshing && data.isEmpty()) {
+                                        item(key = "EmptyTip") {
+                                            Container(fluid = twoColumnReplies) {
+                                                EmptyState(
+                                                    title = stringResource(id = R.string.title_empty),
+                                                    illustration = EmptyIllustration.Box,
+                                                    actions = {
+                                                        if (canReload) {
+                                                            Button(onClick = { reload() }) {
+                                                                Text(text = stringResource(id = R.string.btn_refresh))
+                                                            }
                                                         }
+                                                    },
+                                                    modifier = Modifier.fillMaxSize(),
+                                                    scrollable = false
+                                                )
+                                            }
+                                        }
+                                    } else if (twoColumnReplies) {
+                                        items(
+                                            items = replyRows,
+                                            key = { pair -> "PostRow_${pair.first().post.get { id }}" }
+                                        ) { pair ->
+                                            Row(
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .padding(horizontal = 4.dp),
+                                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                                verticalAlignment = Alignment.Top,
+                                            ) {
+                                                pair.forEach { (item, blocked, renders, subPosts) ->
+                                                    Box(modifier = Modifier.weight(1f)) {
+                                                        PostCard(item, renders, subPosts, blocked)
                                                     }
-                                                },
-                                                modifier = Modifier.fillMaxSize(),
-                                                scrollable = false
-                                            )
+                                                }
+                                                if (pair.size == 1) {
+                                                    Spacer(modifier = Modifier.weight(1f))
+                                                }
+                                            }
+                                        }
+                                    } else {
+                                        items(
+                                            items = data,
+                                            key = { (item) -> "Post_${item.get { id }}" }
+                                        ) { (item, blocked, renders, subPosts) ->
+                                            Container {
+                                                PostCard(
+                                                    item,
+                                                    renders,
+                                                    subPosts,
+                                                    blocked
+                                                )
+                                            }
                                         }
                                     }
-                                } else {
-                                    items(
-                                        items = data,
-                                        key = { (item) -> "Post_${item.get { id }}" }
-                                    ) { (item, blocked, renders, subPosts) ->
-                                        Container {
-                                            PostCard(
-                                                item,
-                                                renders,
-                                                subPosts,
-                                                blocked
-                                            )
-                                        }
+                                    if (curSortType == ThreadSortType.SORT_TYPE_DEFAULT) {
+                                        latestPosts(false)
                                     }
-                                }
-                                if (curSortType == ThreadSortType.SORT_TYPE_DEFAULT) {
-                                    latestPosts(false)
                                 }
                             }
-                        }
 
-                        if (showFloorDock) {
-                            ThreadFloorNavigator(
-                                listState = lazyListState,
-                                document = threadToolDocument,
-                                backdrop = floorDockBackdrop,
-                                onLocate = ::locateThreadLocation,
-                                onOpenPicker = { threadFloorDialogState.show() },
-                                modifier = Modifier.align(Alignment.BottomEnd).padding(end = 16.dp, bottom = 16.dp),
+                            if (showFloorDock) {
+                                ThreadFloorNavigator(
+                                    listState = lazyListState,
+                                    document = threadToolDocument,
+                                    backdrop = floorDockBackdrop,
+                                    onLocate = ::locateThreadLocation,
+                                    onOpenPicker = { threadFloorDialogState.show() },
+                                    modifier = Modifier.align(Alignment.BottomEnd).padding(end = 16.dp, bottom = 16.dp),
+                                )
+                            }
+                            PullRefreshLogoIndicator(
+                                refreshing = isRefreshing,
+                                state = pullRefreshState,
+                                modifier = Modifier.align(Alignment.TopCenter),
+                                backgroundColor = ExtendedTheme.colors.pullRefreshIndicator,
+                                contentColor = ExtendedTheme.colors.onPrimary,
                             )
                         }
-                        PullRefreshLogoIndicator(
-                            refreshing = isRefreshing,
-                            state = pullRefreshState,
-                            modifier = Modifier.align(Alignment.TopCenter),
-                            backgroundColor = ExtendedTheme.colors.pullRefreshIndicator,
-                            contentColor = ExtendedTheme.colors.onPrimary,
+                    }
+                }
+            }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ThreadFirstPostSection(
+    fluid: Boolean,
+    firstPost: ImmutableHolder<Post>,
+    contentRenders: ImmutableList<PbContentRender>,
+    user: ImmutableHolder<User>,
+    thread: ImmutableHolder<ThreadInfo>?,
+    poll: ThreadPoll?,
+    isImmersiveMode: Boolean,
+    isPollLoggedIn: Boolean,
+    isPollVoting: Boolean,
+    onUserClick: (User) -> Unit,
+    onReplyClick: (Post) -> Unit,
+    onMenuCopyClick: (String) -> Unit,
+    onMenuFavoriteClick: (Post) -> Unit,
+    onMenuDeleteClick: (Post) -> Unit,
+    onOriginThreadClick: (Long, Long) -> Unit,
+    onPollSubmit: (ThreadPoll, Set<Int>) -> Unit,
+) {
+    val context = LocalContext.current
+    Container(fluid = fluid) {
+        Column {
+            PostCard(
+                postHolder = firstPost,
+                contentRenders = contentRenders,
+                canDelete = { it.author_id == user.get { id } },
+                immersiveMode = isImmersiveMode,
+                isCollected = {
+                    it.id == thread?.get { collectMarkPid }?.toLongOrNull()
+                },
+                showSubPosts = false,
+                onUserClick = onUserClick,
+                onReplyClick = onReplyClick,
+                onMenuCopyClick = onMenuCopyClick,
+                onMenuFavoriteClick = onMenuFavoriteClick,
+                onMenuDeleteClick = onMenuDeleteClick,
+            )
+
+            thread?.getNullableImmutable { origin_thread_info }
+                .takeIf { thread?.get { is_share_thread } == 1 }
+                ?.let {
+                    OriginThreadCard(
+                        originThreadInfo = it,
+                        modifier = Modifier
+                            .padding(horizontal = 16.dp)
+                            .padding(bottom = 16.dp)
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(ExtendedTheme.colors.floorCard)
+                            .debounceClickable(onClick = {
+                                onOriginThreadClick(it.get { tid.toLong() }, it.get { fid })
+                            })
+                            .padding(12.dp)
+                    )
+                }
+
+            poll?.let { threadPoll ->
+                PollWidget(
+                    poll = threadPoll,
+                    isVoting = isPollVoting,
+                    onPollSubmit = { selectedIds ->
+                        val state = threadPoll.displayState(
+                            currentTimeSeconds = (System.currentTimeMillis() / 1000).toInt(),
+                            isLoggedIn = isPollLoggedIn,
+                            isVoting = isPollVoting,
+                        )
+                        when (state) {
+                            ThreadPollDisplayState.NEED_LOGIN ->
+                                context.toastShort(R.string.thread_poll_login_required)
+
+                            ThreadPollDisplayState.EXPIRED ->
+                                context.toastShort(R.string.thread_poll_expired)
+
+                            ThreadPollDisplayState.CLOSED ->
+                                context.toastShort(R.string.thread_poll_closed)
+
+                            ThreadPollDisplayState.VOTED ->
+                                context.toastShort(R.string.thread_poll_voted)
+
+                            ThreadPollDisplayState.READY -> if (selectedIds.isNotEmpty()) {
+                                onPollSubmit(threadPoll, selectedIds)
+                            }
+
+                            else -> Unit
+                        }
+                    }
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun PollWidget(
+    poll: ThreadPoll,
+    isVoting: Boolean,
+    onPollSubmit: (selectedIds: Set<Int>) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val optionIds = poll.optionIds
+    var selectedIds by remember(poll.hostThreadId, poll.target, poll.isPolled, optionIds) {
+        mutableStateOf(setOf<Int>())
+    }
+    val activeSelectedIds = selectedIds.intersect(optionIds)
+
+    val currentTime = (System.currentTimeMillis() / 1000).toInt()
+    val displayState = poll.displayState(
+        currentTimeSeconds = currentTime,
+        isLoggedIn = LocalAccount.current != null,
+        isVoting = isVoting,
+    )
+    val showResult = when (displayState) {
+        ThreadPollDisplayState.VOTED,
+        ThreadPollDisplayState.EXPIRED,
+        ThreadPollDisplayState.CLOSED,
+        ThreadPollDisplayState.NEED_LOGIN -> true
+
+        else -> false
+    }
+    val canSelect = displayState == ThreadPollDisplayState.READY
+    val defaultTitle = stringResource(R.string.thread_poll_default_title)
+
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 8.dp)
+            .background(
+                color = MaterialTheme.colors.onSurface.copy(alpha = 0.05f),
+                shape = RoundedCornerShape(12.dp)
+            )
+            .border(
+                width = 1.dp,
+                color = MaterialTheme.colors.onSurface.copy(alpha = 0.1f),
+                shape = RoundedCornerShape(12.dp)
+            )
+            .padding(16.dp)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = poll.title.ifEmpty { defaultTitle },
+                fontSize = 15.sp,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colors.onSurface,
+                modifier = Modifier.weight(1f)
+            )
+
+            Text(
+                text = stringResource(
+                    if (poll.isMulti) R.string.thread_poll_multi else R.string.thread_poll_single
+                ),
+                fontSize = 11.sp,
+                color = MaterialTheme.colors.primary,
+                modifier = Modifier
+                    .background(
+                        MaterialTheme.colors.primary.copy(alpha = 0.1f),
+                        RoundedCornerShape(4.dp)
+                    )
+                    .padding(horizontal = 6.dp, vertical = 2.dp)
+            )
+        }
+
+        if (poll.tips.isNotEmpty()) {
+            Spacer(modifier = Modifier.height(4.dp))
+            Text(
+                text = poll.tips,
+                fontSize = 12.sp,
+                color = MaterialTheme.colors.onSurface.copy(alpha = 0.7f)
+            )
+        }
+
+        Spacer(modifier = Modifier.height(14.dp))
+
+        poll.options.forEach { option ->
+            val ratio = poll.ratioOf(option)
+            val animatedProgress by animateFloatAsState(
+                targetValue = if (showResult) ratio else 0f,
+                animationSpec = tween(durationMillis = 500),
+                label = "pollRatioAnim"
+            )
+
+            val isUserVotedOption = option.id in poll.selectedOptionIds
+            val isHighlighted =
+                activeSelectedIds.contains(option.id) || (poll.isPolled && isUserVotedOption)
+            val itemBackground =
+                if (isHighlighted) MaterialTheme.colors.primary.copy(alpha = 0.08f) else MaterialTheme.colors.surface
+            val itemBorderColor =
+                if (isHighlighted) MaterialTheme.colors.primary.copy(alpha = 0.7f) else MaterialTheme.colors.surface.copy(
+                    alpha = 0.15f
+                )
+
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(36.dp)
+                    .clip(RoundedCornerShape(8.dp))
+                    .background(itemBackground)
+                    .border(1.dp, itemBorderColor, RoundedCornerShape(8.dp))
+                    .clickable(enabled = canSelect) {
+                        selectedIds = poll.toggleSelection(activeSelectedIds, option.id)
+                    }
+            ) {
+                if (showResult) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxHeight()
+                            .fillMaxWidth(animatedProgress)
+                            .background(MaterialTheme.colors.primary.copy(alpha = 0.15f))
+                    )
+                }
+
+                Row(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(horizontal = 14.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = option.text,
+                        fontSize = 14.sp,
+                        color = if (isHighlighted) MaterialTheme.colors.primary else MaterialTheme.colors.onSurface,
+                        fontWeight = if (isHighlighted) FontWeight.Medium else FontWeight.Normal,
+                        modifier = Modifier.weight(1f)
+                    )
+
+                    if (showResult) {
+                        Text(
+                            text = stringResource(
+                                R.string.thread_poll_option_result,
+                                option.num,
+                                poll.percentOf(option)
+                            ),
+                            fontSize = 12.sp,
+                            color = MaterialTheme.colors.onSurface,
+                            fontWeight = FontWeight.Medium
                         )
                     }
+                }
+            }
+            Spacer(modifier = Modifier.height(8.dp))
+        }
+
+        Spacer(modifier = Modifier.height(10.dp))
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = stringResource(R.string.thread_poll_participants, poll.totalNum),
+                fontSize = 12.sp,
+                color = MaterialTheme.colors.onSurface
+            )
+
+            when (displayState) {
+                ThreadPollDisplayState.READY, ThreadPollDisplayState.VOTING -> {
+                    val canSubmit =
+                        displayState == ThreadPollDisplayState.READY && activeSelectedIds.isNotEmpty()
+                    Row(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(20.dp))
+                            .background(
+                                if (canSubmit) MaterialTheme.colors.primary
+                                else MaterialTheme.colors.primary.copy(alpha = 0.4f)
+                            )
+                            .debounceClickable(
+                                enabled = canSubmit,
+                                onClick = { onPollSubmit(activeSelectedIds) }
+                            )
+                            .padding(horizontal = 18.dp, vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        if (displayState == ThreadPollDisplayState.VOTING) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(14.dp),
+                                strokeWidth = 2.dp,
+                                color = MaterialTheme.colors.onPrimary
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(
+                                text = stringResource(R.string.thread_poll_voting),
+                                color = MaterialTheme.colors.onPrimary,
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.Medium
+                            )
+                        } else {
+                            Text(
+                                text = stringResource(R.string.thread_poll_submit),
+                                color = MaterialTheme.colors.onPrimary,
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.Medium
+                            )
+                        }
+                    }
+                }
+
+                else -> {
+                    val statusTextRes = when (displayState) {
+                        ThreadPollDisplayState.VOTED -> R.string.thread_poll_voted
+                        ThreadPollDisplayState.EXPIRED -> R.string.thread_poll_expired
+                        ThreadPollDisplayState.CLOSED -> R.string.thread_poll_closed
+                        ThreadPollDisplayState.NEED_LOGIN -> R.string.thread_poll_login_required
+                        else -> R.string.thread_poll_voted
+                    }
+                    Text(
+                        text = stringResource(statusTextRes),
+                        fontSize = 12.sp,
+                        color = when (displayState) {
+                            ThreadPollDisplayState.EXPIRED,
+                            ThreadPollDisplayState.CLOSED -> MaterialTheme.colors.error
+                            ThreadPollDisplayState.NEED_LOGIN -> MaterialTheme.colors.onSurface.copy(alpha = 0.7f)
+                            else -> MaterialTheme.colors.primary
+                        },
+                        fontWeight = FontWeight.Medium
+                    )
                 }
             }
         }
@@ -2180,18 +2413,30 @@ private fun BottomBar(
     modifier: Modifier = Modifier,
     hasAgreed: Boolean = false,
     agreeNum: Long = 0,
+    leadingSpacerWidth: Dp = 0.dp,
 ) {
-    Column(
-        modifier = Modifier.background(ExtendedTheme.colors.threadBottomBar)
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(ExtendedTheme.colors.threadBottomBar),
     ) {
-        Row(
-            modifier = Modifier
-                .height(IntrinsicSize.Min)
-                .then(modifier)
-                .padding(horizontal = 16.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        if (leadingSpacerWidth > 0.dp) {
+            Spacer(Modifier.width(leadingSpacerWidth))
+        }
+        Column(
+            modifier = Modifier.weight(1f),
+            horizontalAlignment = Alignment.CenterHorizontally,
         ) {
+            Row(
+                modifier = Modifier
+                    .widthIn(max = ContentWidth.Reading)
+                    .fillMaxWidth()
+                    .height(IntrinsicSize.Min)
+                    .then(modifier)
+                    .padding(horizontal = 16.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
             if (user.get { is_login } == 1 && !LocalContext.current.appPreferences.hideReply) {
                 Avatar(
                     data = StringUtil.getAvatarUrl(user.get { portrait }),
@@ -2254,6 +2499,7 @@ private fun BottomBar(
                 modifier = Modifier
                     .windowInsetsBottomHeight(WindowInsets.navigationBars)
             )
+        }
         }
     }
 }

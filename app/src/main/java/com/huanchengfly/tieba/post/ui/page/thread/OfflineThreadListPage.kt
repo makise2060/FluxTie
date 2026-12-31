@@ -56,8 +56,9 @@ import com.huanchengfly.tieba.post.ui.widgets.compose.ConfirmDialog
 import com.huanchengfly.tieba.post.ui.widgets.compose.EmptyIllustration
 import com.huanchengfly.tieba.post.ui.widgets.compose.EmptyState
 import com.huanchengfly.tieba.post.ui.widgets.compose.MyScaffold
-import com.huanchengfly.tieba.post.ui.widgets.compose.PageActionIcon
 import com.huanchengfly.tieba.post.ui.widgets.compose.TitleCentredToolbar
+import com.huanchengfly.tieba.post.ui.widgets.compose.TopActionIsland
+import com.huanchengfly.tieba.post.ui.widgets.compose.TopActionIslandButton
 import com.huanchengfly.tieba.post.ui.widgets.compose.rememberDialogState
 import com.huanchengfly.tieba.post.ui.widgets.compose.states.ThreeDotsLoading
 import com.huanchengfly.tieba.post.utils.AccountUtil
@@ -142,12 +143,8 @@ fun OfflineThreadListPage(
                 },
                 actions = {
                     if (snapshots.isNotEmpty() || query.isNotBlank()) {
-                        Row(
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier.padding(end = 12.dp),
-                        ) {
-                            PageActionIcon(
+                        TopActionIsland(modifier = Modifier.padding(end = 12.dp)) {
+                            TopActionIslandButton(
                                 icon = Icons.Rounded.Search,
                                 description = stringResource(R.string.personal_offline_search),
                                 active = searchExpanded || query.isNotBlank(),

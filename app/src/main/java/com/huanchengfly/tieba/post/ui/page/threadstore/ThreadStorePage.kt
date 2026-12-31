@@ -79,13 +79,14 @@ import com.huanchengfly.tieba.post.ui.widgets.compose.LoadMoreLayout
 import com.huanchengfly.tieba.post.ui.widgets.compose.LongClickMenu
 import com.huanchengfly.tieba.post.ui.widgets.compose.MyLazyColumn
 import com.huanchengfly.tieba.post.ui.widgets.compose.MyScaffold
-import com.huanchengfly.tieba.post.ui.widgets.compose.PageActionIcon
 import com.huanchengfly.tieba.post.ui.widgets.compose.PageMenuItem
 import com.huanchengfly.tieba.post.ui.widgets.compose.PageSearchField
 import com.huanchengfly.tieba.post.ui.widgets.compose.PullRefreshLogoIndicator
 import com.huanchengfly.tieba.post.ui.widgets.compose.Sizes
 import com.huanchengfly.tieba.post.ui.widgets.compose.ThreadCardActionRow
 import com.huanchengfly.tieba.post.ui.widgets.compose.TitleCentredToolbar
+import com.huanchengfly.tieba.post.ui.widgets.compose.TopActionIsland
+import com.huanchengfly.tieba.post.ui.widgets.compose.TopActionIslandButton
 import com.huanchengfly.tieba.post.ui.widgets.compose.UserHeader
 import com.huanchengfly.tieba.post.ui.widgets.compose.rememberMenuState
 import com.huanchengfly.tieba.post.ui.widgets.compose.states.ThreeDotsLoading
@@ -249,12 +250,8 @@ fun ThreadStorePage(
                 },
                 actions = {
                     if (account != null) {
-                        Row(
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier.padding(end = 12.dp),
-                        ) {
-                            PageActionIcon(
+                        TopActionIsland(modifier = Modifier.padding(end = 12.dp)) {
+                            TopActionIslandButton(
                                 icon = Icons.Rounded.Search,
                                 description = stringResource(R.string.personal_favorites_search),
                                 active = searchExpanded || folderState.query.isNotBlank(),
@@ -266,7 +263,7 @@ fun ThreadStorePage(
                                     }
                                 },
                             )
-                            PageActionIcon(
+                            TopActionIslandButton(
                                 icon = Icons.Rounded.Folder,
                                 description = stringResource(R.string.favorite_folders_manage),
                                 onClick = { showFolderManager = true },

@@ -14,11 +14,13 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -61,6 +63,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
@@ -124,6 +127,61 @@ fun PageActionIcon(
         enabled = enabled,
         modifier = modifier.size(40.dp).clip(CircleShape).background(bgColor),
     ) { Icon(icon, description, Modifier.size(20.dp), tint = tintColor) }
+}
+
+/**
+ * 与看帖页右上角悬浮岛同源的顶栏胶囊容器：
+ * 统一「我的收藏 / 浏览记录 / 离线帖子 / 表情包管理」等页面顶栏右侧按钮的视觉语言。
+ */
+@Composable
+fun TopActionIsland(
+    modifier: Modifier = Modifier,
+    content: @Composable RowScope.() -> Unit,
+) {
+    val colors = ExtendedTheme.colors
+    val bgColor = colors.card.copy(alpha = if (colors.isNightMode) 0.90f else 0.95f)
+    val borderColor = colors.divider.copy(alpha = if (colors.isNightMode) 0.45f else 0.65f)
+    val ambient = Color.Black.copy(alpha = if (colors.isNightMode) 0.28f else 0.10f)
+    val spot = Color.Black.copy(alpha = if (colors.isNightMode) 0.38f else 0.16f)
+    Row(
+        modifier = modifier
+            .height(42.dp)
+            .shadow(elevation = 4.dp, shape = CircleShape, ambientColor = ambient, spotColor = spot)
+            .clip(CircleShape)
+            .background(bgColor)
+            .border(0.5.dp, borderColor, CircleShape)
+            .padding(horizontal = 3.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(2.dp),
+        content = content,
+    )
+}
+
+@Composable
+fun TopActionIslandButton(
+    icon: ImageVector,
+    description: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    active: Boolean = false,
+) {
+    val colors = ExtendedTheme.colors
+    val tintColor = when {
+        !enabled -> colors.textDisabled
+        active -> colors.onPrimaryContainer
+        else -> colors.text
+    }
+    IconButton(
+        onClick = onClick,
+        enabled = enabled,
+        modifier = modifier
+            .size(36.dp)
+            .clip(CircleShape)
+            .then(if (active) Modifier.background(colors.primaryContainer) else Modifier),
+    ) {
+        Icon(icon, description, Modifier.size(20.dp), tint = tintColor)
+    }
 }
 
 @Composable

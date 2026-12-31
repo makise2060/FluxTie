@@ -35,10 +35,11 @@ import com.huanchengfly.tieba.post.ui.page.history.list.HistoryListUiEvent
 import com.huanchengfly.tieba.post.ui.widgets.compose.BackNavigationIcon
 import com.huanchengfly.tieba.post.ui.widgets.compose.CollapsibleSearchBar
 import com.huanchengfly.tieba.post.ui.widgets.compose.MyScaffold
-import com.huanchengfly.tieba.post.ui.widgets.compose.PageActionIcon
 import com.huanchengfly.tieba.post.ui.widgets.compose.PageConfirmDialog
 import com.huanchengfly.tieba.post.ui.widgets.compose.PageSegments
 import com.huanchengfly.tieba.post.ui.widgets.compose.TitleCentredToolbar
+import com.huanchengfly.tieba.post.ui.widgets.compose.TopActionIsland
+import com.huanchengfly.tieba.post.ui.widgets.compose.TopActionIslandButton
 import com.huanchengfly.tieba.post.ui.widgets.compose.selectPage
 import com.huanchengfly.tieba.post.utils.HistoryUtil
 import com.ramcosta.composedestinations.annotation.DeepLink
@@ -89,12 +90,8 @@ fun HistoryPage(navigator: DestinationsNavigator) {
                 title = { Text(stringResource(R.string.title_history)) },
                 navigationIcon = { BackNavigationIcon(navigator::navigateUp) },
                 actions = {
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier.padding(end = 12.dp),
-                    ) {
-                        PageActionIcon(
+                    TopActionIsland(modifier = Modifier.padding(end = 12.dp)) {
+                        TopActionIslandButton(
                             icon = Icons.Rounded.Search,
                             description = stringResource(R.string.hint_history_search),
                             active = searchExpanded || query.isNotBlank(),
@@ -106,7 +103,7 @@ fun HistoryPage(navigator: DestinationsNavigator) {
                                 }
                             },
                         )
-                        PageActionIcon(
+                        TopActionIslandButton(
                             icon = Icons.Rounded.DeleteOutline,
                             description = stringResource(R.string.title_history_delete),
                             onClick = { confirming = true },

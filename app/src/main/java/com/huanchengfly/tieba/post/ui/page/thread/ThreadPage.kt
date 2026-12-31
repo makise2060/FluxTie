@@ -1343,6 +1343,13 @@ private fun ThreadPageBody(
         defaultValue = LocalContext.current.appPreferences.showHotReplyBadge,
     )
 
+    val resolvedThreadAuthorId = remember(author, firstPost, thread) {
+        author?.get { id }?.takeIf { it > 0L }
+            ?: firstPost?.get { this.author?.id?.takeIf { id -> id > 0L } ?: author_id }?.takeIf { it > 0L }
+            ?: thread?.get { this.author?.id?.takeIf { id -> id > 0L } ?: authorId }?.takeIf { it > 0L }
+            ?: 0L
+    }
+
     @Composable
     fun PostCard(
         item: ImmutableHolder<Post>,
@@ -1355,7 +1362,7 @@ private fun ThreadPageBody(
             postHolder = item,
             contentRenders = GalleryContent(item.get(), contentRenders),
             subPosts = subPosts,
-            threadAuthorId = author?.get { id } ?: 0L,
+            threadAuthorId = resolvedThreadAuthorId,
             levelFilterEnabled = true,
             levelFilterTarget = levelFilterTarget,
             showHotReplyBadge = showHotReplyBadge,
@@ -2730,11 +2737,16 @@ private fun ThreadFirstPostSection(
     compactCard: Boolean = false,
 ) {
     val context = LocalContext.current
+    val firstPostAuthorId = firstPost.get { author?.id?.takeIf { it > 0L } ?: author_id }
+        .takeIf { it > 0L }
+        ?: thread?.get { author?.id?.takeIf { it > 0L } ?: authorId }
+        ?: 0L
     Container(fluid = fluid) {
         Column {
             PostCard(
                 postHolder = firstPost,
                 contentRenders = contentRenders,
+                threadAuthorId = firstPostAuthorId,
                 compactCard = compactCard,
                 canDelete = { it.author_id == user.get { id } },
                 immersiveMode = isImmersiveMode,
@@ -3737,7 +3749,7 @@ fun PostCard(
                                         author.nameShow
                                     ),
                                     userLevel = author.level_id,
-                                    isLz = author.id == threadAuthorId,
+                                    isLz = post.floor == 1 || (threadAuthorId > 0L && (author.id.takeIf { it > 0L } ?: post.author_id) == threadAuthorId),
                                     bawuType = author.bawuType,
                                 )
                             },
@@ -4017,7 +4029,11 @@ fun UserNameText(
                 color = ExtendedTheme.colors.primary,
                 backgroundColor = ExtendedTheme.colors.primary.copy(alpha = 0.1f)
             ),
-            "Lz" to buildChipInlineContent(stringResource(id = R.string.tip_lz)),
+            "Lz" to buildChipInlineContent(
+                stringResource(id = R.string.tip_lz),
+                color = ExtendedTheme.colors.onPrimaryContainer,
+                backgroundColor = ExtendedTheme.colors.primaryContainer,
+            ),
         ),
         modifier = modifier
     )

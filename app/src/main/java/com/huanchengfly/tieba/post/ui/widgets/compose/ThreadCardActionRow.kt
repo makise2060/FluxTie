@@ -1,7 +1,9 @@
 package com.huanchengfly.tieba.post.ui.widgets.compose
 
+import android.content.Intent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.defaultMinSize
@@ -9,15 +11,23 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.DropdownMenu
+import androidx.compose.material.DropdownMenuItem
 import androidx.compose.material.Icon
 import androidx.compose.material.MaterialTheme
 import androidx.compose.material.Text
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.ChatBubbleOutline
+import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.FavoriteBorder
 import androidx.compose.material.icons.rounded.Forum
+import androidx.compose.material.icons.rounded.Image
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -31,6 +41,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.huanchengfly.tieba.post.R
 import com.huanchengfly.tieba.post.ui.common.theme.compose.ExtendedTheme
+import com.huanchengfly.tieba.post.ui.page.thread.ThreadShareDialog
+import com.huanchengfly.tieba.post.ui.page.thread.ThreadToolDocument
+import com.huanchengfly.tieba.post.ui.page.thread.threadShareUrl
 import com.huanchengfly.tieba.post.utils.FollowedForumsCache
 import com.huanchengfly.tieba.post.utils.StringUtil.getShortNumString
 import com.huanchengfly.tieba.post.utils.TiebaUtil
@@ -48,8 +61,23 @@ internal fun ThreadCardActionRow(
     onAgree: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
     forumAvatar: String? = null,
+    shareTitle: String = "",
+    shareDocumentProvider: (() -> ThreadToolDocument)? = null,
 ) {
     val context = LocalContext.current
+    var shareMenuExpanded by remember(threadId) { mutableStateOf(false) }
+    var sharePosterDocument by remember(threadId) { mutableStateOf<ThreadToolDocument?>(null) }
+
+    sharePosterDocument?.let { document ->
+        ThreadShareDialog(
+            document = document,
+            onDismiss = { sharePosterDocument = null },
+            onShare = { intent ->
+                context.startActivity(Intent.createChooser(intent, context.getString(R.string.title_share_pic)))
+            },
+        )
+    }
+
     BoxWithConstraints(modifier.fillMaxWidth()) {
         val showCounts = maxWidth >= 272.dp && LocalDensity.current.fontScale < 1.35f
         Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -88,8 +116,63 @@ internal fun ThreadCardActionRow(
                 }
             }
             if (threadId > 0) {
-                SmallThreadAction(Icons.Rounded.Share, stringResource(R.string.title_share), shareCount, showCounts) {
-                    TiebaUtil.shareText(context, "https://tieba.baidu.com/p/$threadId")
+                Box {
+                    SmallThreadAction(Icons.Rounded.Share, stringResource(R.string.title_share), shareCount, showCounts) {
+                        shareMenuExpanded = true
+                    }
+                    DropdownMenu(
+                        expanded = shareMenuExpanded,
+                        onDismissRequest = { shareMenuExpanded = false },
+                    ) {
+                        DropdownMenuItem(
+                            onClick = {
+                                shareMenuExpanded = false
+                                TiebaUtil.shareText(
+                                    context,
+                                    threadShareUrl(threadId),
+                                    shareTitle.takeIf { it.isNotBlank() },
+                                )
+                            }
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            ) {
+                                Icon(Icons.Rounded.Share, null, Modifier.size(18.dp), tint = ExtendedTheme.colors.text)
+                                Text(stringResource(R.string.thread_actions_share_link), color = ExtendedTheme.colors.text)
+                            }
+                        }
+                        if (shareDocumentProvider != null) {
+                            DropdownMenuItem(
+                                onClick = {
+                                    shareMenuExpanded = false
+                                    sharePosterDocument = shareDocumentProvider()
+                                }
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                ) {
+                                    Icon(Icons.Rounded.Image, null, Modifier.size(18.dp), tint = ExtendedTheme.colors.text)
+                                    Text(stringResource(R.string.title_share_pic), color = ExtendedTheme.colors.text)
+                                }
+                            }
+                        }
+                        DropdownMenuItem(
+                            onClick = {
+                                shareMenuExpanded = false
+                                TiebaUtil.copyText(context, threadShareUrl(threadId))
+                            }
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            ) {
+                                Icon(Icons.Rounded.ContentCopy, null, Modifier.size(18.dp), tint = ExtendedTheme.colors.text)
+                                Text(stringResource(R.string.title_copy_link), color = ExtendedTheme.colors.text)
+                            }
+                        }
+                    }
                 }
             }
             if (onReply != null) {

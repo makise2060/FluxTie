@@ -122,6 +122,10 @@ import com.huanchengfly.tieba.post.ui.common.theme.compose.ExtendedTheme
 import com.huanchengfly.tieba.post.ui.common.windowsizeclass.WindowWidthSizeClass
 import com.huanchengfly.tieba.post.ui.page.main.adaptive.LocalFeedCardGridMode
 import com.huanchengfly.tieba.post.ui.page.photoview.PhotoViewActivity
+import com.huanchengfly.tieba.post.ui.page.thread.ThreadToolDocument
+import com.huanchengfly.tieba.post.ui.page.thread.ThreadToolImage
+import com.huanchengfly.tieba.post.ui.page.thread.ThreadToolPost
+import com.huanchengfly.tieba.post.ui.page.thread.ThreadToolRichContent
 import com.huanchengfly.tieba.post.ui.utils.getPhotoViewData
 import com.huanchengfly.tieba.post.ui.widgets.compose.video.DefaultVideoPlayerController
 import com.huanchengfly.tieba.post.ui.widgets.compose.video.OnFullScreenModeChangedListener
@@ -1065,10 +1069,12 @@ fun FeedCard(
             val forumName = nameFromThread.ifBlank { matchingForum?.name.orEmpty() }
             val forumForClick = forum?.takeIf { it.name.isNotBlank() }
                 ?: matchingForum ?: SimpleForum(id = idFromThread, name = forumName)
+            val context = LocalContext.current
+            val resolvedForumAvatar = forum?.avatar.orEmpty().ifBlank { matchingForum?.avatar.orEmpty() }
             ThreadCardActionRow(
                 threadId = item.get { threadId },
                 forumName = forumName,
-                forumAvatar = forum?.avatar.orEmpty().ifBlank { matchingForum?.avatar.orEmpty() },
+                forumAvatar = resolvedForumAvatar,
                 onForumClick = { onClickForum(forumForClick) },
                 shareCount = item.get { shareNum }.toLong(),
                 replyCount = item.get { replyNum }.toLong(),
@@ -1076,6 +1082,26 @@ fun FeedCard(
                 agreeCount = item.get { agreeNum }.toLong(),
                 agreed = item.get { agree?.hasAgree == 1 },
                 onAgree = if (item.get { firstPostId } > 0) ({ onAgree(item.get()) }) else null,
+                shareTitle = item.get { title },
+                shareDocumentProvider = {
+                    val t = item.get()
+                    val bodyText = t.abstractText.trim()
+                    val images = t.media.mapNotNull { m ->
+                        val url = ImageUtil.getUrl(context, true, m.originPic, m.bigPic, m.dynamicPic, m.srcPic)
+                        url.takeIf { it.isNotBlank() }?.let { ThreadToolImage(url = it) }
+                    }
+                    buildFeedShareDocument(
+                        threadId = t.threadId,
+                        title = t.title,
+                        forumName = forumName,
+                        forumAvatar = resolvedForumAvatar,
+                        authorId = t.author?.id ?: t.authorId,
+                        authorName = t.author?.let { it.nameShow.ifBlank { it.name } }.orEmpty(),
+                        createTime = t.createTime.toLong(),
+                        bodyText = bodyText,
+                        images = images,
+                    )
+                },
             )
         },
         onClick = { onClick(item.get()) },
@@ -1138,10 +1164,11 @@ fun FeedCard(
         },
         action = {
             val thread = item.get { threadInfo }
+            val resolvedForumAvatar = thread.avatar.ifBlank { forumAvatar.orEmpty() }
             ThreadCardActionRow(
                 threadId = thread.threadId,
                 forumName = thread.forumName,
-                forumAvatar = thread.avatar.ifBlank { forumAvatar.orEmpty() },
+                forumAvatar = resolvedForumAvatar,
                 onForumClick = { onClickForum(thread.forumName) },
                 shareCount = thread.shareNum,
                 replyCount = thread.replyNum.toLong(),
@@ -1149,6 +1176,24 @@ fun FeedCard(
                 agreeCount = thread.agreeNum.toLong(),
                 agreed = thread.agree.hasAgree == 1,
                 onAgree = if (thread.firstPostId > 0) ({ onAgree(item.get()) }) else null,
+                shareTitle = thread.title.orEmpty(),
+                shareDocumentProvider = {
+                    val images = thread.media.mapNotNull { m ->
+                        val url = m.waterPic.ifBlank { m.bigPic }.ifBlank { m.smallPic }
+                        url.takeIf { it.isNotBlank() }?.let { ThreadToolImage(url = it) }
+                    }
+                    buildFeedShareDocument(
+                        threadId = thread.threadId,
+                        title = thread.title.orEmpty(),
+                        forumName = thread.forumName,
+                        forumAvatar = resolvedForumAvatar,
+                        authorId = thread.userId,
+                        authorName = thread.author.showNickName.orEmpty().ifBlank { thread.author.name.orEmpty() },
+                        createTime = thread.createTime,
+                        bodyText = thread.abstractText.trim(),
+                        images = images,
+                    )
+                },
             )
         },
         onClick = { onClick(item.get()) },
@@ -1210,6 +1255,7 @@ fun FeedCard(
 
         },
         action = {
+            val context = LocalContext.current
             ThreadCardActionRow(
                 threadId = item.get { thread_id },
                 forumName = item.get { forum_name },
@@ -1220,12 +1266,70 @@ fun FeedCard(
                 agreeCount = item.get { agree_num }.toLong(),
                 agreed = item.get { agree?.hasAgree == 1 },
                 onAgree = if (item.get { post_id } > 0) ({ onAgree(item.get()) }) else null,
+                shareTitle = item.get { title },
+                shareDocumentProvider = {
+                    val p = item.get()
+                    val images = p.media.mapNotNull { m ->
+                        val url = ImageUtil.getUrl(context, true, m.originPic, m.bigPic, m.dynamicPic, m.srcPic)
+                        url.takeIf { it.isNotBlank() }?.let { ThreadToolImage(url = it) }
+                    }
+                    buildFeedShareDocument(
+                        threadId = p.thread_id,
+                        title = p.title,
+                        forumName = p.forum_name,
+                        forumAvatar = "",
+                        authorId = p.user_id,
+                        authorName = p.name_show.ifBlank { p.user_name },
+                        createTime = p.create_time.toLong(),
+                        bodyText = p.abstractText.trim(),
+                        images = images,
+                    )
+                },
             )
         },
         onClick = { onClick(item.get()) },
         modifier = modifier,
     )
 }
+
+private fun buildFeedShareDocument(
+    threadId: Long,
+    title: String,
+    forumName: String,
+    forumAvatar: String,
+    authorId: Long,
+    authorName: String,
+    createTime: Long,
+    bodyText: String,
+    images: List<ThreadToolImage>,
+): ThreadToolDocument = ThreadToolDocument(
+    threadId = threadId,
+    title = title,
+    forumName = forumName,
+    threadAuthorId = authorId,
+    threadAuthorName = authorName,
+    seeLz = false,
+    firstPost = ThreadToolPost(
+        postId = 0L,
+        floor = 1,
+        authorId = authorId,
+        authorName = authorName,
+        timeSeconds = createTime,
+        content = ThreadToolRichContent(
+            plainText = bodyText,
+            markdown = bodyText,
+            images = images,
+        ),
+        agreeCount = 0L,
+        serverHot = false,
+        serverTopAgree = false,
+        serverWonderful = false,
+        subPosts = emptyList(),
+        isFirstPost = true,
+    ),
+    replies = emptyList(),
+    forumAvatar = forumAvatar,
+)
 
 @Composable
 private fun ActionBtnPlaceholder(

@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -425,53 +426,96 @@ fun HotPage(viewModel: HotViewModel = hiltViewModel()) {
                     item(key = "thread-metrics", span = StaggeredGridItemSpan.FullLine) {
                         RankFilterPills(ThreadMetric.entries, threadMetric, ThreadMetric::label) { threadMetric = it }
                     }
+                    val threadsLoadingEmpty = threads.items.isEmpty() && !threads.failed && (threads.loading || !threads.requested)
                     val visibleHotThreads = threads.items.take(if (expandThreads) threads.items.size else gridVisibleDefault)
                     val threadRows = visibleHotThreads.chunked(columns)
-                    threadRows.forEachIndexed { rowIdx, rowThreads ->
-                        item(
-                            key = "thread-row-${threadMetric.code}-$rowIdx-${rowThreads.first().id}",
-                            span = StaggeredGridItemSpan.FullLine,
+                    val defaultGridRows = (gridVisibleDefault + columns - 1) / columns
+                    if (threadsLoadingEmpty) {
+                        items(
+                            count = defaultGridRows,
+                            key = { rowIdx -> "thread-row-$rowIdx" },
+                            span = { StaggeredGridItemSpan.FullLine },
                         ) {
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .height(IntrinsicSize.Min)
-                                    .animateItem(),
+                                    .height(IntrinsicSize.Min),
                                 horizontalArrangement = Arrangement.spacedBy(12.dp),
                             ) {
-                                rowThreads.forEach { thread ->
-                                    val agreed = authenticatedState.agreements[thread.id] ?: thread.agreed
-                                    val likes = thread.likes?.let { count ->
-                                        (count + (if (agreed == thread.agreed) 0 else if (agreed) 1 else -1)).coerceAtLeast(0)
-                                    }
-                                    val topic = topics.items.firstOrNull { it.get { topic_id } == thread.topicId }?.get()
-                                    val isRead = thread.id in LocalReadThreadIds.current
+                                repeat(columns) {
                                     Box(modifier = Modifier.weight(1f).fillMaxHeight()) {
-                                        HotThreadCompactRow(
-                                            thread = thread,
-                                            topicName = topic?.topic_name,
-                                            agreed = agreed,
-                                            likes = likes,
-                                            isRead = isRead,
-                                            inGrid = true,
-                                            onOpenThread = { openFeedThread(thread.id, null, null, false) },
-                                            onOpenForum = { navigator.navigate(ForumPageDestination(thread.forumName)) },
-                                            onOpenTopic = topic?.let { t -> { navigator.navigate(TopicDetailPageDestination(t.topic_id, t.topic_name)) } },
-                                            onAgree = if (thread.firstPostId <= 0) null else ({
-                                                if (account == null) promptLogin() else viewModel.agree(thread)
-                                            }),
-                                        )
+                                        HotThreadSkeletonRow(inGrid = true)
                                     }
                                 }
-                                repeat(columns - rowThreads.size) {
-                                    Spacer(modifier = Modifier.weight(1f))
+                            }
+                        }
+                    } else if (threads.failed && threads.items.isEmpty()) {
+                        item(key = "thread-status", span = StaggeredGridItemSpan.FullLine) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Text(
+                                    text = stringResource(R.string.tip_load_failed_retry),
+                                    fontSize = 13.sp,
+                                    color = colors.textSecondary,
+                                    modifier = Modifier.weight(1f),
+                                )
+                                TextButton(onClick = { viewModel.threads(threadMetric, refresh = true) }) {
+                                    Text(stringResource(R.string.button_retry))
+                                }
+                            }
+                        }
+                    } else {
+                        threadRows.forEachIndexed { rowIdx, rowThreads ->
+                            item(
+                                key = "thread-row-$rowIdx",
+                                span = StaggeredGridItemSpan.FullLine,
+                            ) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(IntrinsicSize.Min),
+                                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                ) {
+                                    rowThreads.forEach { thread ->
+                                        val agreed = authenticatedState.agreements[thread.id] ?: thread.agreed
+                                        val likes = thread.likes?.let { count ->
+                                            (count + (if (agreed == thread.agreed) 0 else if (agreed) 1 else -1)).coerceAtLeast(0)
+                                        }
+                                        val topic = topics.items.firstOrNull { it.get { topic_id } == thread.topicId }?.get()
+                                        val isRead = thread.id in LocalReadThreadIds.current
+                                        Box(modifier = Modifier.weight(1f).fillMaxHeight()) {
+                                            HotThreadCompactRow(
+                                                thread = thread,
+                                                topicName = topic?.topic_name,
+                                                agreed = agreed,
+                                                likes = likes,
+                                                isRead = isRead,
+                                                inGrid = true,
+                                                onOpenThread = { openFeedThread(thread.id, null, null, false) },
+                                                onOpenForum = { navigator.navigate(ForumPageDestination(thread.forumName)) },
+                                                onOpenTopic = topic?.let { t -> { navigator.navigate(TopicDetailPageDestination(t.topic_id, t.topic_name)) } },
+                                                onAgree = if (thread.firstPostId <= 0) null else ({
+                                                    if (account == null) promptLogin() else viewModel.agree(thread)
+                                                }),
+                                            )
+                                        }
+                                    }
+                                    repeat(columns - rowThreads.size) {
+                                        Spacer(modifier = Modifier.weight(1f))
+                                    }
                                 }
                             }
                         }
                     }
-                    if (threads.items.size > gridVisibleDefault) {
+                    if (threadsLoadingEmpty || threads.items.size > gridVisibleDefault) {
                         item(key = "thread-expand", span = StaggeredGridItemSpan.FullLine) {
-                            RankExpand(expandThreads) { expandThreads = !expandThreads }
+                            if (threadsLoadingEmpty) {
+                                Spacer(modifier = Modifier.fillMaxWidth().height(32.dp))
+                            } else {
+                                RankExpand(expandThreads) { expandThreads = !expandThreads }
+                            }
                         }
                     }
                     item(key = "forum-heading", span = StaggeredGridItemSpan.FullLine) {
@@ -480,41 +524,83 @@ fun HotPage(viewModel: HotViewModel = hiltViewModel()) {
                     item(key = "forum-metrics", span = StaggeredGridItemSpan.FullLine) {
                         RankFilterPills(ForumMetric.entries, forumMetric, ForumMetric::label) { forumMetric = it }
                     }
+                    val forumsLoadingEmpty = forums.items.isEmpty() && !forums.failed && (forums.loading || !forums.requested)
                     val visibleHotForums = forums.items.take(if (expandForums) forums.items.size else gridVisibleDefault)
                     val forumRows = visibleHotForums.chunked(columns)
-                    forumRows.forEachIndexed { rowIdx, rowForums ->
-                        item(
-                            key = "forum-row-${forumMetric.code}-$rowIdx-${rowForums.first().id}",
-                            span = StaggeredGridItemSpan.FullLine,
+                    if (forumsLoadingEmpty) {
+                        items(
+                            count = defaultGridRows,
+                            key = { rowIdx -> "forum-row-$rowIdx" },
+                            span = { StaggeredGridItemSpan.FullLine },
                         ) {
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .height(IntrinsicSize.Min)
-                                    .animateItem(),
+                                    .height(IntrinsicSize.Min),
                                 horizontalArrangement = Arrangement.spacedBy(12.dp),
                             ) {
-                                rowForums.forEach { forum ->
-                                    val followed = authenticatedState.follows[forum.id] ?: forum.followed
+                                repeat(columns) {
                                     Box(modifier = Modifier.weight(1f).fillMaxHeight()) {
-                                        HotForumCompactRow(
-                                            forum = forum,
-                                            followed = followed,
-                                            inGrid = true,
-                                            onOpenForum = { navigator.navigate(ForumPageDestination(forum.name)) },
-                                            onToggleFollow = { if (account == null) promptLogin() else viewModel.follow(forum, account.tbs) },
-                                        )
+                                        HotForumSkeletonRow(inGrid = true)
                                     }
                                 }
-                                repeat(columns - rowForums.size) {
-                                    Spacer(modifier = Modifier.weight(1f))
+                            }
+                        }
+                    } else if (forums.failed && forums.items.isEmpty()) {
+                        item(key = "forum-status", span = StaggeredGridItemSpan.FullLine) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Text(
+                                    text = stringResource(R.string.tip_load_failed_retry),
+                                    fontSize = 13.sp,
+                                    color = colors.textSecondary,
+                                    modifier = Modifier.weight(1f),
+                                )
+                                TextButton(onClick = { viewModel.forums(forumMetric, refresh = true) }) {
+                                    Text(stringResource(R.string.button_retry))
+                                }
+                            }
+                        }
+                    } else {
+                        forumRows.forEachIndexed { rowIdx, rowForums ->
+                            item(
+                                key = "forum-row-$rowIdx",
+                                span = StaggeredGridItemSpan.FullLine,
+                            ) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(IntrinsicSize.Min),
+                                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                ) {
+                                    rowForums.forEach { forum ->
+                                        val followed = authenticatedState.follows[forum.id] ?: forum.followed
+                                        Box(modifier = Modifier.weight(1f).fillMaxHeight()) {
+                                            HotForumCompactRow(
+                                                forum = forum,
+                                                followed = followed,
+                                                inGrid = true,
+                                                onOpenForum = { navigator.navigate(ForumPageDestination(forum.name)) },
+                                                onToggleFollow = { if (account == null) promptLogin() else viewModel.follow(forum, account.tbs) },
+                                            )
+                                        }
+                                    }
+                                    repeat(columns - rowForums.size) {
+                                        Spacer(modifier = Modifier.weight(1f))
+                                    }
                                 }
                             }
                         }
                     }
-                    if (forums.items.size > gridVisibleDefault) {
+                    if (forumsLoadingEmpty || forums.items.size > gridVisibleDefault) {
                         item(key = "forum-expand", span = StaggeredGridItemSpan.FullLine) {
-                            RankExpand(expandForums) { expandForums = !expandForums }
+                            if (forumsLoadingEmpty) {
+                                Spacer(modifier = Modifier.fillMaxWidth().height(32.dp))
+                            } else {
+                                RankExpand(expandForums) { expandForums = !expandForums }
+                            }
                         }
                     }
                 }
@@ -703,7 +789,7 @@ private fun HotForumCompactRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .then(if (inGrid) Modifier else Modifier.padding(horizontal = 12.dp))
+            .then(if (inGrid) Modifier.heightIn(min = 60.dp) else Modifier.padding(horizontal = 12.dp))
             .clip(shape)
             .background(hotCardSurface())
             .then(
@@ -901,16 +987,21 @@ private fun LazyListScope.rankStatus(
 }
 
 @Composable
-private fun HotThreadSkeletonRow() {
+private fun HotThreadSkeletonRow(inGrid: Boolean = false) {
     val colors = ExtendedTheme.colors
     val placeholder = colors.floorCard
+    val shape = RoundedCornerShape(if (inGrid) 16.dp else 14.dp)
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 12.dp)
-            .clip(RoundedCornerShape(14.dp))
+            .then(if (inGrid) Modifier.heightIn(min = 84.dp) else Modifier.padding(horizontal = 12.dp))
+            .clip(shape)
             .background(hotCardSurface())
-            .padding(horizontal = 11.dp, vertical = 10.dp),
+            .then(
+                if (inGrid) Modifier.border(0.5.dp, colors.divider.copy(alpha = 0.55f), shape)
+                else Modifier
+            )
+            .padding(horizontal = if (inGrid) 13.dp else 11.dp, vertical = if (inGrid) 11.dp else 10.dp),
         horizontalArrangement = Arrangement.spacedBy(9.dp),
         verticalAlignment = Alignment.Top,
     ) {
@@ -950,16 +1041,21 @@ private fun HotThreadSkeletonRow() {
 }
 
 @Composable
-private fun HotForumSkeletonRow() {
+private fun HotForumSkeletonRow(inGrid: Boolean = false) {
     val colors = ExtendedTheme.colors
     val placeholder = colors.floorCard
+    val shape = RoundedCornerShape(if (inGrid) 16.dp else 14.dp)
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 12.dp)
-            .clip(RoundedCornerShape(14.dp))
+            .then(if (inGrid) Modifier.heightIn(min = 60.dp) else Modifier.padding(horizontal = 12.dp))
+            .clip(shape)
             .background(hotCardSurface())
-            .padding(horizontal = 11.dp, vertical = 9.dp),
+            .then(
+                if (inGrid) Modifier.border(0.5.dp, colors.divider.copy(alpha = 0.55f), shape)
+                else Modifier
+            )
+            .padding(horizontal = if (inGrid) 13.dp else 11.dp, vertical = if (inGrid) 11.dp else 9.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(9.dp),
     ) {

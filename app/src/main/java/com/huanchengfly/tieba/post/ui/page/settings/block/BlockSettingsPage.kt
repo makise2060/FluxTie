@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -28,6 +29,7 @@ import com.huanchengfly.tieba.post.R
 import com.huanchengfly.tieba.post.ui.common.REPLY_LEVEL_KEY
 import com.huanchengfly.tieba.post.ui.common.replyLevelChoices
 import com.huanchengfly.tieba.post.ui.page.destinations.BlockListPageDestination
+import com.huanchengfly.tieba.post.ui.page.main.adaptive.LocalInSplitDetailPane
 import com.huanchengfly.tieba.post.ui.page.settings.components.AppearanceCard
 import com.huanchengfly.tieba.post.ui.page.settings.components.CardDivider
 import com.huanchengfly.tieba.post.ui.page.settings.components.ListSettingRow
@@ -51,19 +53,22 @@ fun BlockSettingsPage(
     navigator: DestinationsNavigator,
     anchor: String = "",
 ) {
+    val inSplitDetail = LocalInSplitDetailPane.current
     MyScaffold(
         backgroundColor = Color.Transparent,
         topBar = {
-            TitleCentredToolbar(
-                title = {
-                    Text(
-                        text = stringResource(R.string.settings_group_block),
-                        fontWeight = FontWeight.Bold,
-                        style = MaterialTheme.typography.h6,
-                    )
-                },
-                navigationIcon = { BackNavigationIcon(onBackPressed = { navigator.navigateUp() }) },
-            )
+            if (!inSplitDetail) {
+                TitleCentredToolbar(
+                    title = {
+                        Text(
+                            text = stringResource(R.string.settings_group_block),
+                            fontWeight = FontWeight.Bold,
+                            style = MaterialTheme.typography.h6,
+                        )
+                    },
+                    navigationIcon = { BackNavigationIcon(onBackPressed = { navigator.navigateUp() }) },
+                )
+            }
         },
     ) { paddingValues ->
         val listState = rememberLazyListState()
@@ -71,7 +76,10 @@ fun BlockSettingsPage(
             listState.scrollToAnchor(anchor, blockSettingsItemKeys)
         }
         Box(
-            modifier = Modifier.fillMaxSize().padding(paddingValues),
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(paddingValues)
+                .then(if (inSplitDetail) Modifier.statusBarsPadding() else Modifier),
             contentAlignment = Alignment.TopCenter,
         ) {
             LazyColumn(

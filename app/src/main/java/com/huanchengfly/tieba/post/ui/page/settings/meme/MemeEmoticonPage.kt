@@ -6,10 +6,15 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
@@ -47,14 +52,16 @@ import com.huanchengfly.tieba.post.ui.common.anim.LocalReducedMotion
 import com.huanchengfly.tieba.post.ui.common.theme.compose.ExtendedTheme
 import com.huanchengfly.tieba.post.ui.page.destinations.LocalStickerPageDestination
 import com.huanchengfly.tieba.post.ui.page.destinations.LoginPageDestination
+import com.huanchengfly.tieba.post.ui.page.main.adaptive.LocalInSplitDetailPane
 import com.huanchengfly.tieba.post.ui.page.settings.components.settingsListContentPadding
 import com.huanchengfly.tieba.post.ui.widgets.compose.BackNavigationIcon
 import com.huanchengfly.tieba.post.ui.widgets.compose.ConfirmDialog
 import com.huanchengfly.tieba.post.ui.widgets.compose.EmptyState
 import com.huanchengfly.tieba.post.ui.widgets.compose.MyScaffold
-import com.huanchengfly.tieba.post.ui.widgets.compose.PageActionIcon
 import com.huanchengfly.tieba.post.ui.widgets.compose.PageSegments
 import com.huanchengfly.tieba.post.ui.widgets.compose.TitleCentredToolbar
+import com.huanchengfly.tieba.post.ui.widgets.compose.TopActionIsland
+import com.huanchengfly.tieba.post.ui.widgets.compose.TopActionIslandButton
 import com.huanchengfly.tieba.post.ui.widgets.compose.rememberDialogState
 import com.huanchengfly.tieba.post.ui.widgets.compose.selectPage
 import com.huanchengfly.tieba.post.ui.widgets.compose.states.StateScreen
@@ -115,61 +122,111 @@ fun MemeEmoticonPage(
         Text(text = stringResource(id = R.string.tip_delete_meme))
     }
 
+    val inSplitDetail = LocalInSplitDetailPane.current
+    val memeActionsIsland: @Composable (Modifier) -> Unit = { islandModifier ->
+        TopActionIsland(modifier = islandModifier) {
+            TopActionIslandButton(
+                icon = Icons.Rounded.PhotoLibrary,
+                description = stringResource(R.string.local_sticker_title),
+                onClick = { navigator.navigate(LocalStickerPageDestination) },
+            )
+            if (isLoggedIn) {
+                if (isSyncing) {
+                    Box(
+                        modifier = Modifier.size(36.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(18.dp),
+                            strokeWidth = 2.dp,
+                            color = ExtendedTheme.colors.primary,
+                        )
+                    }
+                } else {
+                    TopActionIslandButton(
+                        icon = Icons.Rounded.Refresh,
+                        description = stringResource(id = R.string.desc_sync),
+                        onClick = { viewModel.send(MemeEmoticonUiIntent.Sync) },
+                    )
+                }
+            }
+        }
+    }
+
     MyScaffold(
         backgroundColor = Color.Transparent,
         topBar = {
-            TitleCentredToolbar(
-                title = {
-                    Text(
-                        text = stringResource(id = R.string.title_meme_emoticon),
-                        fontWeight = FontWeight.Bold,
-                        style = MaterialTheme.typography.h6
-                    )
-                },
-                navigationIcon = {
-                    BackNavigationIcon(onBackPressed = { navigator.navigateUp() })
-                },
-                actions = {
-                    PageActionIcon(Icons.Rounded.PhotoLibrary, stringResource(R.string.local_sticker_title), { navigator.navigate(LocalStickerPageDestination) })
-                    if (isLoggedIn) {
-                        if (isSyncing) {
-                            CircularProgressIndicator(
-                                modifier = Modifier
-                                    .padding(end = 16.dp)
-                                    .size(20.dp),
-                                strokeWidth = 2.dp,
-                                color = ExtendedTheme.colors.primary
-                            )
-                        } else {
-                            IconButton(onClick = { viewModel.send(MemeEmoticonUiIntent.Sync) }) {
-                                Icon(
-                                    imageVector = Icons.Rounded.Refresh,
-                                    contentDescription = stringResource(id = R.string.desc_sync)
-                                )
-                            }
-                        }
+            if (!inSplitDetail) {
+                TitleCentredToolbar(
+                    title = {
+                        Text(
+                            text = stringResource(id = R.string.title_meme_emoticon),
+                            fontWeight = FontWeight.Bold,
+                            style = MaterialTheme.typography.h6
+                        )
+                    },
+                    navigationIcon = {
+                        BackNavigationIcon(onBackPressed = { navigator.navigateUp() })
+                    },
+                    actions = {
+                        memeActionsIsland(Modifier.padding(end = 12.dp))
                     }
-                }
-            )
+                )
+            }
         }
     ) { paddingValues ->
         Column(
             modifier = Modifier
                 .padding(paddingValues)
+                .then(if (inSplitDetail) Modifier.statusBarsPadding() else Modifier)
                 .fillMaxSize()
         ) {
             if (!isLoggedIn) {
+                if (inSplitDetail) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 10.dp),
+                        horizontalArrangement = Arrangement.End,
+                    ) {
+                        memeActionsIsland(Modifier)
+                    }
+                }
                 MemeSignedOut(onLogin = { navigator.navigate(LoginPageDestination) }, onLocalStickers = { navigator.navigate(LocalStickerPageDestination) })
             } else {
                 val coroutineScope = rememberCoroutineScope()
                 val pagerState = rememberPagerState { 2 }
-                PageSegments(
-                    labels = persistentListOf(stringResource(R.string.title_meme_collect), stringResource(R.string.title_meme_diy)),
-                    selectedIndex = pagerState.currentPage,
-                    onSelect = { index -> coroutineScope.launch { pagerState.selectPage(index, reducedMotion) } },
-                    pagerState = pagerState,
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-                )
+                if (inSplitDetail) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        Box(
+                            modifier = Modifier.weight(1f),
+                            contentAlignment = Alignment.CenterStart,
+                        ) {
+                            PageSegments(
+                                labels = persistentListOf(stringResource(R.string.title_meme_collect), stringResource(R.string.title_meme_diy)),
+                                selectedIndex = pagerState.currentPage,
+                                onSelect = { index -> coroutineScope.launch { pagerState.selectPage(index, reducedMotion) } },
+                                pagerState = pagerState,
+                                modifier = Modifier.widthIn(max = 360.dp).fillMaxWidth(),
+                            )
+                        }
+                        memeActionsIsland(Modifier)
+                    }
+                } else {
+                    PageSegments(
+                        labels = persistentListOf(stringResource(R.string.title_meme_collect), stringResource(R.string.title_meme_diy)),
+                        selectedIndex = pagerState.currentPage,
+                        onSelect = { index -> coroutineScope.launch { pagerState.selectPage(index, reducedMotion) } },
+                        pagerState = pagerState,
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                    )
+                }
                 HorizontalPager(
                     state = pagerState,
                     modifier = Modifier.weight(1f),

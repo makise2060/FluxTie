@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
@@ -37,19 +38,25 @@ internal fun SettingsDetailPage(
     MyScaffold(
         backgroundColor = Color.Transparent,
         topBar = {
-            TitleCentredToolbar(
-                title = {
-                    Text(stringResource(title))
-                },
-                navigationIcon = {
-                    if (!inSplitDetail) {
+            if (!inSplitDetail) {
+                TitleCentredToolbar(
+                    title = {
+                        Text(stringResource(title))
+                    },
+                    navigationIcon = {
                         BackNavigationIcon(onBackPressed = { navigator.navigateUp() })
-                    }
-                },
-            )
+                    },
+                )
+            }
         },
     ) { padding ->
-        Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.TopCenter) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(padding)
+                .then(if (inSplitDetail) Modifier.statusBarsPadding() else Modifier),
+            contentAlignment = Alignment.TopCenter,
+        ) {
             LazyColumn(
                 modifier = Modifier.widthIn(max = 600.dp).fillMaxWidth(),
                 state = state,

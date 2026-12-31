@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.ui.Alignment
 import com.huanchengfly.tieba.post.ui.page.main.adaptive.ContentWidth
@@ -75,14 +76,14 @@ fun OKSignSettingsPage(
     MyScaffold(
         backgroundColor = Color.Transparent,
         topBar = {
-            TitleCentredToolbar(
-                title = stringResource(id = R.string.settings_sign_entry_title),
-                navigationIcon = {
-                    if (!inSplitDetail) {
+            if (!inSplitDetail) {
+                TitleCentredToolbar(
+                    title = stringResource(id = R.string.settings_sign_entry_title),
+                    navigationIcon = {
                         BackNavigationIcon(onBackPressed = { navigator.navigateUp() })
                     }
-                }
-            )
+                )
+            }
         },
     ) { paddingValues ->
         val context = LocalContext.current
@@ -95,7 +96,8 @@ fun OKSignSettingsPage(
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(paddingValues),
+                .padding(paddingValues)
+                .then(if (inSplitDetail) Modifier.statusBarsPadding() else Modifier),
             contentAlignment = Alignment.TopCenter,
         ) {
             LazyColumn(

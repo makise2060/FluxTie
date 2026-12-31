@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -34,6 +35,7 @@ import androidx.compose.ui.unit.dp
 import com.huanchengfly.tieba.post.R
 import com.huanchengfly.tieba.post.toastShort
 import com.huanchengfly.tieba.post.ui.common.theme.compose.ExtendedTheme
+import com.huanchengfly.tieba.post.ui.page.main.adaptive.LocalInSplitDetailPane
 import com.huanchengfly.tieba.post.ui.page.settings.components.AppearanceCard
 import com.huanchengfly.tieba.post.ui.page.settings.components.SectionLabel
 import com.huanchengfly.tieba.post.ui.page.settings.components.SwitchSettingRow
@@ -95,13 +97,25 @@ internal fun PrivacyWelcome(onExit: () -> Unit) {
 @Destination
 @Composable
 fun PrivacyGuidePage(navigator: DestinationsNavigator) {
-    MyScaffold(topBar = {
-        TitleCentredToolbar(
-            title = { Text(stringResource(R.string.privacy_guide_title), style = MaterialTheme.typography.h6) },
-            navigationIcon = { BackNavigationIcon { navigator.navigateUp() } },
-        )
-    }) { padding ->
-        Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.TopCenter) {
+    val inSplitDetail = LocalInSplitDetailPane.current
+    MyScaffold(
+        backgroundColor = androidx.compose.ui.graphics.Color.Transparent,
+        topBar = {
+            if (!inSplitDetail) {
+                TitleCentredToolbar(
+                    title = { Text(stringResource(R.string.privacy_guide_title), style = MaterialTheme.typography.h6) },
+                    navigationIcon = { BackNavigationIcon { navigator.navigateUp() } },
+                )
+            }
+        },
+    ) { padding ->
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(padding)
+                .then(if (inSplitDetail) Modifier.statusBarsPadding() else Modifier),
+            contentAlignment = Alignment.TopCenter,
+        ) {
             Column(Modifier.widthIn(max = 560.dp).fillMaxWidth().verticalScroll(rememberScrollState())) {
                 SectionLabel(stringResource(R.string.privacy_history_section))
                 AppearanceCard {

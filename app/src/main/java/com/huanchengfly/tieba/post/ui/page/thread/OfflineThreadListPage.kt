@@ -12,6 +12,11 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.lazy.staggeredgrid.LazyVerticalStaggeredGrid
+import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridCells
+import androidx.compose.foundation.lazy.staggeredgrid.items as staggeredItems
+import androidx.compose.foundation.lazy.staggeredgrid.rememberLazyStaggeredGridState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.Icon
 import androidx.compose.material.IconButton
@@ -19,6 +24,7 @@ import androidx.compose.material.MaterialTheme
 import androidx.compose.material.Text
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Delete
+import androidx.compose.material.icons.rounded.Search
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -42,13 +48,15 @@ import com.huanchengfly.tieba.post.toastShort
 import com.huanchengfly.tieba.post.ui.common.theme.compose.ExtendedTheme
 import com.huanchengfly.tieba.post.ui.page.destinations.OfflineThreadReaderPageDestination
 import androidx.compose.foundation.layout.widthIn
+import com.huanchengfly.tieba.post.ui.page.main.adaptive.AdaptiveFeedLayout
 import com.huanchengfly.tieba.post.ui.page.main.adaptive.ContentWidth
 import com.huanchengfly.tieba.post.ui.widgets.compose.BackNavigationIcon
+import com.huanchengfly.tieba.post.ui.widgets.compose.CollapsibleSearchBar
 import com.huanchengfly.tieba.post.ui.widgets.compose.ConfirmDialog
 import com.huanchengfly.tieba.post.ui.widgets.compose.EmptyIllustration
 import com.huanchengfly.tieba.post.ui.widgets.compose.EmptyState
 import com.huanchengfly.tieba.post.ui.widgets.compose.MyScaffold
-import com.huanchengfly.tieba.post.ui.widgets.compose.PageSearchField
+import com.huanchengfly.tieba.post.ui.widgets.compose.PageActionIcon
 import com.huanchengfly.tieba.post.ui.widgets.compose.TitleCentredToolbar
 import com.huanchengfly.tieba.post.ui.widgets.compose.rememberDialogState
 import com.huanchengfly.tieba.post.ui.widgets.compose.states.ThreeDotsLoading
@@ -78,6 +86,7 @@ fun OfflineThreadListPage(
     var isLoading by remember { mutableStateOf(true) }
     var deleteTarget by remember { mutableStateOf<OfflineThreadSnapshot?>(null) }
     var query by rememberSaveable(ownerKey) { mutableStateOf("") }
+    var searchExpanded by rememberSaveable(ownerKey) { mutableStateOf(false) }
     val visibleSnapshots = remember(snapshots, query) { snapshots.filter { matchesOfflineThread(it, query) } }
 
     LaunchedEffect(ownerKey) {
@@ -131,77 +140,152 @@ fun OfflineThreadListPage(
                 navigationIcon = {
                     BackNavigationIcon(onBackPressed = { navigator.navigateUp() })
                 },
+                actions = {
+                    if (snapshots.isNotEmpty() || query.isNotBlank()) {
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.padding(end = 12.dp),
+                        ) {
+                            PageActionIcon(
+                                icon = Icons.Rounded.Search,
+                                description = stringResource(R.string.personal_offline_search),
+                                active = searchExpanded || query.isNotBlank(),
+                                onClick = {
+                                    if (searchExpanded && query.isBlank()) {
+                                        searchExpanded = false
+                                    } else {
+                                        searchExpanded = !searchExpanded
+                                    }
+                                },
+                            )
+                        }
+                    }
+                },
             )
         },
     ) { paddingValues ->
-        Box(
+        val lazyListState = rememberLazyListState()
+        val staggeredGridState = rememberLazyStaggeredGridState()
+        Column(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(paddingValues),
-            contentAlignment = Alignment.TopCenter,
+            horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Column(
-                Modifier
-                    .widthIn(max = ContentWidth.FeedSingle)
-                    .fillMaxSize()
-            ) {
-            if (snapshots.isNotEmpty()) PageSearchField(query, { query = it }, stringResource(R.string.personal_offline_search), Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
-        when {
-            isLoading -> {
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .weight(1f),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    ThreeDotsLoading()
-                }
-            }
-
-            visibleSnapshots.isEmpty() -> {
-                EmptyState(
-                    title = stringResource(if (query.isBlank()) R.string.offline_thread_empty_title else R.string.personal_search_empty),
-                    subtitle = stringResource(if (query.isBlank()) R.string.offline_thread_empty_subtitle else R.string.personal_search_empty_summary),
-                    illustration = EmptyIllustration.Box,
-                    scrollable = false,
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .weight(1f),
-                    actions = {
-                        if (query.isNotBlank()) com.huanchengfly.tieba.post.ui.widgets.compose.Button(onClick = { query = "" }) { Text(stringResource(R.string.button_clear)) }
+            if (snapshots.isNotEmpty() || query.isNotBlank()) {
+                CollapsibleSearchBar(
+                    expanded = searchExpanded || query.isNotBlank(),
+                    value = query,
+                    onValueChange = { query = it },
+                    placeholder = stringResource(R.string.personal_offline_search),
+                    onClose = {
+                        query = ""
+                        searchExpanded = false
                     },
                 )
             }
-
-            else -> {
-                LazyColumn(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .weight(1f),
-                    contentPadding = PaddingValues(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
-                ) {
-                    items(
-                        items = visibleSnapshots,
-                        key = { it.entryId },
-                    ) { snapshot ->
-                        OfflineThreadListItem(
-                            snapshot = snapshot,
-                            onClick = {
-                                navigator.navigate(
-                                    OfflineThreadReaderPageDestination(entryId = snapshot.entryId)
-                                )
-                            },
-                            onDelete = {
-                                deleteTarget = snapshot
-                                deleteDialogState.show()
-                            },
-                        )
+            when {
+                isLoading -> {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .weight(1f),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        ThreeDotsLoading()
                     }
                 }
+
+                visibleSnapshots.isEmpty() -> {
+                    EmptyState(
+                        title = stringResource(if (query.isBlank()) R.string.offline_thread_empty_title else R.string.personal_search_empty),
+                        subtitle = stringResource(if (query.isBlank()) R.string.offline_thread_empty_subtitle else R.string.personal_search_empty_summary),
+                        illustration = EmptyIllustration.Box,
+                        scrollable = false,
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .weight(1f),
+                        actions = {
+                            if (query.isNotBlank()) com.huanchengfly.tieba.post.ui.widgets.compose.Button(onClick = {
+                                query = ""
+                                searchExpanded = false
+                            }) { Text(stringResource(R.string.button_clear)) }
+                        },
+                    )
+                }
+
+                else -> {
+                    AdaptiveFeedLayout(
+                        lazyListState = lazyListState,
+                        staggeredGridState = staggeredGridState,
+                        modifier = Modifier.fillMaxSize().weight(1f),
+                        singleColumnContent = { activeListState ->
+                            Box(
+                                modifier = Modifier.fillMaxSize(),
+                                contentAlignment = Alignment.TopCenter,
+                            ) {
+                                LazyColumn(
+                                    state = activeListState,
+                                    modifier = Modifier
+                                        .widthIn(max = ContentWidth.FeedSingle)
+                                        .fillMaxSize(),
+                                    contentPadding = PaddingValues(16.dp),
+                                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                                ) {
+                                    items(
+                                        items = visibleSnapshots,
+                                        key = { it.entryId },
+                                    ) { snapshot ->
+                                        OfflineThreadListItem(
+                                            snapshot = snapshot,
+                                            onClick = {
+                                                navigator.navigate(
+                                                    OfflineThreadReaderPageDestination(entryId = snapshot.entryId)
+                                                )
+                                            },
+                                            onDelete = {
+                                                deleteTarget = snapshot
+                                                deleteDialogState.show()
+                                            },
+                                        )
+                                    }
+                                }
+                            }
+                        },
+                        staggeredGridContent = { columns, gridState ->
+                            LazyVerticalStaggeredGrid(
+                                columns = StaggeredGridCells.Fixed(columns),
+                                state = gridState,
+                                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                verticalItemSpacing = 12.dp,
+                                contentPadding = PaddingValues(16.dp),
+                                modifier = Modifier.fillMaxSize(),
+                            ) {
+                                staggeredItems(
+                                    items = visibleSnapshots,
+                                    key = { it.entryId },
+                                ) { snapshot ->
+                                    Box(modifier = Modifier.animateItem()) {
+                                        OfflineThreadListItem(
+                                            snapshot = snapshot,
+                                            onClick = {
+                                                navigator.navigate(
+                                                    OfflineThreadReaderPageDestination(entryId = snapshot.entryId)
+                                                )
+                                            },
+                                            onDelete = {
+                                                deleteTarget = snapshot
+                                                deleteDialogState.show()
+                                            },
+                                        )
+                                    }
+                                }
+                            }
+                        },
+                    )
+                }
             }
-        }
-        }
         }
     }
 }

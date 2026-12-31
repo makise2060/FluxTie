@@ -26,6 +26,7 @@ import androidx.compose.material.icons.rounded.BookmarkRemove
 import androidx.compose.material.icons.rounded.CreateNewFolder
 import androidx.compose.material.icons.rounded.Folder
 import androidx.compose.material.icons.rounded.NewReleases
+import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.pullrefresh.pullRefresh
 import androidx.compose.material.pullrefresh.rememberPullRefreshState
 import androidx.compose.material.rememberScaffoldState
@@ -36,6 +37,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -69,6 +71,7 @@ import com.huanchengfly.tieba.post.ui.page.main.adaptive.SplitThreadRequest
 import com.huanchengfly.tieba.post.ui.page.main.adaptive.rememberOpenSplitThreadRequest
 import com.huanchengfly.tieba.post.ui.widgets.compose.BackNavigationIcon
 import com.huanchengfly.tieba.post.ui.widgets.compose.Button
+import com.huanchengfly.tieba.post.ui.widgets.compose.CollapsibleSearchBar
 import com.huanchengfly.tieba.post.ui.widgets.compose.EmptyIllustration
 import com.huanchengfly.tieba.post.ui.widgets.compose.EmptyState
 import com.huanchengfly.tieba.post.ui.widgets.compose.ErrorTipScreen
@@ -161,6 +164,7 @@ fun ThreadStorePage(
     var showFolderManager by remember(account?.uid) { mutableStateOf(false) }
     var assignTarget by remember(account?.uid) { mutableStateOf<ThreadStoreBean.ThreadStoreInfo?>(null) }
     var pendingImport by remember(account?.uid) { mutableStateOf<FavoriteFolderData?>(null) }
+    var searchExpanded by rememberSaveable(account?.uid) { mutableStateOf(false) }
 
     viewModel.onEvent<ThreadStoreUiEvent.Delete.Failure> {
         scaffoldState.snackbarHostState.showSnackbar(
@@ -244,9 +248,31 @@ fun ThreadStorePage(
                     BackNavigationIcon(onBackPressed = { navigator.navigateUp() })
                 },
                 actions = {
-                    if (account != null) PageActionIcon(
-                        Icons.Rounded.Folder, stringResource(R.string.favorite_folders_manage), { showFolderManager = true },
-                    )
+                    if (account != null) {
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.padding(end = 12.dp),
+                        ) {
+                            PageActionIcon(
+                                icon = Icons.Rounded.Search,
+                                description = stringResource(R.string.personal_favorites_search),
+                                active = searchExpanded || folderState.query.isNotBlank(),
+                                onClick = {
+                                    if (searchExpanded && folderState.query.isBlank()) {
+                                        searchExpanded = false
+                                    } else {
+                                        searchExpanded = !searchExpanded
+                                    }
+                                },
+                            )
+                            PageActionIcon(
+                                icon = Icons.Rounded.Folder,
+                                description = stringResource(R.string.favorite_folders_manage),
+                                onClick = { showFolderManager = true },
+                            )
+                        }
+                    }
                 }
             )
         }
@@ -269,23 +295,21 @@ fun ThreadStorePage(
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 if (account != null) {
-                    Column(
-                        modifier = Modifier
-                            .widthIn(max = ContentWidth.FeedSingle)
-                            .fillMaxWidth()
-                    ) {
-                        PageSearchField(
-                            value = folderState.query,
-                            onValueChange = viewModel::setQuery,
-                            placeholder = stringResource(R.string.personal_favorites_search),
-                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-                        )
-                        FavoriteFolderFilterBar(
-                            folders = folderState.data.folders,
-                            selectedFolderId = folderState.selectedFolderId,
-                            onSelect = viewModel::selectFolder,
-                        )
-                    }
+                    CollapsibleSearchBar(
+                        expanded = searchExpanded || folderState.query.isNotBlank(),
+                        value = folderState.query,
+                        onValueChange = viewModel::setQuery,
+                        placeholder = stringResource(R.string.personal_favorites_search),
+                        onClose = {
+                            viewModel.setQuery("")
+                            searchExpanded = false
+                        },
+                    )
+                    FavoriteFolderFilterBar(
+                        folders = folderState.data.folders,
+                        selectedFolderId = folderState.selectedFolderId,
+                        onSelect = viewModel::selectFolder,
+                    )
                 }
                 Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
                     val errorHolder = error

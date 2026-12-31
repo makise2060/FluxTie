@@ -1,10 +1,17 @@
 package com.huanchengfly.tieba.post.ui.widgets.compose
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
@@ -20,6 +27,8 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.pager.PagerState
@@ -42,6 +51,7 @@ import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.AlertDialog
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -94,13 +104,76 @@ fun PageIconBadge(icon: ImageVector, modifier: Modifier = Modifier, size: Dp = 4
 }
 
 @Composable
-fun PageActionIcon(icon: ImageVector, description: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true) {
+fun PageActionIcon(
+    icon: ImageVector,
+    description: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    active: Boolean = false,
+) {
     val colors = ExtendedTheme.colors
+    val bgColor = if (active) colors.primaryContainer else colors.floorCard.copy(alpha = 0.72f)
+    val tintColor = when {
+        !enabled -> colors.textDisabled
+        active -> colors.onPrimaryContainer
+        else -> colors.text.copy(alpha = 0.85f)
+    }
     IconButton(
         onClick = onClick,
         enabled = enabled,
-        modifier = modifier.size(40.dp).clip(CircleShape).background(colors.floorCard.copy(alpha = 0.72f)),
-    ) { Icon(icon, description, Modifier.size(20.dp), tint = if (enabled) colors.text.copy(alpha = 0.85f) else colors.textDisabled) }
+        modifier = modifier.size(40.dp).clip(CircleShape).background(bgColor),
+    ) { Icon(icon, description, Modifier.size(20.dp), tint = tintColor) }
+}
+
+@Composable
+fun CollapsibleSearchBar(
+    expanded: Boolean,
+    value: String,
+    onValueChange: (String) -> Unit,
+    placeholder: String,
+    onClose: () -> Unit,
+    modifier: Modifier = Modifier,
+    maxWidth: Dp = 560.dp,
+) {
+    val reducedMotion = LocalReducedMotion.current
+    val focusRequester = remember { FocusRequester() }
+    val keyboard = LocalSoftwareKeyboardController.current
+    LaunchedEffect(expanded) {
+        if (expanded) {
+            runCatching { focusRequester.requestFocus() }
+        } else {
+            keyboard?.hide()
+        }
+    }
+    AnimatedVisibility(
+        visible = expanded,
+        enter = if (reducedMotion) EnterTransition.None else {
+            expandVertically(tween(MotionTokens.DurationFast, easing = MotionTokens.EasingEnter)) +
+                fadeIn(tween(MotionTokens.DurationFast, easing = MotionTokens.EasingEnter))
+        },
+        exit = if (reducedMotion) ExitTransition.None else {
+            shrinkVertically(tween(MotionTokens.DurationExit, easing = MotionTokens.EasingExit)) +
+                fadeOut(tween(MotionTokens.DurationExit, easing = MotionTokens.EasingExit))
+        },
+        modifier = modifier.fillMaxWidth(),
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 6.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            PageSearchField(
+                value = value,
+                onValueChange = onValueChange,
+                placeholder = placeholder,
+                onTrailingClose = onClose,
+                focusRequester = focusRequester,
+                modifier = Modifier.widthIn(max = maxWidth).fillMaxWidth(),
+            )
+        }
+    }
 }
 
 @Composable
@@ -110,6 +183,8 @@ fun PageSearchField(
     placeholder: String,
     modifier: Modifier = Modifier,
     onSearch: ((String) -> Unit)? = null,
+    onTrailingClose: (() -> Unit)? = null,
+    focusRequester: FocusRequester? = null,
 ) {
     val colors = ExtendedTheme.colors
     val keyboard = LocalSoftwareKeyboardController.current
@@ -128,20 +203,32 @@ fun PageSearchField(
             cursorBrush = SolidColor(colors.primary),
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
             keyboardActions = KeyboardActions(onSearch = { onSearch?.invoke(value); keyboard?.hide() }),
-            modifier = Modifier.onFocusChanged { focused = it.isFocused },
+            modifier = Modifier
+                .then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier)
+                .onFocusChanged { focused = it.isFocused },
         ) { innerTextField ->
             Row(
-                Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(start = 16.dp, end = 4.dp),
+                Modifier.fillMaxWidth().heightIn(min = 44.dp).padding(start = 16.dp, end = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 Icon(Icons.Rounded.Search, null, Modifier.size(20.dp), tint = colors.textSecondary)
-                Box(Modifier.weight(1f).padding(vertical = 10.dp), contentAlignment = Alignment.CenterStart) {
+                Box(Modifier.weight(1f).padding(vertical = 8.dp), contentAlignment = Alignment.CenterStart) {
                     if (value.isEmpty()) Text(placeholder, color = colors.textSecondary, style = MaterialTheme.typography.body2, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     innerTextField()
                 }
-                if (value.isNotEmpty()) IconButton(onClick = { onValueChange("") }) {
-                    Icon(Icons.Rounded.Close, stringResource(R.string.button_clear), Modifier.size(18.dp), tint = colors.textSecondary)
+                if (value.isNotEmpty() || onTrailingClose != null) {
+                    IconButton(onClick = {
+                        if (value.isNotEmpty()) onValueChange("")
+                        else onTrailingClose?.invoke()
+                    }) {
+                        Icon(
+                            Icons.Rounded.Close,
+                            stringResource(if (value.isNotEmpty()) R.string.button_clear else R.string.btn_close),
+                            Modifier.size(18.dp),
+                            tint = colors.textSecondary,
+                        )
+                    }
                 }
             }
         }

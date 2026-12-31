@@ -817,4 +817,14 @@
     <string name="title_account_group_personal">个性化</string>
     <string name="title_show_hot_reply_badge">显示热门回帖标签</string>
     <string name="summary_show_hot_reply_badge">在楼层时间旁显示服务端标记的热门、高赞与精彩回帖</string>
+    <string name="composer_reply_thread">回复贴子</string>
+    <string name="composer_reply_floor_title">回复第 %1$d 楼</string>
+    <string name="composer_reply_floor_target">第 %1$d 楼 · %2$s</string>
+    <string name="composer_reply_subpost_target">回复 %1$s</string>
+    <string name="composer_reply_floor_hint">回复第 %1$d 楼 %2$s…</string>
+    <string name="composer_reply_current_floor">回复当前楼层</string>
+    <string name="tip_reply_floor_bar">回复第 %1$d 楼…</string>
+    <string name="user_like_forum_count">已加载 %1$d 个吧</string>
+    <string name="user_like_forum_single_label">单列</string>
+    <string name="user_like_forum_grid_label">多列</string>
 </resources>

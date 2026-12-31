@@ -80,20 +80,28 @@ internal fun PostComposer(
     onPanel: (ReplyPanelType) -> Unit,
     onRemoveImage: (Int) -> Unit,
     onSend: () -> Unit,
+    headerTitle: String? = null,
+    targetLabel: String? = null,
     body: @Composable () -> Unit,
 ) {
     val colors = ExtendedTheme.colors
     val busy = isUploading || isSending
     var confirmClear by rememberSaveable { mutableStateOf(false) }
+    val resolvedHeaderTitle = headerTitle?.takeIf { it.isNotBlank() }
+        ?: stringResource(if (isTopicThread) R.string.composer_new_thread else R.string.composer_reply_thread)
+    val resolvedTargetLabel = targetLabel?.takeIf { it.isNotBlank() }
+        ?: stringResource(R.string.composer_destination, forumName)
     Surface(color = colors.card, shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)) {
         Column(Modifier.fillMaxWidth().heightIn(max = maxHeight)) {
             Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 8.dp, top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    stringResource(if (isTopicThread) R.string.composer_new_thread else R.string.title_reply),
+                    resolvedHeaderTitle,
                     Modifier.weight(1f),
                     style = MaterialTheme.typography.h6,
                     fontWeight = FontWeight.SemiBold,
                     color = colors.text,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
                 IconButton(enabled = !busy, onClick = onClose) {
                     Icon(Icons.Rounded.Close, stringResource(R.string.btn_close), tint = colors.textSecondary)
@@ -111,7 +119,7 @@ internal fun PostComposer(
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
                     ) {
                         Icon(Icons.Rounded.Forum, null, Modifier.size(18.dp), tint = colors.onPrimaryContainer)
-                        Text(stringResource(R.string.composer_destination, forumName), color = colors.onPrimaryContainer, style = MaterialTheme.typography.caption, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(resolvedTargetLabel, color = colors.onPrimaryContainer, style = MaterialTheme.typography.caption, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                     if (textLength > 0 || title.isNotBlank() || images.isNotEmpty()) {
                         TextButton(enabled = !busy, onClick = { confirmClear = true }, contentPadding = PaddingValues(horizontal = 8.dp), shape = RoundedCornerShape(20.dp)) {

@@ -170,6 +170,7 @@ data class ReplyArgs(
     val replyUserName: String? = null,
     val replyUserPortrait: String? = null,
     val tbs: String? = null,
+    val replyFloor: Int = 0,
 )
 
 @Composable
@@ -208,7 +209,9 @@ fun ReplyDialog(
             elevation = if (useFormSheet) 8.dp else 0.dp,
         ) {
             ReplyPageContent(
-                viewModel = pageViewModel(),
+                viewModel = pageViewModel(
+                    key = "reply_dialog_${args.threadId}_${args.postId ?: 0L}_${args.subPostId ?: 0L}"
+                ),
                 onBack = { dismiss() },
                 onOpenEmoticonSettings = {
                     dismiss()
@@ -227,6 +230,7 @@ fun ReplyDialog(
                 replyUserName = args.replyUserName,
                 replyUserPortrait = args.replyUserPortrait,
                 tbs = args.tbs,
+                replyFloor = args.replyFloor,
                 isDialog = true
             )
         }
@@ -253,6 +257,7 @@ internal fun ReplyPageContent(
     replyUserName: String? = null,
     replyUserPortrait: String? = null,
     tbs: String? = null,
+    replyFloor: Int = 0,
     isDialog: Boolean = false,
 ) {
     val hash = remember(forumId, threadId, postId, subPostId) {
@@ -329,13 +334,11 @@ internal fun ReplyPageContent(
         }
     }
 
-    val curTextFlow = remember { MutableStateFlow("") }
+    val curTextFlow = remember(hash) { MutableStateFlow("") }
     val curText by curTextFlow.collectAsState()
-    LaunchedEffect(Unit) {
+    LaunchedEffect(hash) {
         val draft = DatabaseUtil.getDraft(hash)
-        if (draft != null) {
-            setText(draft.content)
-        }
+        setText(draft?.content.orEmpty())
         threadTitle = DatabaseUtil.getDraft(titleDraftHash)?.content.orEmpty()
         draftsLoaded = true
         curTextFlow
@@ -355,13 +358,56 @@ internal fun ReplyPageContent(
             DatabaseUtil.saveDraft(titleDraftHash, threadTitle)
         }
     }
-    LaunchedEffect(replyType, editTextView) {
-        editTextView?.hint = when {
-            replyType == ReplyType.TOPIC_THREAD -> context.getString(R.string.tip_thread_content)
-            subPostId != null && subPostId != 0L && replyUserName != null ->
-                context.getString(R.string.hint_reply, replyUserName)
-            else -> context.getString(R.string.tip_reply)
+    val validPostId = postId?.takeIf { it > 0L }
+    val validSubPostId = subPostId?.takeIf { it > 0L }
+    val cleanReplyUser = replyUserName?.trim()?.takeIf { it.isNotEmpty() }
+    val composerHint = when {
+        isTopicThread || replyType == ReplyType.TOPIC_THREAD -> context.getString(R.string.tip_thread_content)
+        validSubPostId != null && cleanReplyUser != null ->
+            context.getString(R.string.hint_reply, cleanReplyUser)
+        validPostId != null && replyFloor > 0 && cleanReplyUser != null ->
+            context.getString(R.string.composer_reply_floor_hint, replyFloor, cleanReplyUser)
+        validPostId != null && cleanReplyUser != null ->
+            context.getString(R.string.hint_reply, cleanReplyUser)
+        validPostId != null && replyFloor > 0 ->
+            context.getString(R.string.tip_reply_floor_bar, replyFloor)
+        validPostId != null ->
+            context.getString(R.string.composer_reply_current_floor)
+        else -> context.getString(R.string.tip_reply)
+    }
+    val composerHeaderTitle = when {
+        isTopicThread -> stringResource(R.string.composer_new_thread)
+        validSubPostId != null && cleanReplyUser != null ->
+            stringResource(R.string.hint_reply, cleanReplyUser)
+        validPostId != null && replyFloor > 0 ->
+            stringResource(R.string.composer_reply_floor_title, replyFloor)
+        validPostId != null && cleanReplyUser != null ->
+            stringResource(R.string.hint_reply, cleanReplyUser)
+        validPostId != null ->
+            stringResource(R.string.composer_reply_current_floor)
+        else -> stringResource(R.string.composer_reply_thread)
+    }
+    val composerTargetLabel = when {
+        isTopicThread -> stringResource(R.string.composer_destination, forumName)
+        validSubPostId != null && cleanReplyUser != null -> {
+            if (replyFloor > 0) {
+                "${stringResource(R.string.tip_post_floor, replyFloor)} · ${stringResource(R.string.composer_reply_subpost_target, cleanReplyUser)}"
+            } else {
+                stringResource(R.string.composer_reply_subpost_target, cleanReplyUser)
+            }
         }
+        validPostId != null && replyFloor > 0 && cleanReplyUser != null ->
+            stringResource(R.string.composer_reply_floor_target, replyFloor, cleanReplyUser)
+        validPostId != null && cleanReplyUser != null ->
+            stringResource(R.string.composer_reply_subpost_target, cleanReplyUser)
+        validPostId != null && replyFloor > 0 ->
+            stringResource(R.string.tip_post_floor, replyFloor)
+        validPostId != null ->
+            stringResource(R.string.composer_reply_current_floor)
+        else -> stringResource(R.string.composer_destination, forumName)
+    }
+    LaunchedEffect(composerHint, editTextView) {
+        editTextView?.hint = composerHint
     }
     viewModel.onEvent<ReplyUiEvent.ReplySuccess> {
         if (it.expInc.isEmpty()) {
@@ -595,6 +641,8 @@ internal fun ReplyPageContent(
             onPanel = ::switchToPanel,
             onRemoveImage = { viewModel.send(ReplyUiIntent.RemoveImage(it)) },
             onSend = submitReply,
+            headerTitle = composerHeaderTitle,
+            targetLabel = composerTargetLabel,
         ) {
             Box(
                 Modifier.fillMaxWidth().padding(top = 8.dp)
@@ -611,12 +659,7 @@ internal fun ReplyPageContent(
                     editTextView = this
                     textSize = 16f
                     setLineSpacing(0f, 1.2f)
-                    hint = when {
-                        isTopicThread -> ctx.getString(R.string.tip_thread_content)
-                        subPostId != null && subPostId != 0L && replyUserName != null ->
-                            ctx.getString(R.string.hint_reply, replyUserName)
-                        else -> ctx.getString(R.string.tip_reply)
-                    }
+                    hint = composerHint
                     setOnFocusChangeListener { _, hasFocus ->
                         if (hasFocus) {
                             switchToPanel(NONE)
@@ -763,6 +806,7 @@ fun ReplyPage(
     replyUserName: String? = null,
     replyUserPortrait: String? = null,
     tbs: String? = null,
+    replyFloor: Int = 0,
     viewModel: ReplyViewModel = pageViewModel(),
 ) {
     val rootSizeClass = LocalRootWindowSizeClass.current
@@ -804,7 +848,8 @@ fun ReplyPage(
                 replyUserId = replyUserId,
                 replyUserName = replyUserName,
                 replyUserPortrait = replyUserPortrait,
-                tbs = tbs
+                tbs = tbs,
+                replyFloor = replyFloor,
             )
         }
     }

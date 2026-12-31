@@ -52,6 +52,11 @@ internal class ThreadChromeScroll(private val hideAfter: Float, private val show
         private set
     private var travel = 0f
 
+    fun show() {
+        hidden = false
+        travel = 0f
+    }
+
     fun onDrag(delta: Float, atStart: Boolean) {
         if (atStart && delta > 0f) {
             hidden = false
@@ -74,10 +79,16 @@ internal class ThreadChromeScroll(private val hideAfter: Float, private val show
 internal class ThreadChrome(val visible: Boolean, val scroll: NestedScrollConnection)
 
 @Composable
-internal fun rememberThreadChrome(listState: LazyListState, pinned: Boolean): ThreadChrome {
+internal fun rememberScrollChrome(
+    canScrollBackward: () -> Boolean,
+    pinned: Boolean = false,
+    hideThresholdDp: androidx.compose.ui.unit.Dp = 24.dp,
+    showThresholdDp: androidx.compose.ui.unit.Dp = 12.dp,
+    onHide: (() -> Unit)? = null,
+): ThreadChrome {
     val density = LocalDensity.current
-    val gesture = remember(density, listState) {
-        with(density) { ThreadChromeScroll(20.dp.toPx(), 12.dp.toPx()) }
+    val gesture = remember(density, hideThresholdDp, showThresholdDp) {
+        with(density) { ThreadChromeScroll(hideThresholdDp.toPx(), showThresholdDp.toPx()) }
     }
     val context = LocalContext.current
     val accessibility = remember(context) {
@@ -91,12 +102,19 @@ internal fun rememberThreadChrome(listState: LazyListState, pinned: Boolean): Th
     }
     val keepVisible = pinned || touchExploration
     val latestPinned = rememberUpdatedState(keepVisible)
-    val scroll = remember(listState, gesture) {
+    val latestCanScrollBackward = rememberUpdatedState(canScrollBackward)
+    val latestOnHide = rememberUpdatedState(onHide)
+    val scroll = remember(gesture) {
         object : NestedScrollConnection {
             override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
                 if (source == NestedScrollSource.UserInput && !latestPinned.value) {
-                    if (available.y != 0f || !listState.canScrollBackward) {
-                        gesture.onDrag(available.y, atStart = !listState.canScrollBackward)
+                    val canBack = latestCanScrollBackward.value()
+                    if (available.y != 0f || !canBack) {
+                        val wasHidden = gesture.hidden
+                        gesture.onDrag(available.y, atStart = !canBack)
+                        if (!wasHidden && gesture.hidden) {
+                            latestOnHide.value?.invoke()
+                        }
                     }
                 }
                 return Offset.Zero
@@ -105,6 +123,15 @@ internal fun rememberThreadChrome(listState: LazyListState, pinned: Boolean): Th
     }
     return ThreadChrome(keepVisible || !gesture.hidden, scroll)
 }
+
+@Composable
+internal fun rememberThreadChrome(listState: LazyListState, pinned: Boolean): ThreadChrome =
+    rememberScrollChrome(
+        canScrollBackward = { listState.canScrollBackward },
+        pinned = pinned,
+        hideThresholdDp = 20.dp,
+        showThresholdDp = 12.dp,
+    )
 
 @Composable
 internal fun CollapsibleThreadToolbar(visible: Boolean, content: @Composable () -> Unit) {

@@ -156,6 +156,8 @@ import com.huanchengfly.tieba.post.arch.onEvent
 import com.huanchengfly.tieba.post.arch.onGlobalEvent
 import com.huanchengfly.tieba.post.arch.pageViewModel
 import com.huanchengfly.tieba.post.arch.wrapImmutable
+import com.huanchengfly.tieba.post.collectPreferenceAsState
+import com.huanchengfly.tieba.post.dataStore
 import com.huanchengfly.tieba.post.rememberPreferenceAsState
 import com.huanchengfly.tieba.post.models.ThreadHistoryInfoBean
 import com.huanchengfly.tieba.post.models.database.History
@@ -762,12 +764,15 @@ private fun ThreadPageBody(
         drawContent()
     }
     val reducedMotion = LocalReducedMotion.current
-    val floatingBottomNav by rememberPreferenceAsState(
+    val localCtx = LocalContext.current
+    val floatingBottomNav by localCtx.dataStore.collectPreferenceAsState(
         key = booleanPreferencesKey("floatingBottomNav"),
-        defaultValue = LocalContext.current.appPreferences.floatingBottomNav,
+        defaultValue = true,
+        initial = remember(localCtx) { localCtx.appPreferences.floatingBottomNav },
     )
     var sortMenuOpen by remember { mutableStateOf(false) }
     var shareMenuOpen by remember { mutableStateOf(false) }
+    var hamburgerMenuExpanded by remember { mutableStateOf(false) }
     val replyHeaderPassed by remember { derivedStateOf { lazyListState.firstVisibleItemIndex > 1 } }
     val bottomSheetState = rememberModalBottomSheetState(
         initialValue = ModalBottomSheetValue.Hidden,
@@ -782,6 +787,21 @@ private fun ThreadPageBody(
     val splitLeftListState = rememberLazyListState()
     var activeSplitReplyColumns by remember { mutableIntStateOf(1) }
     var isIndependentSplitActive by remember { mutableStateOf(false) }
+    val splitLeftChrome = rememberScrollChrome(
+        canScrollBackward = { splitLeftListState.canScrollBackward },
+        pinned = bottomSheetState.isVisible,
+    )
+    val splitRightChrome = rememberScrollChrome(
+        canScrollBackward = {
+            if (isIndependentSplitActive && activeSplitReplyColumns > 1) {
+                staggeredReplyState.canScrollBackward
+            } else {
+                lazyListState.canScrollBackward
+            }
+        },
+        pinned = sortMenuOpen || shareMenuOpen || bottomSheetState.isVisible,
+        onHide = { hamburgerMenuExpanded = false },
+    )
     val lastVisibilityPost by remember {
         derivedStateOf {
             val lastPostKey = if (isIndependentSplitActive && activeSplitReplyColumns > 1) {
@@ -1113,7 +1133,7 @@ private fun ThreadPageBody(
     }
 
     onGlobalEvent<GlobalEvent.ReplySuccess>(
-        filter = { it.threadId == threadId }
+        filter = { it.threadId == threadId && it.postId == null }
     ) { event ->
         viewModel.send(
             ThreadUiIntent.LoadMyLatestReply(
@@ -1369,6 +1389,7 @@ private fun ThreadPageBody(
                         replyUserName = it.author?.nameShow.takeIf { name -> !name.isNullOrEmpty() }
                             ?: it.author?.name,
                         replyUserPortrait = it.author?.portrait,
+                        replyFloor = it.floor,
                     )
                 )
             },
@@ -1384,6 +1405,7 @@ private fun ThreadPageBody(
                         replyUserName = subPost.author?.nameShow.takeIf { name -> !name.isNullOrEmpty() }
                             ?: subPost.author?.name,
                         replyUserPortrait = subPost.author?.portrait,
+                        replyFloor = post.floor,
                     )
                 )
             },
@@ -1841,7 +1863,8 @@ private fun ThreadPageBody(
                                 state = splitLeftListState,
                                 modifier = Modifier
                                     .width(threadSplitPlan.leftWidthDp.dp)
-                                    .fillMaxHeight(),
+                                    .fillMaxHeight()
+                                    .nestedScroll(splitLeftChrome.scroll),
                                 contentPadding = PaddingValues(top = splitTopPadding, bottom = 96.dp),
                                 verticalArrangement = Arrangement.spacedBy(12.dp),
                             ) {
@@ -2052,7 +2075,7 @@ private fun ThreadPageBody(
                                         ),
                                         modifier = Modifier
                                             .fillMaxSize()
-                                            .nestedScroll(chrome.scroll),
+                                            .nestedScroll(splitRightChrome.scroll),
                                     ) {
                                         if (curSortType == ThreadSortType.SORT_TYPE_DESC) {
                                             staggeredLatestPosts(true)
@@ -2144,7 +2167,9 @@ private fun ThreadPageBody(
                                         },
                                     ),
                                     verticalArrangement = Arrangement.spacedBy(12.dp),
-                                    modifier = Modifier.fillMaxWidth().nestedScroll(chrome.scroll),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .nestedScroll(if (threadSplitPlan.split) splitRightChrome.scroll else chrome.scroll),
                                 ) {
                                     if (!threadSplitPlan.split) {
                                         item(key = "FirstPost") {
@@ -2379,177 +2404,208 @@ private fun ThreadPageBody(
                                 )
                         )
 
-                        @Composable
-                        fun Modifier.topIslandShell(): Modifier = if (topIsBlur) {
-                            this
-                                .dockShell(
-                                    backdrop = floorDockBackdrop,
-                                    themeColors = colors,
-                                    isBlurEnabled = true,
-                                    shape = CircleShape,
-                                )
-                                .clip(CircleShape)
+                        val topEnter: EnterTransition = if (reducedMotion) {
+                            EnterTransition.None
                         } else {
-                            this
-                                .shadow(
-                                    elevation = 6.dp,
-                                    shape = CircleShape,
-                                    ambientColor = Color.Black.copy(alpha = 0.16f),
-                                    spotColor = Color.Black.copy(alpha = 0.22f),
-                                )
-                                .clip(CircleShape)
-                                .background(islandBg)
-                                .border(0.5.dp, islandBorder, CircleShape)
+                            slideInVertically(
+                                animationSpec = tween(MotionTokens.DurationNormal, easing = MotionTokens.EasingEnter),
+                                initialOffsetY = { -it },
+                            ) + fadeIn(tween(MotionTokens.DurationFast, easing = MotionTokens.EasingEnter))
+                        }
+                        val topExit: ExitTransition = if (reducedMotion) {
+                            ExitTransition.None
+                        } else {
+                            slideOutVertically(
+                                animationSpec = tween(MotionTokens.DurationExit, easing = MotionTokens.EasingExit),
+                                targetOffsetY = { -it },
+                            ) + fadeOut(tween(MotionTokens.DurationExit, easing = MotionTokens.EasingExit))
                         }
 
-                        // 左上悬浮功能岛：返回 + 吧头像 + 吧名
-                        Row(
+                        @Composable
+                        fun Modifier.topIslandShell(): Modifier {
+                            val ambient = Color.Black.copy(alpha = if (colors.isNightMode) 0.34f else 0.14f)
+                            val spot = Color.Black.copy(alpha = if (colors.isNightMode) 0.46f else 0.22f)
+                            return if (topIsBlur) {
+                                this
+                                    .shadow(elevation = 8.dp, shape = CircleShape, ambientColor = ambient, spotColor = spot)
+                                    .dockShell(
+                                        backdrop = floorDockBackdrop,
+                                        themeColors = colors,
+                                        isBlurEnabled = true,
+                                        shape = CircleShape,
+                                    )
+                                    .clip(CircleShape)
+                            } else {
+                                this
+                                    .shadow(elevation = 8.dp, shape = CircleShape, ambientColor = ambient, spotColor = spot)
+                                    .clip(CircleShape)
+                                    .background(islandBg)
+                                    .border(0.5.dp, islandBorder, CircleShape)
+                            }
+                        }
+
+                        // 左上悬浮功能岛：返回 + 吧头像 + 吧名（随左侧滚动自动隐藏/重现）
+                        AnimatedVisibility(
+                            visible = splitLeftChrome.visible,
+                            enter = topEnter,
+                            exit = topExit,
                             modifier = Modifier
                                 .align(Alignment.TopStart)
-                                .statusBarsPadding()
-                                .padding(start = 12.dp, top = 8.dp)
-                                .height(44.dp)
-                                .topIslandShell()
-                                .padding(start = 4.dp, end = if (displayForumName != null) 14.dp else 4.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                .statusBarsPadding(),
                         ) {
-                            IconButton(
-                                onClick = { navigator.navigateUp() },
-                                modifier = Modifier.size(36.dp),
+                            Row(
+                                modifier = Modifier
+                                    .padding(start = 12.dp, top = 8.dp, end = 12.dp, bottom = 10.dp)
+                                    .height(44.dp)
+                                    .topIslandShell()
+                                    .padding(start = 4.dp, end = if (displayForumName != null) 14.dp else 4.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp),
                             ) {
-                                Icon(
-                                    imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
-                                    contentDescription = stringResource(id = R.string.button_back),
-                                    tint = colors.text,
-                                    modifier = Modifier.size(20.dp),
-                                )
-                            }
-                            if (displayForumName != null) {
-                                Row(
-                                    modifier = Modifier
-                                        .clip(CircleShape)
-                                        .debounceClickable(onClick = {
-                                            navigator.navigate(ForumPageDestination(displayForumName))
-                                        })
-                                        .padding(horizontal = 4.dp, vertical = 4.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(7.dp),
-                                ) {
-                                    if (!displayForumAvatar.isNullOrBlank()) {
-                                        Avatar(
-                                            data = displayForumAvatar,
-                                            size = 24.dp,
-                                            contentDescription = displayForumName,
-                                        )
-                                    }
-                                    Text(
-                                        text = stringResource(id = R.string.title_forum, displayForumName),
-                                        color = colors.text,
-                                        fontSize = 14.sp,
-                                        fontWeight = FontWeight.SemiBold,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                    )
-                                }
-                            }
-                        }
-
-                        // 右上悬浮功能岛：回复数 + 排序 + 只看楼主 + 分享
-                        Row(
-                            modifier = Modifier
-                                .align(Alignment.TopEnd)
-                                .statusBarsPadding()
-                                .padding(end = 16.dp, top = 8.dp)
-                                .height(44.dp)
-                                .topIslandShell()
-                                .padding(start = 12.dp, end = 4.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(2.dp),
-                        ) {
-                            Text(
-                                text = stringResource(R.string.adaptive_thread_reply_count, replyCount),
-                                fontSize = 12.5.sp,
-                                fontWeight = FontWeight.Medium,
-                                color = colors.textSecondary,
-                                modifier = Modifier.padding(end = 4.dp),
-                            )
-                            ThreadReplyControls(
-                                curSortType, isSeeLz, !isRefreshing, sortMenuOpen,
-                                { sortMenuOpen = it }, changeFilter,
-                            )
-                            Box {
                                 IconButton(
-                                    onClick = { shareMenuOpen = true },
-                                    modifier = Modifier.size(38.dp),
+                                    onClick = { navigator.navigateUp() },
+                                    modifier = Modifier.size(36.dp),
                                 ) {
                                     Icon(
-                                        imageVector = Icons.Rounded.Share,
-                                        contentDescription = stringResource(R.string.thread_actions_share_link),
+                                        imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                                        contentDescription = stringResource(id = R.string.button_back),
                                         tint = colors.text,
                                         modifier = Modifier.size(20.dp),
                                     )
                                 }
-                                DropdownMenu(
-                                    expanded = shareMenuOpen,
-                                    onDismissRequest = { shareMenuOpen = false },
-                                    shape = RoundedCornerShape(16.dp),
-                                    containerColor = colors.card,
-                                ) {
-                                    DropdownMenuItem(
-                                        onClick = {
-                                            shareMenuOpen = false
-                                            performThreadAction(ThreadAction.SHARE_LINK)
+                                if (displayForumName != null) {
+                                    Row(
+                                        modifier = Modifier
+                                            .clip(CircleShape)
+                                            .debounceClickable(onClick = {
+                                                navigator.navigate(ForumPageDestination(displayForumName))
+                                            })
+                                            .padding(horizontal = 4.dp, vertical = 4.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(7.dp),
+                                    ) {
+                                        if (!displayForumAvatar.isNullOrBlank()) {
+                                            Avatar(
+                                                data = displayForumAvatar,
+                                                size = 24.dp,
+                                                contentDescription = displayForumName,
+                                            )
                                         }
+                                        Text(
+                                            text = stringResource(id = R.string.title_forum, displayForumName),
+                                            color = colors.text,
+                                            fontSize = 14.sp,
+                                            fontWeight = FontWeight.SemiBold,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                        )
+                                    }
+                                }
+                            }
+                        }
+
+                        // 右上悬浮功能岛：回复数 + 排序 + 只看楼主 + 分享（随右侧滚动自动隐藏/重现）
+                        AnimatedVisibility(
+                            visible = splitRightChrome.visible,
+                            enter = topEnter,
+                            exit = topExit,
+                            modifier = Modifier
+                                .align(Alignment.TopEnd)
+                                .statusBarsPadding(),
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .padding(start = 12.dp, top = 8.dp, end = 16.dp, bottom = 10.dp)
+                                    .height(44.dp)
+                                    .topIslandShell()
+                                    .padding(start = 12.dp, end = 4.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(2.dp),
+                            ) {
+                                Text(
+                                    text = stringResource(R.string.adaptive_thread_reply_count, replyCount),
+                                    fontSize = 12.5.sp,
+                                    fontWeight = FontWeight.Medium,
+                                    color = colors.textSecondary,
+                                    modifier = Modifier.padding(end = 4.dp),
+                                )
+                                ThreadReplyControls(
+                                    curSortType, isSeeLz, !isRefreshing, sortMenuOpen,
+                                    { sortMenuOpen = it }, changeFilter,
+                                )
+                                Box {
+                                    IconButton(
+                                        onClick = { shareMenuOpen = true },
+                                        modifier = Modifier.size(38.dp),
                                     ) {
                                         Icon(
                                             imageVector = Icons.Rounded.Share,
-                                            contentDescription = null,
+                                            contentDescription = stringResource(R.string.thread_actions_share_link),
                                             tint = colors.text,
-                                            modifier = Modifier.size(18.dp),
-                                        )
-                                        Spacer(Modifier.width(10.dp))
-                                        Text(
-                                            text = stringResource(R.string.thread_actions_share_link),
-                                            color = colors.text,
+                                            modifier = Modifier.size(20.dp),
                                         )
                                     }
-                                    DropdownMenuItem(
-                                        enabled = threadReady,
-                                        onClick = {
-                                            shareMenuOpen = false
-                                            performThreadAction(ThreadAction.SHARE_IMAGE)
-                                        }
+                                    DropdownMenu(
+                                        expanded = shareMenuOpen,
+                                        onDismissRequest = { shareMenuOpen = false },
+                                        shape = RoundedCornerShape(16.dp),
+                                        containerColor = colors.card,
                                     ) {
-                                        Icon(
-                                            imageVector = Icons.Rounded.Image,
-                                            contentDescription = null,
-                                            tint = if (threadReady) colors.primary else colors.textDisabled,
-                                            modifier = Modifier.size(18.dp),
-                                        )
-                                        Spacer(Modifier.width(10.dp))
-                                        Text(
-                                            text = stringResource(R.string.title_share_pic),
-                                            color = if (threadReady) colors.text else colors.textDisabled,
-                                        )
-                                    }
-                                    DropdownMenuItem(
-                                        onClick = {
-                                            shareMenuOpen = false
-                                            performThreadAction(ThreadAction.COPY_LINK)
+                                        DropdownMenuItem(
+                                            onClick = {
+                                                shareMenuOpen = false
+                                                performThreadAction(ThreadAction.SHARE_LINK)
+                                            }
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Rounded.Share,
+                                                contentDescription = null,
+                                                tint = colors.text,
+                                                modifier = Modifier.size(18.dp),
+                                            )
+                                            Spacer(Modifier.width(10.dp))
+                                            Text(
+                                                text = stringResource(R.string.thread_actions_share_link),
+                                                color = colors.text,
+                                            )
                                         }
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.Rounded.ContentCopy,
-                                            contentDescription = null,
-                                            tint = colors.text,
-                                            modifier = Modifier.size(18.dp),
-                                        )
-                                        Spacer(Modifier.width(10.dp))
-                                        Text(
-                                            text = stringResource(R.string.title_copy_link),
-                                            color = colors.text,
-                                        )
+                                        DropdownMenuItem(
+                                            enabled = threadReady,
+                                            onClick = {
+                                                shareMenuOpen = false
+                                                performThreadAction(ThreadAction.SHARE_IMAGE)
+                                            }
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Rounded.Image,
+                                                contentDescription = null,
+                                                tint = if (threadReady) colors.primary else colors.textDisabled,
+                                                modifier = Modifier.size(18.dp),
+                                            )
+                                            Spacer(Modifier.width(10.dp))
+                                            Text(
+                                                text = stringResource(R.string.title_share_pic),
+                                                color = if (threadReady) colors.text else colors.textDisabled,
+                                            )
+                                        }
+                                        DropdownMenuItem(
+                                            onClick = {
+                                                shareMenuOpen = false
+                                                performThreadAction(ThreadAction.COPY_LINK)
+                                            }
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Rounded.ContentCopy,
+                                                contentDescription = null,
+                                                tint = colors.text,
+                                                modifier = Modifier.size(18.dp),
+                                            )
+                                            Spacer(Modifier.width(10.dp))
+                                            Text(
+                                                text = stringResource(R.string.title_copy_link),
+                                                color = colors.text,
+                                            )
+                                        }
                                     }
                                 }
                             }
@@ -2592,24 +2648,49 @@ private fun ThreadPageBody(
                                 )
                             )
                         }
+                        val bottomEnter: EnterTransition = if (reducedMotion) {
+                            EnterTransition.None
+                        } else {
+                            slideInVertically(
+                                animationSpec = tween(MotionTokens.DurationNormal, easing = MotionTokens.EasingEnter),
+                                initialOffsetY = { it },
+                            ) + fadeIn(tween(MotionTokens.DurationFast, easing = MotionTokens.EasingEnter))
+                        }
+                        val bottomExit: ExitTransition = if (reducedMotion) {
+                            ExitTransition.None
+                        } else {
+                            slideOutVertically(
+                                animationSpec = tween(MotionTokens.DurationExit, easing = MotionTokens.EasingExit),
+                                targetOffsetY = { it },
+                            ) + fadeOut(tween(MotionTokens.DurationExit, easing = MotionTokens.EasingExit))
+                        }
                         if (floatingBottomNav) {
-                            FloatingThreadBottomBar(
-                                user = user,
-                                hasAgreed = hasThreadAgreed,
-                                agreeNum = threadAgreeNum,
-                                isCollected = isCollected,
-                                backdrop = floorDockBackdrop,
-                                onAgree = onSplitAgree,
-                                onCollect = onSplitCollect,
-                                onClickReply = onSplitReply,
+                            AnimatedVisibility(
+                                visible = splitRightChrome.visible,
+                                enter = bottomEnter,
+                                exit = bottomExit,
                                 modifier = Modifier
                                     .align(Alignment.BottomCenter)
-                                    .navigationBarsPadding()
-                                    .padding(horizontal = 24.dp, vertical = 14.dp),
-                            )
+                                    .navigationBarsPadding(),
+                            ) {
+                                FloatingThreadBottomBar(
+                                    user = user,
+                                    hasAgreed = hasThreadAgreed,
+                                    agreeNum = threadAgreeNum,
+                                    isCollected = isCollected,
+                                    backdrop = floorDockBackdrop,
+                                    onAgree = onSplitAgree,
+                                    onCollect = onSplitCollect,
+                                    onClickReply = onSplitReply,
+                                    modifier = Modifier.padding(horizontal = 24.dp, vertical = 14.dp),
+                                )
+                            }
                         } else {
                             FloatingThreadHamburgerMenu(
                                 user = user,
+                                visible = splitRightChrome.visible,
+                                expanded = hamburgerMenuExpanded,
+                                onExpandedChange = { hamburgerMenuExpanded = it },
                                 hasAgreed = hasThreadAgreed,
                                 agreeNum = threadAgreeNum,
                                 isCollected = isCollected,
@@ -3112,6 +3193,12 @@ private fun FloatingThreadBottomBar(
             .widthIn(min = 320.dp, max = 460.dp)
             .fillMaxWidth()
             .height(58.dp)
+            .shadow(
+                elevation = 10.dp,
+                shape = CircleShape,
+                ambientColor = Color.Black.copy(alpha = if (colors.isNightMode) 0.36f else 0.14f),
+                spotColor = Color.Black.copy(alpha = if (colors.isNightMode) 0.48f else 0.22f),
+            )
             .dockShell(
                 backdrop = backdrop,
                 themeColors = colors,
@@ -3201,6 +3288,9 @@ private fun FloatingThreadBottomBar(
 @Composable
 private fun FloatingThreadHamburgerMenu(
     user: ImmutableHolder<User>,
+    visible: Boolean,
+    expanded: Boolean,
+    onExpandedChange: (Boolean) -> Unit,
     hasAgreed: Boolean,
     agreeNum: Long,
     isCollected: Boolean,
@@ -3214,20 +3304,20 @@ private fun FloatingThreadHamburgerMenu(
     val haptic = LocalHapticFeedback.current
     val reducedMotion = LocalReducedMotion.current
     val canReply = user.get { is_login } == 1 && !context.appPreferences.hideReply
-    var expanded by remember { mutableStateOf(false) }
+    val isExpanded = visible && expanded
 
     val fabBg by animateColorAsState(
-        targetValue = if (expanded) colors.primary else colors.card,
+        targetValue = if (isExpanded) colors.primary else colors.card,
         animationSpec = tween(MotionTokens.DurationFast),
         label = "HamburgerFabBg",
     )
     val fabFg by animateColorAsState(
-        targetValue = if (expanded) colors.onPrimary else colors.text,
+        targetValue = if (isExpanded) colors.onPrimary else colors.text,
         animationSpec = tween(MotionTokens.DurationFast),
         label = "HamburgerFabFg",
     )
     val iconRotation by animateFloatAsState(
-        targetValue = if (expanded) 90f else 0f,
+        targetValue = if (isExpanded) 90f else 0f,
         animationSpec = if (reducedMotion) tween(0) else spring(
             dampingRatio = Spring.DampingRatioMediumBouncy,
             stiffness = Spring.StiffnessMedium,
@@ -3265,9 +3355,36 @@ private fun FloatingThreadHamburgerMenu(
             )
     }
 
+    val fabEnter: EnterTransition = if (reducedMotion) {
+        EnterTransition.None
+    } else {
+        fadeIn(tween(MotionTokens.DurationFast, easing = MotionTokens.EasingEnter)) +
+            scaleIn(
+                initialScale = 0.84f,
+                animationSpec = tween(MotionTokens.DurationNormal, easing = MotionTokens.EasingEnter),
+            ) +
+            slideInVertically(
+                initialOffsetY = { it / 2 },
+                animationSpec = tween(MotionTokens.DurationNormal, easing = MotionTokens.EasingEnter),
+            )
+    }
+    val fabExit: ExitTransition = if (reducedMotion) {
+        ExitTransition.None
+    } else {
+        fadeOut(tween(MotionTokens.DurationExit, easing = MotionTokens.EasingExit)) +
+            scaleOut(
+                targetScale = 0.84f,
+                animationSpec = tween(MotionTokens.DurationExit, easing = MotionTokens.EasingExit),
+            ) +
+            slideOutVertically(
+                targetOffsetY = { it / 2 },
+                animationSpec = tween(MotionTokens.DurationExit, easing = MotionTokens.EasingExit),
+            )
+    }
+
     Box(modifier = modifier) {
         AnimatedVisibility(
-            visible = expanded,
+            visible = isExpanded,
             enter = if (reducedMotion) EnterTransition.None else fadeIn(tween(180)),
             exit = if (reducedMotion) ExitTransition.None else fadeOut(tween(150)),
         ) {
@@ -3278,7 +3395,7 @@ private fun FloatingThreadHamburgerMenu(
                     .clickable(
                         interactionSource = remember { MutableInteractionSource() },
                         indication = null,
-                        onClick = { expanded = false },
+                        onClick = { onExpandedChange(false) },
                     )
             )
         }
@@ -3291,7 +3408,7 @@ private fun FloatingThreadHamburgerMenu(
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             AnimatedVisibility(
-                visible = expanded,
+                visible = isExpanded,
                 enter = enterSpec(70),
                 exit = exitSpec(0),
             ) {
@@ -3312,7 +3429,7 @@ private fun FloatingThreadHamburgerMenu(
                 )
             }
             AnimatedVisibility(
-                visible = expanded,
+                visible = isExpanded,
                 enter = enterSpec(35),
                 exit = exitSpec(25),
             ) {
@@ -3335,7 +3452,7 @@ private fun FloatingThreadHamburgerMenu(
             }
             if (canReply) {
                 AnimatedVisibility(
-                    visible = expanded,
+                    visible = isExpanded,
                     enter = enterSpec(0),
                     exit = exitSpec(50),
                 ) {
@@ -3344,7 +3461,7 @@ private fun FloatingThreadHamburgerMenu(
                         primaryFilled = true,
                         onClick = {
                             haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                            expanded = false
+                            onExpandedChange(false)
                             onClickReply()
                         },
                         icon = {
@@ -3359,47 +3476,55 @@ private fun FloatingThreadHamburgerMenu(
                 }
             }
 
-            Box(
-                modifier = Modifier
-                    .size(54.dp)
-                    .shadow(
-                        elevation = if (expanded) 14.dp else 10.dp,
-                        shape = CircleShape,
-                        ambientColor = Color.Black.copy(alpha = 0.24f),
-                        spotColor = Color.Black.copy(alpha = 0.32f),
-                    )
-                    .clip(CircleShape)
-                    .background(fabBg)
-                    .border(
-                        width = 0.5.dp,
-                        color = if (expanded) Color.Transparent else colors.divider.copy(alpha = 0.65f),
-                        shape = CircleShape,
-                    )
-                    .debounceClickable(onClick = {
-                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                        expanded = !expanded
-                    }),
-                contentAlignment = Alignment.Center,
+            AnimatedVisibility(
+                visible = visible,
+                enter = fabEnter,
+                exit = fabExit,
             ) {
-                AnimatedContent(
-                    targetState = expanded,
-                    transitionSpec = {
-                        if (reducedMotion) EnterTransition.None togetherWith ExitTransition.None
-                        else (fadeIn(tween(150)) + scaleIn(initialScale = 0.7f)) togetherWith
-                            (fadeOut(tween(120)) + scaleOut(targetScale = 0.7f))
-                    },
-                    label = "HamburgerIconSwap",
-                ) { isOpen ->
-                    Icon(
-                        imageVector = if (isOpen) Icons.Rounded.Close else Icons.Rounded.Menu,
-                        contentDescription = stringResource(
-                            if (isOpen) R.string.adaptive_thread_menu_close else R.string.adaptive_thread_menu_open
-                        ),
-                        tint = fabFg,
+                Box(modifier = Modifier.padding(4.dp)) {
+                    Box(
                         modifier = Modifier
-                            .size(22.dp)
-                            .graphicsLayer { rotationZ = iconRotation },
-                    )
+                            .size(54.dp)
+                            .shadow(
+                                elevation = if (isExpanded) 14.dp else 10.dp,
+                                shape = CircleShape,
+                                ambientColor = Color.Black.copy(alpha = if (colors.isNightMode) 0.42f else 0.22f),
+                                spotColor = Color.Black.copy(alpha = if (colors.isNightMode) 0.54f else 0.30f),
+                            )
+                            .clip(CircleShape)
+                            .background(fabBg)
+                            .border(
+                                width = 0.5.dp,
+                                color = if (isExpanded) Color.Transparent else colors.divider.copy(alpha = 0.65f),
+                                shape = CircleShape,
+                            )
+                            .debounceClickable(onClick = {
+                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                onExpandedChange(!expanded)
+                            }),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        AnimatedContent(
+                            targetState = isExpanded,
+                            transitionSpec = {
+                                if (reducedMotion) EnterTransition.None togetherWith ExitTransition.None
+                                else (fadeIn(tween(150)) + scaleIn(initialScale = 0.7f)) togetherWith
+                                    (fadeOut(tween(120)) + scaleOut(targetScale = 0.7f))
+                            },
+                            label = "HamburgerIconSwap",
+                        ) { isOpen ->
+                            Icon(
+                                imageVector = if (isOpen) Icons.Rounded.Close else Icons.Rounded.Menu,
+                                contentDescription = stringResource(
+                                    if (isOpen) R.string.adaptive_thread_menu_close else R.string.adaptive_thread_menu_open
+                                ),
+                                tint = fabFg,
+                                modifier = Modifier
+                                    .size(22.dp)
+                                    .graphicsLayer { rotationZ = iconRotation },
+                            )
+                        }
+                    }
                 }
             }
         }

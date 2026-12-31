@@ -50,8 +50,11 @@ object AddPostRepository {
         postId: Long? = null,
         subPostId: Long? = null,
         replyUserId: Long? = null,
-    ): Flow<AddPostResponse> =
-        TiebaApi.getInstance()
+    ): Flow<AddPostResponse> {
+        val validPostId = postId?.takeIf { it > 0L }
+        val validSubPostId = subPostId?.takeIf { it > 0L }
+        val validReplyUserId = replyUserId?.takeIf { it > 0L }
+        return TiebaApi.getInstance()
             .addPostFlow(
                 content,
                 forumId.toString(),
@@ -59,20 +62,20 @@ object AddPostRepository {
                 threadId.toString(),
                 tbs,
                 nameShow,
-                postId?.toString(),
-                subPostId?.toString(),
-                replyUserId?.toString()
+                validPostId?.toString(),
+                validSubPostId?.toString(),
+                validReplyUserId?.toString()
             )
             .onEach {
                 val newPostId = checkNotNull(it.data_?.pid?.toLongOrNull())
                 GlobalScope.launch {
-                    if (postId != null) {
+                    if (validPostId != null) {
                         emitGlobalEvent(
                             GlobalEvent.ReplySuccess(
                                 threadId,
-                                postId,
-                                postId,
-                                subPostId,
+                                validPostId,
+                                validPostId,
+                                validSubPostId,
                                 newPostId
                             )
                         )
@@ -81,4 +84,5 @@ object AddPostRepository {
                     }
                 }
             }
+    }
 }

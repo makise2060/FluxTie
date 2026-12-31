@@ -38,6 +38,7 @@ import com.huanchengfly.tieba.post.ui.page.settings.components.SectionLabel
 import com.huanchengfly.tieba.post.ui.widgets.compose.Avatar
 import com.huanchengfly.tieba.post.ui.widgets.compose.BackNavigationIcon
 import com.huanchengfly.tieba.post.ui.widgets.compose.Container
+import androidx.compose.foundation.layout.navigationBarsPadding
 import com.huanchengfly.tieba.post.ui.widgets.compose.ErrorScreen
 import com.huanchengfly.tieba.post.ui.widgets.compose.LazyLoad
 import com.huanchengfly.tieba.post.ui.widgets.compose.MyScaffold
@@ -67,7 +68,7 @@ fun ForumDetailPage(forumId: Long, navigator: DestinationsNavigator, viewModel: 
 internal fun ForumDetailContent(forumInfo: ImmutableHolder<RecommendForumInfo>, modifier: Modifier = Modifier) {
     val colors = ExtendedTheme.colors
     val intro = remember(forumInfo) { forumInfo.get { content.plainText } }
-    Column(modifier.verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+    Column(modifier.verticalScroll(rememberScrollState()).navigationBarsPadding().padding(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp)).background(colors.primaryContainer).padding(20.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
             Avatar(forumInfo.get { avatar }, 64.dp, null, shape = RoundedCornerShape(20.dp))
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {

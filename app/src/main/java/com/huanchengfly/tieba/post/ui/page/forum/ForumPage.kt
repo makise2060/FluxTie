@@ -131,7 +131,6 @@ import com.huanchengfly.tieba.post.ui.page.LocalNavigator
 import com.huanchengfly.tieba.post.ui.page.ProvideNavigator
 import com.huanchengfly.tieba.post.ui.page.destinations.ForumPageDestination
 import com.huanchengfly.tieba.post.ui.page.destinations.ForumDetailPageDestination
-import com.huanchengfly.tieba.post.ui.page.main.adaptive.AdaptiveThreadSplitHost
 import com.huanchengfly.tieba.post.ui.page.destinations.ForumSearchPostPageDestination
 import com.huanchengfly.tieba.post.ui.page.destinations.ReplyPageDestination
 import com.huanchengfly.tieba.post.ui.page.forum.generaltablist.GeneralTabListPage
@@ -153,6 +152,8 @@ import com.huanchengfly.tieba.post.ui.widgets.compose.MenuScope
 import com.huanchengfly.tieba.post.ui.widgets.compose.MyScaffold
 import com.huanchengfly.tieba.post.ui.widgets.compose.PullToRefreshLayout
 import com.huanchengfly.tieba.post.ui.widgets.compose.Sizes
+import com.huanchengfly.tieba.post.ui.widgets.compose.TopActionIsland
+import com.huanchengfly.tieba.post.ui.widgets.compose.TopActionIslandButton
 import com.huanchengfly.tieba.post.ui.widgets.compose.Toolbar
 import com.huanchengfly.tieba.post.ui.widgets.compose.debounceClickable
 import com.huanchengfly.tieba.post.ui.widgets.compose.isEnhancedForumBlocked
@@ -1231,43 +1232,42 @@ fun ForumPage(
                                 verticalAlignment = Alignment.CenterVertically,
                                 modifier = Modifier
                                     .onSizeChanged { rightSlotWidthPx = it.width }
-                                    .padding(end = 4.dp),
+                                    .padding(end = 12.dp),
                             ) {
                                 val forumId = forumInfo?.get { id }
-                                if (forumId != null) {
-                                    var lastClickTime by remember { mutableLongStateOf(0L) }
-                                    IconButton(
-                                        onClick = {
-                                            val currentTime = System.currentTimeMillis()
-                                            if (currentTime - lastClickTime >= 500L) {
-                                                navigator.navigate(ForumSearchPostPageDestination(forumName, forumId))
-                                            }
-                                            lastClickTime = currentTime
-                                        }
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.Rounded.Search,
-                                            contentDescription = stringResource(id = R.string.btn_search_in_forum),
-                                            tint = ExtendedTheme.colors.onTopBar,
+                                TopActionIsland {
+                                    if (forumId != null) {
+                                        var lastClickTime by remember { mutableLongStateOf(0L) }
+                                        TopActionIslandButton(
+                                            icon = Icons.Rounded.Search,
+                                            description = stringResource(id = R.string.btn_search_in_forum),
+                                            onClick = {
+                                                val currentTime = System.currentTimeMillis()
+                                                if (currentTime - lastClickTime >= 500L) {
+                                                    navigator.navigate(ForumSearchPostPageDestination(forumName, forumId))
+                                                }
+                                                lastClickTime = currentTime
+                                            },
                                         )
                                     }
-                                }
-                                Box {
-                                    val menuState = rememberMenuState()
-                                    ClickMenu(
-                                        menuContent = forumMenuContent,
-                                        menuState = menuState,
-                                        triggerShape = CircleShape
-                                    ) {
-                                        Box(
-                                            modifier = Modifier.size(48.dp),
-                                            contentAlignment = Alignment.Center
+                                    Box {
+                                        val menuState = rememberMenuState()
+                                        ClickMenu(
+                                            menuContent = forumMenuContent,
+                                            menuState = menuState,
+                                            triggerShape = CircleShape
                                         ) {
-                                            Icon(
-                                                imageVector = Icons.Rounded.MoreVert,
-                                                contentDescription = stringResource(id = R.string.btn_more),
-                                                tint = ExtendedTheme.colors.onTopBar,
-                                            )
+                                            Box(
+                                                modifier = Modifier.size(36.dp).clip(CircleShape),
+                                                contentAlignment = Alignment.Center
+                                            ) {
+                                                Icon(
+                                                    imageVector = Icons.Rounded.MoreVert,
+                                                    contentDescription = stringResource(id = R.string.btn_more),
+                                                    tint = ExtendedTheme.colors.text,
+                                                    modifier = Modifier.size(20.dp),
+                                                )
+                                            }
                                         }
                                     }
                                 }

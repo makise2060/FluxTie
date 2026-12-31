@@ -2,6 +2,7 @@ package com.huanchengfly.tieba.post.ui.page.forum.threadlist
 
 import android.content.Context
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -182,14 +183,20 @@ private fun TopThreadItem(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     type: String = stringResource(id = R.string.content_top),
+    inGrid: Boolean = false,
 ) {
     val colors = ExtendedTheme.colors
     val cardBg = if (colors.card == colors.background) colors.floorCard else colors.card
+    val borderColor = colors.divider.copy(alpha = if (colors.isNightMode) 0.35f else 0.42f)
     Row(
         modifier = modifier
-            .padding(horizontal = 10.dp)
+            .then(if (inGrid) Modifier else Modifier.padding(horizontal = 10.dp))
             .clip(RoundedCornerShape(14.dp))
             .background(cardBg)
+            .then(
+                if (inGrid) Modifier.border(0.5.dp, borderColor, RoundedCornerShape(14.dp))
+                else Modifier
+            )
             .debounceClickable(onClick = onClick)
             .padding(horizontal = 12.dp, vertical = 9.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -321,38 +328,60 @@ private fun ThreadList(
                             expanded = pinnedExpanded,
                             itemCount = pinned.size + if (ruleTitle != null) 1 else 0,
                             modifier = Modifier.fillMaxWidth(),
+                            horizontalPadding = 2.dp,
                             onToggle = { pinnedExpanded = !pinnedExpanded }
                         )
                     }
                 }
                 if (pinnedExpanded) {
-                    if (ruleTitle != null) {
-                        item(key = "ForumRule", span = StaggeredGridItemSpan.FullLine) {
-                            TopThreadItem(
-                                title = ruleTitle,
-                                onClick = { onOpenForumRule?.invoke() },
-                                modifier = Modifier.fillMaxWidth(),
-                                type = stringResource(id = R.string.desc_forum_rule)
-                            )
+                    // 横屏多列下将「吧规 + 置顶帖」收拢为 2 列紧凑卡片行，省出首屏高度且与下方瀑布流边缘严格对齐
+                    val pinnedSlots = buildList<Pair<String, @Composable () -> Unit>> {
+                        if (ruleTitle != null) {
+                            add("ForumRule" to {
+                                TopThreadItem(
+                                    title = ruleTitle,
+                                    onClick = { onOpenForumRule?.invoke() },
+                                    modifier = Modifier.fillMaxWidth(),
+                                    type = stringResource(id = R.string.desc_forum_rule),
+                                    inGrid = true,
+                                )
+                            })
+                        }
+                        pinned.forEachIndexed { index, data ->
+                            add("pinned_${index}_${data.thread.get { id }}" to {
+                                ThreadRow(
+                                    data = data,
+                                    forum = forum,
+                                    inGrid = true,
+                                    onItemClicked = onItemClicked,
+                                    onItemReplyClicked = onItemReplyClicked,
+                                    onAgree = onAgree,
+                                    onOriginThreadClicked = onOriginThreadClicked,
+                                    onUserClicked = onUserClicked,
+                                )
+                            })
                         }
                     }
-                    staggeredItemsIndexed(
-                        items = pinned,
-                        key = { index, data -> "pinned_${index}_${data.thread.get { id }}" },
-                        contentType = { _, data -> data.contentType() },
-                        span = { _, _ -> StaggeredGridItemSpan.FullLine },
-                    ) { _, data ->
-                        ThreadRow(
-                            data = data,
-                            forum = forum,
-                            inGrid = true,
-                            onItemClicked = onItemClicked,
-                            onItemReplyClicked = onItemReplyClicked,
-                            onAgree = onAgree,
-                            onOriginThreadClicked = onOriginThreadClicked,
-                            onUserClicked = onUserClicked,
-                            modifier = Modifier.animateItem(),
-                        )
+                    pinnedSlots.chunked(2).forEachIndexed { rowIdx, rowSlots ->
+                        item(
+                            key = "pinned_row_${rowIdx}_${rowSlots.joinToString("_") { it.first }}",
+                            span = StaggeredGridItemSpan.FullLine,
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                rowSlots.forEach { (_, slotContent) ->
+                                    Box(modifier = Modifier.weight(1f)) {
+                                        slotContent()
+                                    }
+                                }
+                                if (rowSlots.size == 1) {
+                                    Spacer(modifier = Modifier.weight(1f))
+                                }
+                            }
+                        }
                     }
                 }
                 staggeredItemsIndexed(
@@ -429,6 +458,7 @@ private fun ThreadRow(
                     title = title,
                     onClick = { onItemClicked(item) },
                     modifier = Modifier.fillMaxWidth(),
+                    inGrid = inGrid,
                 )
             } else {
                 FeedCard(
@@ -452,11 +482,12 @@ private fun PinnedSectionHeader(
     itemCount: Int,
     onToggle: () -> Unit,
     modifier: Modifier = Modifier,
+    horizontalPadding: androidx.compose.ui.unit.Dp = 16.dp,
 ) {
     Row(
         modifier = modifier
             .debounceClickable(onClick = onToggle)
-            .padding(horizontal = 16.dp, vertical = 10.dp),
+            .padding(horizontal = horizontalPadding, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp)
     ) {

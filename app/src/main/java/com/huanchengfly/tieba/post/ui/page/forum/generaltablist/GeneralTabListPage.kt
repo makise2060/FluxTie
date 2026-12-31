@@ -283,12 +283,13 @@ private fun TopThreadItem(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     type: String = stringResource(id = R.string.content_top),
+    inGrid: Boolean = false,
 ) {
     val colors = ExtendedTheme.colors
     val cardBg = if (colors.card == colors.background) colors.floorCard else colors.card
     Row(
         modifier = modifier
-            .padding(horizontal = 10.dp)
+            .then(if (inGrid) Modifier else Modifier.padding(horizontal = 10.dp))
             .clip(RoundedCornerShape(14.dp))
             .background(cardBg)
             .debounceClickable(onClick = onClick)
@@ -434,6 +435,7 @@ private fun ThreadList(
                                 title = title,
                                 onClick = { onItemClicked(item) },
                                 modifier = Modifier.fillMaxWidth(),
+                                inGrid = true,
                             )
                         } else {
                             FeedCard(

@@ -68,9 +68,16 @@ internal fun AdaptiveFeedLayout(
         val columns = if (!isWindowLandscapeAndTall) {
             1
         } else {
+            // 根窗口已确认横屏且高度 >= 480dp；在分栏右栏（如个人主页右栏 640~720dp）中，
+            // 避免拿局部容器宽度与全屏高度比较而误判为竖屏单列。
+            val effectiveHeightDp = if (maxWidth.value >= 600f) {
+                minOf(windowHeightDp, maxWidth.value - 1f).coerceAtLeast(480f)
+            } else {
+                windowHeightDp.coerceAtLeast(maxHeight.value)
+            }
             adaptiveFeedColumns(
                 availableWidthDp = maxWidth.value,
-                availableHeightDp = windowHeightDp.coerceAtLeast(maxHeight.value),
+                availableHeightDp = effectiveHeightDp,
                 densityPref = densityPref,
                 inSplitPane = inSplitList,
             )

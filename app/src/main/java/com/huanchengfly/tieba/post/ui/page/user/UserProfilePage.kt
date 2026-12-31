@@ -9,7 +9,10 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.IntrinsicSize
@@ -723,17 +726,16 @@ private fun UserProfileContentExpanded(
         }
     ) { paddingValues ->
         ProvideContentColor(color = ExtendedTheme.colors.text) {
-            Box(
-                modifier = Modifier.fillMaxSize()
+            BoxWithConstraints(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(paddingValues)
             ) {
+                val leftWidth = (maxWidth.value * 0.28f).coerceIn(280f, 340f).dp
                 Row(
                     modifier = Modifier
-                        .padding(paddingValues)
-                        .fillMaxHeight()
-                        .widthIn(max = ContentWidth.ProfileSplit)
-                        .fillMaxWidth()
-                        .padding(horizontal = 24.dp)
-                        .align(Alignment.TopCenter),
+                        .fillMaxSize()
+                        .padding(horizontal = 20.dp),
                     horizontalArrangement = Arrangement.spacedBy(16.dp)
                 ) {
                     val pages = remember {
@@ -792,40 +794,49 @@ private fun UserProfileContentExpanded(
                     }
                     val pagerState = rememberPagerState { pages.size }
 
-                    UserProfileDetail(
-                        user = user,
+                    Column(
                         modifier = Modifier
-                            .weight(1f)
-                            .align(Alignment.Top),
-                        showBtn = showActionBtn,
-                        isSelf = isSelf,
-                        onBtnClick = {
-                            if (disableButton || !showActionBtn) {
-                                return@UserProfileDetail
+                            .width(leftWidth)
+                            .fillMaxHeight()
+                            .verticalScroll(rememberScrollState())
+                            .padding(vertical = 8.dp),
+                    ) {
+                        UserProfileDetail(
+                            user = user,
+                            modifier = Modifier.fillMaxWidth(),
+                            showBtn = showActionBtn,
+                            isSelf = isSelf,
+                            onBtnClick = {
+                                if (disableButton || !showActionBtn) {
+                                    return@UserProfileDetail
+                                }
+                                if (isSelf) {
+                                    context.goToActivity<EditProfileActivity>()
+                                } else if (user.get { has_concerned } == 0) {
+                                    onFollow()
+                                } else {
+                                    onUnfollow()
+                                }
+                            },
+                            onCopyIdClick = {
+                                TiebaUtil.copyText(
+                                    context,
+                                    user.get { id }.toString()
+                                )
                             }
-                            if (isSelf) {
-                                context.goToActivity<EditProfileActivity>()
-                            } else if (user.get { has_concerned } == 0) {
-                                onFollow()
-                            } else {
-                                onUnfollow()
-                            }
-                        },
-                        onCopyIdClick = {
-                            TiebaUtil.copyText(
-                                context,
-                                user.get { id }.toString()
-                            )
-                        }
-                    )
+                        )
+                    }
 
                     Column(
-                        modifier = Modifier.weight(2f)
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxHeight(),
                     ) {
                         UserProfileTabRow(
                             user = user,
                             pages = pages,
                             pagerState = pagerState,
+                            modifier = Modifier.widthIn(max = 460.dp),
                         )
 
                         LazyLoadHorizontalPager(

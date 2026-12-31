@@ -119,15 +119,20 @@ fun AdaptiveFeedSkeleton(
     val config = LocalConfiguration.current
     val windowWidthDp = config.screenWidthDp.toFloat()
     val windowHeightDp = config.screenHeightDp.toFloat()
-    val isWindowLandscape = windowWidthDp > windowHeightDp
+    val isWindowLandscape = windowWidthDp > windowHeightDp && windowHeightDp >= 480f
 
     BoxWithConstraints(modifier = modifier.fillMaxWidth()) {
         val columns = if (!isWindowLandscape) {
             1
         } else {
+            val effectiveHeightDp = if (maxWidth.value >= 600f) {
+                minOf(windowHeightDp, maxWidth.value - 1f).coerceAtLeast(480f)
+            } else {
+                windowHeightDp
+            }
             adaptiveFeedColumns(
                 availableWidthDp = maxWidth.value,
-                availableHeightDp = windowHeightDp,
+                availableHeightDp = effectiveHeightDp,
                 densityPref = density,
             )
         }

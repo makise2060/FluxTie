@@ -13,6 +13,11 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.lazy.staggeredgrid.LazyStaggeredGridState
+import androidx.compose.foundation.lazy.staggeredgrid.LazyVerticalStaggeredGrid
+import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridCells
+import androidx.compose.foundation.lazy.staggeredgrid.items as staggeredItems
+import androidx.compose.foundation.lazy.staggeredgrid.rememberLazyStaggeredGridState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -50,6 +55,8 @@ import com.huanchengfly.tieba.post.ui.page.destinations.ForumPageDestination
 import com.huanchengfly.tieba.post.ui.page.destinations.SubPostsPageDestination
 import com.huanchengfly.tieba.post.ui.page.destinations.ThreadPageDestination
 import com.huanchengfly.tieba.post.ui.page.destinations.UserProfilePageDestination
+import com.huanchengfly.tieba.post.ui.page.main.adaptive.AdaptiveFeedLayout
+import com.huanchengfly.tieba.post.ui.page.main.adaptive.LocalFeedCardGridMode
 import com.huanchengfly.tieba.post.ui.widgets.compose.Button
 import com.huanchengfly.tieba.post.ui.widgets.compose.PullRefreshLogoIndicator
 import com.huanchengfly.tieba.post.ui.widgets.compose.Card
@@ -177,6 +184,7 @@ fun UserPostPage(
         )
 
         val lazyListState = rememberLazyListState()
+        val staggeredGridState = rememberLazyStaggeredGridState()
 
         val pullRefreshModifier =
             if (enablePullRefresh) Modifier.pullRefresh(pullRefreshState) else Modifier
@@ -188,12 +196,14 @@ fun UserPostPage(
                     viewModel.send(UserPostUiIntent.LoadMore(uid, isThread, currentPage))
                 },
                 loadEnd = !hasMore,
-                lazyListState = lazyListState
+                lazyListState = lazyListState,
+                staggeredGridState = staggeredGridState,
             ) {
                 UserPostList(
                     data = posts,
                     fluid = fluid,
                     lazyListState = lazyListState,
+                    staggeredGridState = staggeredGridState,
                     onClickItem = { threadId, postId, isSubPost ->
                         if (postId == null) {
                             navigator.navigate(ThreadPageDestination(threadId))
@@ -263,6 +273,7 @@ private fun UserPostList(
     data: ImmutableList<PostListItemData>,
     fluid: Boolean = false,
     lazyListState: LazyListState = rememberLazyListState(),
+    staggeredGridState: LazyStaggeredGridState = rememberLazyStaggeredGridState(),
     onClickItem: (threadId: Long, postId: Long?, isSubPost: Boolean) -> Unit = { _, _, _ -> },
     onAgreeItem: (PostInfoList) -> Unit = {},
     onClickReply: (PostInfoList) -> Unit = {},
@@ -270,29 +281,65 @@ private fun UserPostList(
     onClickForum: (name: String) -> Unit = {},
     onClickOriginThread: (threadId: Long) -> Unit = {},
 ) {
-    MyLazyColumn(
-        state = lazyListState,
-        verticalArrangement = Arrangement.spacedBy(12.dp)
-    ) {
-        items(
-            items = data,
-            key = {
-                "${it.data.get { thread_id }}_${it.data.get { post_id }}"
+    AdaptiveFeedLayout(
+        lazyListState = lazyListState,
+        staggeredGridState = staggeredGridState,
+        singleColumnContent = { activeListState ->
+            MyLazyColumn(
+                state = activeListState,
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+                contentPadding = PaddingValues(vertical = 8.dp),
+            ) {
+                items(
+                    items = data,
+                    key = {
+                        "${it.data.get { thread_id }}_${it.data.get { post_id }}"
+                    }
+                ) { itemData ->
+                    Container(fluid = fluid) {
+                        UserPostItem(
+                            post = itemData,
+                            onClick = onClickItem,
+                            onAgree = onAgreeItem,
+                            onClickReply = onClickReply,
+                            onClickUser = onClickUser,
+                            onClickForum = onClickForum,
+                            onClickOriginThread = onClickOriginThread,
+                        )
+                    }
+                }
             }
-        ) { itemData ->
-            Container(fluid = fluid) {
-                UserPostItem(
-                    post = itemData,
-                    onClick = onClickItem,
-                    onAgree = onAgreeItem,
-                    onClickReply = onClickReply,
-                    onClickUser = onClickUser,
-                    onClickForum = onClickForum,
-                    onClickOriginThread = onClickOriginThread,
-                )
+        },
+        staggeredGridContent = { columns, gridState ->
+            LazyVerticalStaggeredGrid(
+                columns = StaggeredGridCells.Fixed(columns),
+                state = gridState,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalItemSpacing = 12.dp,
+                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
+                modifier = Modifier.fillMaxSize(),
+            ) {
+                staggeredItems(
+                    items = data,
+                    key = {
+                        "${it.data.get { thread_id }}_${it.data.get { post_id }}"
+                    }
+                ) { itemData ->
+                    Box(modifier = Modifier.animateItem()) {
+                        UserPostItem(
+                            post = itemData,
+                            onClick = onClickItem,
+                            onAgree = onAgreeItem,
+                            onClickReply = onClickReply,
+                            onClickUser = onClickUser,
+                            onClickForum = onClickForum,
+                            onClickOriginThread = onClickOriginThread,
+                        )
+                    }
+                }
             }
-        }
-    }
+        },
+    )
 }
 
 @Composable

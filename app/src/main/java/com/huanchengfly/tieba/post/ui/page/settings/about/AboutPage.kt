@@ -42,6 +42,7 @@ import androidx.compose.material.Icon
 import androidx.compose.material.MaterialTheme
 import androidx.compose.material.TextButton
 import androidx.compose.material.Text
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.rounded.OpenInNew
@@ -54,8 +55,12 @@ import androidx.compose.material.icons.rounded.Email
 import androidx.compose.material.icons.rounded.Report
 import androidx.compose.material.icons.rounded.Star
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -81,14 +86,17 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.huanchengfly.tieba.post.BuildConfig
 import com.huanchengfly.tieba.post.R
+import com.huanchengfly.tieba.post.diagnostics.DiagnosticsRuntime
 import com.huanchengfly.tieba.post.toastShort
 import com.huanchengfly.tieba.post.ui.common.anim.MotionTokens
 import com.huanchengfly.tieba.post.ui.common.theme.compose.ExtendedTheme
 import com.huanchengfly.tieba.post.ui.page.destinations.LogPageDestination
 import com.huanchengfly.tieba.post.ui.widgets.compose.Avatar
 import com.huanchengfly.tieba.post.ui.widgets.compose.BackNavigationIcon
+import com.huanchengfly.tieba.post.ui.widgets.compose.Button
 import com.huanchengfly.tieba.post.ui.widgets.compose.FluxTieBrandIconCanvas
 import com.huanchengfly.tieba.post.ui.widgets.compose.MyScaffold
+import com.huanchengfly.tieba.post.ui.widgets.compose.PageIconBadge
 import com.huanchengfly.tieba.post.ui.widgets.compose.TitleCentredToolbar
 import com.huanchengfly.tieba.post.utils.LauncherIcons
 import com.huanchengfly.tieba.post.utils.appPreferences
@@ -106,12 +114,55 @@ private const val FEEDBACK_EMAIL = "makise2060@gmail.com"
 private val BentoHeroShape = RoundedCornerShape(26.dp)
 private val BentoTileShape = RoundedCornerShape(22.dp)
 
+private enum class FeedbackChannel { GitHub, Email }
+
 @Destination
 @Composable
 fun AboutPage(navigator: DestinationsNavigator) {
     val context = LocalContext.current
     val colors = ExtendedTheme.colors
     val bottomInset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+    var pendingFeedback by remember { mutableStateOf<FeedbackChannel?>(null) }
+
+    val openDirectFeedback: (FeedbackChannel) -> Unit = { channel ->
+        when (channel) {
+            FeedbackChannel.GitHub -> {
+                val issueUrl = runCatching { DiagnosticsRuntime.feedbackIssueUrl() }
+                    .getOrDefault("$REPO_URL/issues/new")
+                launchUrl(context, navigator, issueUrl)
+            }
+            FeedbackChannel.Email -> {
+                val subject = context.getString(R.string.feedback_email_subject, BuildConfig.VERSION_NAME)
+                val body = runCatching { DiagnosticsRuntime.feedbackIssueTemplate() }.getOrDefault("")
+                val intent = Intent(Intent.ACTION_SENDTO).apply {
+                    data = Uri.parse("mailto:$FEEDBACK_EMAIL")
+                    putExtra(Intent.EXTRA_SUBJECT, subject)
+                    if (body.isNotBlank()) putExtra(Intent.EXTRA_TEXT, body)
+                }
+                val launched = runCatching { context.startActivity(intent) }.isSuccess
+                if (!launched) {
+                    val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+                    cm?.setPrimaryClip(ClipData.newPlainText("FluxTie Feedback Email", FEEDBACK_EMAIL))
+                    context.toastShort(R.string.feedback_email_no_app)
+                }
+            }
+        }
+    }
+
+    pendingFeedback?.let { channel ->
+        FeedbackDiagnosticsGuideDialog(
+            channel = channel,
+            onGoLogs = {
+                pendingFeedback = null
+                navigator.navigate(LogPageDestination)
+            },
+            onContinueDirect = {
+                pendingFeedback = null
+                openDirectFeedback(channel)
+            },
+            onDismiss = { pendingFeedback = null },
+        )
+    }
 
     MyScaffold(
         backgroundColor = Color.Transparent,
@@ -210,14 +261,8 @@ fun AboutPage(navigator: DestinationsNavigator) {
                             }
 
                             AboutSupportCard(
-                                onIssueClick = { launchUrl(context, navigator, "$REPO_URL/issues/new") },
-                                onEmailClick = {
-                                    runCatching {
-                                        context.startActivity(
-                                            Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:$FEEDBACK_EMAIL"))
-                                        )
-                                    }
-                                },
+                                onIssueClick = { pendingFeedback = FeedbackChannel.GitHub },
+                                onEmailClick = { pendingFeedback = FeedbackChannel.Email },
                             )
                         }
                     }
@@ -290,14 +335,8 @@ fun AboutPage(navigator: DestinationsNavigator) {
                     }
 
                     AboutSupportCard(
-                        onIssueClick = { launchUrl(context, navigator, "$REPO_URL/issues/new") },
-                        onEmailClick = {
-                            runCatching {
-                                context.startActivity(
-                                    Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:$FEEDBACK_EMAIL"))
-                                )
-                            }
-                        },
+                        onIssueClick = { pendingFeedback = FeedbackChannel.GitHub },
+                        onEmailClick = { pendingFeedback = FeedbackChannel.Email },
                     )
 
                     // 6. 克制页脚
@@ -765,4 +804,78 @@ private fun AboutCompactListRow(
             modifier = Modifier.size(19.dp),
         )
     }
+}
+
+@Composable
+private fun FeedbackDiagnosticsGuideDialog(
+    channel: FeedbackChannel,
+    onGoLogs: () -> Unit,
+    onContinueDirect: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val colors = ExtendedTheme.colors
+    val continueLabel = stringResource(
+        if (channel == FeedbackChannel.GitHub) R.string.feedback_diag_guide_continue_github
+        else R.string.feedback_diag_guide_continue_email
+    )
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(usePlatformDefaultWidth = false),
+        modifier = Modifier
+            .padding(horizontal = 24.dp)
+            .widthIn(max = 460.dp)
+            .fillMaxWidth(),
+        shape = RoundedCornerShape(28.dp),
+        containerColor = colors.card,
+        icon = { PageIconBadge(Icons.Rounded.BugReport, size = 48.dp) },
+        title = {
+            Text(
+                text = stringResource(R.string.feedback_diag_guide_title),
+                color = colors.text,
+                style = MaterialTheme.typography.h6,
+                fontWeight = FontWeight.SemiBold,
+            )
+        },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text(
+                    text = stringResource(R.string.feedback_diag_guide_reason),
+                    color = colors.text,
+                    fontSize = 13.5.sp,
+                    lineHeight = 20.sp,
+                )
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(16.dp))
+                        .background(colors.floorCard)
+                        .padding(horizontal = 14.dp, vertical = 12.dp),
+                ) {
+                    Text(
+                        text = stringResource(R.string.feedback_diag_guide_steps),
+                        color = colors.text,
+                        fontSize = 13.sp,
+                        lineHeight = 21.sp,
+                        fontWeight = FontWeight.Medium,
+                    )
+                }
+                Text(
+                    text = stringResource(R.string.feedback_diag_guide_privacy),
+                    color = colors.textSecondary,
+                    fontSize = 12.sp,
+                    lineHeight = 18.sp,
+                )
+            }
+        },
+        confirmButton = {
+            Button(onClick = onGoLogs) {
+                Text(text = stringResource(R.string.feedback_diag_guide_go_logs))
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onContinueDirect) {
+                Text(text = continueLabel, color = colors.textSecondary)
+            }
+        },
+    )
 }

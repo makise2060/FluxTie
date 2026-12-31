@@ -40,6 +40,15 @@
     <string name="title_feedback_github_issue">GitHub 反馈</string>
     <string name="summary_feedback_github_issue">提交缺陷报告或功能建议</string>
     <string name="title_feedback_email">邮件反馈</string>
+    <string name="feedback_diag_guide_title">反馈前建议先录制应用日志</string>
+    <string name="feedback_diag_guide_reason">遇到闪退、加载异常或交互故障时，仅凭文字往往难以还原现场。附带「应用日志」里的复现诊断记录，可帮开发者精准定位根因并更快修复。</string>
+    <string name="feedback_diag_guide_steps">1. 前往「应用日志」开启诊断记录\n2. 回到原页面复现一次问题\n3. 导出脱敏 JSONL 诊断文件并随反馈附上</string>
+    <string name="feedback_diag_guide_privacy">诊断文件仅含白名单脱敏信息（不含账号、Cookie 或令牌），且不会自动上传；纯功能建议可直接跳过。</string>
+    <string name="feedback_diag_guide_go_logs">前往应用日志</string>
+    <string name="feedback_diag_guide_continue_github">直接前往 GitHub</string>
+    <string name="feedback_diag_guide_continue_email">直接发送邮件</string>
+    <string name="feedback_email_subject">问题反馈：FluxTie v%1$s</string>
+    <string name="feedback_email_no_app">未找到邮件应用，已复制反馈邮箱</string>
     <string name="title_check_update">检查更新</string>
     <string name="title_open_source_license">开源许可</string>
     <string name="title_project_source">项目源码</string>

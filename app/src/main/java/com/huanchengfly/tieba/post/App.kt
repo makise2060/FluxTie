@@ -69,6 +69,7 @@ import com.huanchengfly.tieba.post.utils.parseColorHexOrNull
 import dagger.hilt.android.HiltAndroidApp
 import java.nio.ByteBuffer
 import kotlin.concurrent.thread
+import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -107,7 +108,11 @@ class App : Application(), SketchFactory {
         INSTANCE = this
         super.onCreate()
         StartupMetrics.mark("application_created")
-        val startupScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+        val startupExceptionHandler = CoroutineExceptionHandler { _, throwable ->
+            android.util.Log.w(TAG, "Uncaught startup background error", throwable)
+        }
+        val startupScope = CoroutineScope(SupervisorJob() + Dispatchers.IO + startupExceptionHandler)
+        val mainStartupScope = CoroutineScope(SupervisorJob() + Dispatchers.Main + startupExceptionHandler)
         val startedActivities = java.util.concurrent.atomic.AtomicInteger(0)
         registerActivityLifecycleCallbacks(object : ActivityLifecycleCallbacks {
             override fun onActivityCreated(activity: Activity, savedInstanceState: android.os.Bundle?) = Unit
@@ -161,30 +166,38 @@ class App : Application(), SketchFactory {
             startupScope.launch { observeSplashNightMode() }
         }
         ThemeUtils.init(ThemeDelegate)
-        CoroutineScope(Dispatchers.Main).launch {
+        mainStartupScope.launch {
             PrivacyNotice.awaitAcceptance()
-            ClientUtils.init(this@App)
-            registerActivityLifecycleCallbacks(ClipBoardLinkDetector)
-            registerActivityLifecycleCallbacks(OAIDGetter)
-            launch(Dispatchers.IO) { Config.init(this@App) }
-            ImManager.onAppStart()
+            runCatching { ClientUtils.init(this@App) }
+                .onFailure { android.util.Log.w(TAG, "ClientUtils.init failed", it) }
+            runCatching { registerActivityLifecycleCallbacks(ClipBoardLinkDetector) }
+            runCatching { registerActivityLifecycleCallbacks(OAIDGetter) }
+            startupScope.launch { Config.init(this@App) }
+            runCatching { ImManager.onAppStart() }
+                .onFailure { android.util.Log.w(TAG, "ImManager.onAppStart failed", it) }
         }
         thread {
             // 冷启动期间不禁用当前 launcher alias，避免跨日夜切换时触发系统弹回桌面（issue #68）
-            AppIconUtil.syncIconOnForeground()
-            runBlocking { BlockManager.init() }
-            EmoticonManager.init(this@App)
+            runCatching { AppIconUtil.syncIconOnForeground() }
+                .onFailure { android.util.Log.w(TAG, "syncIconOnForeground failed", it) }
+            runCatching { runBlocking { BlockManager.init() } }
+                .onFailure { android.util.Log.w(TAG, "BlockManager.init failed", it) }
+            runCatching { EmoticonManager.init(this@App) }
+                .onFailure { android.util.Log.w(TAG, "EmoticonManager.init failed", it) }
         }
         startupScope.launch {
             BlockManager.rules.collect { rules ->
-                if (rules != null) HotWidgetContent.refresh(this@App, rules)
+                if (rules != null) {
+                    runCatching { HotWidgetContent.refresh(this@App, rules) }
+                        .onFailure { android.util.Log.w(TAG, "HotWidgetContent.refresh failed", it) }
+                }
             }
         }
     }
 
     @RequiresApi(Build.VERSION_CODES.S)
     private suspend fun observeSplashNightMode() {
-        val uiModeManager = getSystemService(UiModeManager::class.java)
+        val uiModeManager = getSystemService(UiModeManager::class.java) ?: return
         dataStore.data.map { preferences ->
             ThemeUtil.splashNightMode(
                 followSystem = preferences[booleanPreferencesKey(ThemeUtil.KEY_FOLLOW_SYSTEM_NIGHT)] ?: true,
@@ -193,7 +206,10 @@ class App : Application(), SketchFactory {
         }.distinctUntilChanged().catch { error ->
             if (error !is java.io.IOException) throw error
             android.util.Log.w(TAG, "Unable to read startup theme", error)
-        }.collect { mode -> uiModeManager.setApplicationNightMode(mode) }
+        }.collect { mode ->
+            runCatching { uiModeManager.setApplicationNightMode(mode) }
+                .onFailure { android.util.Log.w(TAG, "setApplicationNightMode failed", it) }
+        }
     }
 
     /**
@@ -280,6 +296,7 @@ class App : Application(), SketchFactory {
     }
 
     object Config {
+        @Volatile
         var inited: Boolean = false
 
         var isOAIDSupported: Boolean = false
@@ -293,16 +310,28 @@ class App : Application(), SketchFactory {
 
         fun init(context: Context) {
             if (!inited) {
-                isOAIDSupported = DeviceID.supportedOAID(context)
-                if (isOAIDSupported) {
-                    DeviceID.getOAID(context, OAIDGetter)
-                } else {
-                    statusCode = -200
-                    isTrackLimited = false
+                runCatching {
+                    isOAIDSupported = DeviceID.supportedOAID(context)
+                    if (isOAIDSupported) {
+                        DeviceID.getOAID(context, OAIDGetter)
+                    } else {
+                        statusCode = -200
+                        isTrackLimited = false
+                    }
+                }.onFailure { error ->
+                    isOAIDSupported = false
+                    statusCode = -100
+                    isTrackLimited = true
+                    android.util.Log.w(TAG, "OAID init failed", error)
                 }
-                userAgent = WebSettings.getDefaultUserAgent(context)
-                appFirstInstallTime = context.packageInfo.firstInstallTime
-                appLastUpdateTime = context.packageInfo.lastUpdateTime
+                userAgent = runCatching { WebSettings.getDefaultUserAgent(context) }
+                    .onFailure { android.util.Log.w(TAG, "WebView default UA unavailable", it) }
+                    .getOrNull()
+                runCatching {
+                    val info = context.packageInfo
+                    appFirstInstallTime = info.firstInstallTime
+                    appLastUpdateTime = info.lastUpdateTime
+                }.onFailure { android.util.Log.w(TAG, "PackageInfo lookup failed", it) }
                 inited = true
             }
         }

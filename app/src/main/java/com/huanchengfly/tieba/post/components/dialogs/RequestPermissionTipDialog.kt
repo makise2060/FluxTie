@@ -36,7 +36,7 @@ class RequestPermissionTipDialog(context: Context, permission: PermissionUtils.P
             cancelButton = it.findViewById(R.id.request_permission_tip_dialog_cancel)
             confirmButton = it.findViewById(R.id.request_permission_tip_dialog_confirm)
         })
-        val permissionName = PermissionUtils.transformText(context, permission.permissions).first()
+        val permissionName = PermissionUtils.transformText(context, permission.permissions).firstOrNull().orEmpty()
         title.text = context.getString(R.string.title_request_permission_tip_dialog, permissionName)
         message.text =
             context.getString(R.string.message_request_permission_tip_dialog, permission.desc)

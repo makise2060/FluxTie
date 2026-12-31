@@ -398,20 +398,24 @@ class MainActivityV2 : BaseComposeActivity() {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU || !AccountUtil.isLoggedIn()) return
         launch {
             // 用户拒绝过就不再主动请求（issue #24），需要时到系统设置里开启
-            val denied = dataStore.data.first()[booleanPreferencesKey("notification_permission_denied")] ?: false
-            if (denied) return@launch
-            requestPermission {
-                permissions = listOf(PermissionUtils.POST_NOTIFICATIONS)
-                description = getString(R.string.desc_permission_post_notifications)
-                onGranted = {
-                    // 曾拒绝后又授权，重置标记以便再次拒绝时仍能提示
-                    dataStore.putBoolean("notification_permission_denied", false)
-                }
-                onDenied = {
-                    dataStore.putBoolean("notification_permission_denied", true)
-                }
-                onCancel = {
-                    dataStore.putBoolean("notification_permission_denied", true)
+            val denied = runCatching {
+                dataStore.data.first()[booleanPreferencesKey("notification_permission_denied")] ?: false
+            }.getOrDefault(false)
+            if (denied || isFinishing || isDestroyed) return@launch
+            runCatching {
+                requestPermission {
+                    permissions = listOf(PermissionUtils.POST_NOTIFICATIONS)
+                    description = getString(R.string.desc_permission_post_notifications)
+                    onGranted = {
+                        // 曾拒绝后又授权，重置标记以便再次拒绝时仍能提示
+                        dataStore.putBoolean("notification_permission_denied", false)
+                    }
+                    onDenied = {
+                        dataStore.putBoolean("notification_permission_denied", true)
+                    }
+                    onCancel = {
+                        dataStore.putBoolean("notification_permission_denied", true)
+                    }
                 }
             }
         }

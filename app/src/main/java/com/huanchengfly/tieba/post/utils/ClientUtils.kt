@@ -9,6 +9,7 @@ import com.huanchengfly.tieba.post.api.TiebaApi
 import com.huanchengfly.tieba.post.dataStore
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -29,28 +30,39 @@ object ClientUtils {
     var baiduId: String? = null
     var activeTimestamp: Long = System.currentTimeMillis()
 
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
     fun init(context: Context) {
-        CoroutineScope(Dispatchers.IO).launch {
-            val preferences = context.dataStore.data.first()
-            clientId = preferences[clientIdKey]
-            sampleId = preferences[sampleIdKey]
-            baiduId = preferences[baiduIdKey]
-            activeTimestamp = preferences[activeTimestampKey] ?: System.currentTimeMillis()
-            sync(context)
+        val appContext = context.applicationContext
+        scope.launch {
+            runCatching {
+                val preferences = appContext.dataStore.data.first()
+                clientId = preferences[clientIdKey]
+                sampleId = preferences[sampleIdKey]
+                baiduId = preferences[baiduIdKey]
+                activeTimestamp = preferences[activeTimestampKey] ?: System.currentTimeMillis()
+                sync(appContext)
+            }.onFailure { error ->
+                android.util.Log.w("ClientUtils", "ClientUtils.init failed", error)
+            }
         }
     }
 
     suspend fun saveBaiduId(context: Context, id: String) {
         baiduId = id
-        context.dataStore.edit {
-            it[baiduIdKey] = id
+        runCatching {
+            context.dataStore.edit {
+                it[baiduIdKey] = id
+            }
         }
     }
 
     suspend fun setActiveTimestamp() {
         activeTimestamp = System.currentTimeMillis()
-        App.INSTANCE.dataStore.edit {
-            it[activeTimestampKey] = activeTimestamp
+        runCatching {
+            App.INSTANCE.dataStore.edit {
+                it[activeTimestampKey] = activeTimestamp
+            }
         }
     }
 

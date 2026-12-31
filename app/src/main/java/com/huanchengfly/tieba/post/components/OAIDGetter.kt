@@ -15,13 +15,21 @@ object OAIDGetter : Application.ActivityLifecycleCallbacks, IGetter {
 
     override fun onActivityResumed(activity: Activity) {
         if (!App.Config.inited) {
-            App.Config.isOAIDSupported = DeviceID.supportedOAID(activity)
-            if (App.Config.isOAIDSupported) {
-                DeviceID.getOAID(activity, this)
-            } else {
+            runCatching {
+                App.Config.isOAIDSupported = DeviceID.supportedOAID(activity)
+                if (App.Config.isOAIDSupported) {
+                    DeviceID.getOAID(activity, this)
+                } else {
+                    App.Config.inited = true
+                    App.Config.statusCode = -200
+                    App.Config.isTrackLimited = false
+                }
+            }.onFailure { error ->
                 App.Config.inited = true
-                App.Config.statusCode = -200
-                App.Config.isTrackLimited = false
+                App.Config.isOAIDSupported = false
+                App.Config.statusCode = -100
+                App.Config.isTrackLimited = true
+                android.util.Log.w("OAIDGetter", "OAID fetch on resume failed", error)
             }
         }
     }

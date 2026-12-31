@@ -43,15 +43,14 @@ fun TipScreen(
 ) {
     val scrollableModifier =
         if (scrollable) Modifier.verticalScroll(rememberScrollState()) else Modifier
-    val widthFraction =
-        if (LocalWindowSizeClass.current.widthSizeClass == WindowWidthSizeClass.Compact) 0.9f else 0.5f
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         modifier = modifier.fillMaxWidth()
     ) {
         Column(
             modifier = Modifier
-                .fillMaxWidth(fraction = widthFraction)
+                .requiredWidthIn(max = 420.dp)
+                .fillMaxWidth()
                 .padding(16.dp)
                 .then(scrollableModifier),
             horizontalAlignment = Alignment.CenterHorizontally,

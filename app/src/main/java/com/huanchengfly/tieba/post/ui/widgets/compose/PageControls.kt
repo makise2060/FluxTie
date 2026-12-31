@@ -123,10 +123,13 @@ fun PageActionIcon(
         active -> colors.onPrimaryContainer
         else -> colors.text.copy(alpha = 0.85f)
     }
-    IconButton(
-        onClick = onClick,
-        enabled = enabled,
-        modifier = modifier.size(40.dp).clip(CircleShape).background(bgColor),
+    Box(
+        modifier = modifier
+            .size(40.dp)
+            .clip(CircleShape)
+            .background(bgColor)
+            .clickable(enabled = enabled, role = Role.Button, onClick = onClick),
+        contentAlignment = Alignment.Center,
     ) { Icon(icon, description, Modifier.size(20.dp), tint = tintColor) }
 }
 

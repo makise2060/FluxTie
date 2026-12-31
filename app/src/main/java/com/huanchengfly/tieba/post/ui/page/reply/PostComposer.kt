@@ -172,12 +172,17 @@ internal fun PostComposer(
                         itemsIndexed(images) { index, image ->
                             Box(Modifier.size(72.dp).clip(RoundedCornerShape(12.dp))) {
                                 AsyncImage(imageUri = image, contentDescription = stringResource(R.string.composer_attached_image, index + 1), contentScale = ContentScale.Crop, modifier = Modifier.matchParentSize())
-                                IconButton(
-                                    enabled = !busy,
-                                    onClick = { onRemoveImage(index) },
-                                    modifier = Modifier.align(Alignment.TopEnd).size(40.dp).padding(3.dp).background(colors.card, CircleShape),
+                                Box(
+                                    modifier = Modifier
+                                        .align(Alignment.TopEnd)
+                                        .padding(3.dp)
+                                        .size(28.dp)
+                                        .clip(CircleShape)
+                                        .background(colors.card.copy(alpha = 0.92f))
+                                        .clickable(enabled = !busy, role = Role.Button) { onRemoveImage(index) },
+                                    contentAlignment = Alignment.Center,
                                 ) {
-                                    Icon(Icons.Rounded.Close, stringResource(R.string.composer_remove_image, index + 1), Modifier.size(18.dp), tint = colors.text)
+                                    Icon(Icons.Rounded.Close, stringResource(R.string.composer_remove_image, index + 1), Modifier.size(16.dp), tint = colors.text)
                                 }
                             }
                         }
@@ -206,7 +211,7 @@ internal fun PostComposer(
                     colors = ButtonDefaults.buttonColors(backgroundColor = colors.primary, contentColor = colors.onPrimary),
                     contentPadding = PaddingValues(horizontal = 16.dp),
                 ) {
-                    if (busy) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp, color = colors.primary)
+                    if (busy) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp, color = colors.onPrimary)
                     else Icon(Icons.AutoMirrored.Rounded.Send, null, Modifier.size(18.dp))
                     Text(stringResource(when {
                         isUploading -> R.string.composer_uploading

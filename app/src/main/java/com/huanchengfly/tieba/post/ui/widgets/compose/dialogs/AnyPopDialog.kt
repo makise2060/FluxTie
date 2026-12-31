@@ -38,6 +38,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
@@ -116,23 +117,29 @@ private fun DialogFullScreen(
             val activityWindow = getActivityWindow()
             val dialogWindow = getDialogWindow()
             val parentView = LocalView.current.parent as View
+            val configuration = LocalConfiguration.current
             SideEffect {
-                if (activityWindow != null && dialogWindow != null && !isBackPress && !isAnimateLayout) {
-                    val attributes = WindowManager.LayoutParams()
-                    attributes.copyFrom(activityWindow.attributes)
-                    attributes.type = dialogWindow.attributes.type
-                    dialogWindow.attributes = attributes
-
-                    dialogWindow.setLayout(
-                        activityWindow.decorView.width,
-                        activityWindow.decorView.height
-                    )
+                if (activityWindow != null && dialogWindow != null && !isBackPress) {
+                    if (!isAnimateLayout) {
+                        val attributes = WindowManager.LayoutParams()
+                        attributes.copyFrom(activityWindow.attributes)
+                        attributes.type = dialogWindow.attributes.type
+                        dialogWindow.attributes = attributes
+                        isAnimateLayout = true
+                    }
+                    // 响应屏幕旋转/折叠展开时实时同步弹窗窗口尺寸与导航栏图标对比色
+                    val w = activityWindow.decorView.width
+                    val h = activityWindow.decorView.height
+                    if (w > 0 && h > 0 && (dialogWindow.attributes.width != w || dialogWindow.attributes.height != h)) {
+                        dialogWindow.setLayout(w, h)
+                    }
                     WindowCompat.getInsetsController(dialogWindow, parentView)
                         .isAppearanceLightNavigationBars =
                         properties.isAppearanceLightNavigationBars
-                    isAnimateLayout = true
                 }
             }
+            // 读取 configuration 确保横竖屏切换或分屏尺寸变更时触发重组并同步窗口尺寸
+            configuration.screenWidthDp + configuration.screenHeightDp
             Box(
                 modifier = Modifier.fillMaxSize(),
                 contentAlignment = when (properties.direction) {

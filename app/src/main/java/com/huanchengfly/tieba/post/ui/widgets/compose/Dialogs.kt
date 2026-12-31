@@ -367,6 +367,7 @@ fun BaseDialog(
                 direction = direction,
                 dismissOnBackPress = cancelable,
                 dismissOnClickOutside = cancelableOnTouchOutside,
+                isAppearanceLightNavigationBars = !ExtendedTheme.colors.isNightMode,
                 imePadding = imePadding
             )
         ) {
@@ -413,7 +414,7 @@ fun Dialog(
                         Modifier.fillMaxWidth()
                     } else {
                         Modifier
-                            .widthIn(max = 460.dp)
+                            .widthIn(max = ContentWidth.OverlayDialog)
                             .fillMaxWidth(0.86f)
                     }
                 )

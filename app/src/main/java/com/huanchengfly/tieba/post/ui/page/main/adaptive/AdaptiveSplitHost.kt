@@ -337,11 +337,18 @@ internal fun AdaptiveSplitHost(
                         if (plan.isFoldAligned) {
                             Spacer(Modifier.width(activeGapDp.dp))
                         } else {
+                            // 静止态零硬竖线，仅拖拽调整分栏宽度时浮现主题色细腻指示线
                             Box(
                                 modifier = Modifier
                                     .width(activeGapDp.dp)
                                     .fillMaxHeight()
-                                    .background(ExtendedTheme.colors.divider.copy(alpha = 0.65f))
+                                    .then(
+                                        if (isDragging) {
+                                            Modifier.background(ExtendedTheme.colors.primary.copy(alpha = 0.35f))
+                                        } else {
+                                            Modifier
+                                        }
+                                    )
                             )
                         }
                     }
@@ -464,16 +471,14 @@ internal fun AdaptiveSplitHost(
                         },
                     contentAlignment = Alignment.Center,
                 ) {
-                    if (shownListWidthFloat > 1f || isDragging) {
+                    // 静止态保持纯粹无杂线视觉，仅在拖拽分栏时显露胶囊手柄反馈
+                    if (isDragging) {
                         Box(
                             modifier = Modifier
-                                .width(if (isDragging) 5.dp else 4.dp)
-                                .height(if (isDragging) 44.dp else 36.dp)
+                                .width(5.dp)
+                                .height(44.dp)
                                 .clip(CircleShape)
-                                .background(
-                                    if (isDragging) colors.primary.copy(alpha = 0.85f)
-                                    else colors.textDisabled.copy(alpha = 0.45f)
-                                )
+                                .background(colors.primary.copy(alpha = 0.85f))
                         )
                     }
                 }

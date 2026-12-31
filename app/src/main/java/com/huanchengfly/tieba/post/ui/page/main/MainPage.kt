@@ -117,6 +117,9 @@ const val MAIN_TAB_ID_NOTIFICATION = "notification"
 
 internal val LocalShowMainPageSearch = compositionLocalOf { false }
 
+/** 标识主页当前是否采用左侧边栏导航（为 false 时主页面需自行在顶栏保留账号头像切号入口）。 */
+internal val LocalUsesNavigationRail = compositionLocalOf { false }
+
 @Composable
 private fun NavigationWrapper(
     currentPosition: Int,
@@ -257,7 +260,7 @@ fun MainPage(
                     content = {
                         HomePage(
                             viewModel = homeViewModel,
-                            canOpenExplore = !LocalContext.current.appPreferences.hideExplore
+                            canOpenExplore = !hideExplore
                         ) {
                             onChangePosition(1)
                         }
@@ -339,8 +342,10 @@ fun MainPage(
         drawContent()
     }
     val saveableStateHolder = rememberSaveableStateHolder()
-    // 真悬浮布局:胶囊叠于内容之上,内容 edge-to-edge;经典贴底/Rail 模式沿用 Scaffold 避让
+    // 真悬浮布局:胶囊叠于内容之上,内容 edge-to-edge;经典贴底由 BottomNavigation 消化 insets;
+    // 侧边栏模式 bottomBar 槽为空,各列表需自行补足 navigationBarsInset 防止手势条/三键压底。
     val usesBottomNavigation = navigationType == MainNavigationType.BOTTOM_NAVIGATION
+    val usesRail = navigationType == MainNavigationType.NAVIGATION_RAIL
     val floatingLayout = usesBottomNavigation && floatingBottomNav
     val fixedBottomLayout = usesBottomNavigation && !floatingBottomNav
     // M2 Scaffold 不做系统 insets 避让(contentWindowInsets 传的是全 0),悬浮模式下底部
@@ -399,17 +404,26 @@ fun MainPage(
             useLiquidGlassRail = floatingBottomNav,
             onSearchClick = { navigator.navigate(SearchPageDestination) },
         ) {
+            val mainBottomInsets = when {
+                floatingLayout -> MainBottomBreathing + navigationBarsInset
+                usesRail -> navigationBarsInset
+                else -> 0.dp
+            }
+            val feedbackBottomClearance = when {
+                floatingLayout -> MainBottomBreathing
+                usesRail -> navigationBarsInset
+                else -> 0.dp
+            }
             CompositionLocalProvider(
                 LocalShowMainPageSearch provides fixedBottomLayout,
-                LocalMainBottomInsets provides (if (floatingLayout) {
-                    MainBottomBreathing + navigationBarsInset
-                } else 0.dp),
+                LocalUsesNavigationRail provides usesRail,
+                LocalMainBottomInsets provides mainBottomInsets,
             ) {
-                RegisterFeedbackBottomClearance(if (floatingLayout) MainBottomBreathing else 0.dp)
+                RegisterFeedbackBottomClearance(feedbackBottomClearance)
                 MyScaffold(
                     backgroundColor = Color.Transparent,
                     modifier = Modifier.fillMaxSize(),
-                    snackbarBottomPadding = if (floatingLayout) MainBottomBreathing else 0.dp,
+                    snackbarBottomPadding = feedbackBottomClearance,
                     // 悬浮模式:bottomBar 槽留空,M2 Scaffold 内容自然 edge-to-edge,
                     // 底部由各列表的 LocalMainBottomInsets 呼吸位接管
                     bottomBar = {

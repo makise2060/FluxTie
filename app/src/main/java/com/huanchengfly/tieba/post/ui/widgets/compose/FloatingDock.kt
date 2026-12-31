@@ -4,6 +4,7 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.EaseOut
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -126,7 +127,7 @@ internal fun FloatingDockSearchButton(
         Icon(
             imageVector = Icons.Rounded.Search,
             contentDescription = stringResource(R.string.title_search),
-            tint = MaterialTheme.colors.onSurface,
+            tint = themeColors.text,
             modifier = Modifier.size(22.dp),
         )
     }
@@ -216,7 +217,12 @@ internal fun Modifier.dockShell(
             alpha = if (themeColors.isNightMode) 0.2f else 0.1f,
         ),
     )
-    if (!isBlurEnabled) return shell.background(containerColor, shape)
+    if (!isBlurEnabled) {
+        val borderAlpha = if (themeColors.isNightMode) 0.50f else 0.65f
+        return shell
+            .background(containerColor, shape)
+            .border(0.5.dp, themeColors.divider.copy(alpha = borderAlpha), shape)
+    }
 
     val highlight = rememberGravityRotatedHighlight(indicatorSpecular, extraDegrees = -45f)
     return shell.drawBackdrop(
@@ -288,7 +294,7 @@ private fun FloatingDockImpl(
     val isDark = themeColors.isNightMode
     val pillShape = remember { CircleShape }
     val accentColor = themeColors.primary
-    val tabContentColor = MaterialTheme.colors.onSurface
+    val tabContentColor = themeColors.text
     val containerColor = themeColors.dockShellColor(isBlurEnabled)
     val tabsBackdrop = rememberLayerBackdrop()
     val density = LocalDensity.current

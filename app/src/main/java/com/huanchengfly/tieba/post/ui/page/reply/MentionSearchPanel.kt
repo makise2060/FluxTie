@@ -39,6 +39,7 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -208,13 +209,16 @@ internal fun MentionSearchPanel(
                 )
             }
             if (keyword.isNotEmpty()) {
-                IconButton(
-                    onClick = { keyword = "" },
-                    modifier = Modifier.size(28.dp),
+                Box(
+                    modifier = Modifier
+                        .size(28.dp)
+                        .clip(CircleShape)
+                        .clickable(role = Role.Button) { keyword = "" },
+                    contentAlignment = Alignment.Center,
                 ) {
                     Icon(
                         imageVector = Icons.Rounded.Clear,
-                        contentDescription = null,
+                        contentDescription = stringResource(R.string.button_clear),
                         tint = colors.textSecondary,
                         modifier = Modifier.size(16.dp),
                     )

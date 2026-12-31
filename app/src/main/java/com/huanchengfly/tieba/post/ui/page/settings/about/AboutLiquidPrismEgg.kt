@@ -1,5 +1,9 @@
 package com.huanchengfly.tieba.post.ui.page.settings.about
 
+import android.content.Context
+import android.os.Build
+import android.view.Surface
+import android.view.WindowManager
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -67,8 +71,11 @@ import androidx.compose.ui.graphics.shadow.Shadow
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.util.VelocityTracker
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
@@ -113,6 +120,38 @@ internal enum class PrismShapeStyle(val labelRes: Int) {
 }
 
 /**
+ * 将 miuix-blur [rememberDeviceTilt] 输出的设备物理坐标系重力单位向量 (gx = -R[6], gy = -R[7])，
+ * 依据当前屏幕旋转角 [displayRotation] 转换为 Android Canvas 屏幕坐标加速度方向（+X 向右、+Y 向下）。
+ */
+internal fun mapDeviceGravityToScreen(
+    deviceGx: Float,
+    deviceGy: Float,
+    displayRotation: Int,
+): Pair<Float, Float> = when (displayRotation) {
+    Surface.ROTATION_90 -> -deviceGy to -deviceGx
+    Surface.ROTATION_180 -> -deviceGx to deviceGy
+    Surface.ROTATION_270 -> deviceGy to deviceGx
+    else -> deviceGx to -deviceGy
+}
+
+@Composable
+private fun rememberCurrentDisplayRotation(): Int {
+    val view = LocalView.current
+    val context = LocalContext.current
+    val configuration = LocalConfiguration.current
+    return remember(view, configuration) {
+        view.display?.rotation
+            ?: if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                runCatching { context.display?.rotation }.getOrNull()
+            } else {
+                @Suppress("DEPRECATION")
+                (context.getSystemService(Context.WINDOW_SERVICE) as? WindowManager)?.defaultDisplay?.rotation
+            }
+            ?: Surface.ROTATION_0
+    }
+}
+
+/**
  * 关于页光学陈列馆环境背景：
  * - 基于 MaterialKolor 动态主色衍生柔和极光色斑，兼容浅色、深邃灰与 AMOLED 纯黑；
  * - 极淡光学十字刻度微网格，平时隐于背景，当液态玻璃水滴经过时被透镜放大并析出彩虹色散；
@@ -125,6 +164,7 @@ internal fun AboutAmbientPrismBackground(
     val colors = ExtendedTheme.colors
     val reducedMotion = LocalReducedMotion.current
     val tiltState = rememberDeviceTilt()
+    val displayRotation = rememberCurrentDisplayRotation()
     val isDark = colors.isNightMode
 
     val primaryGlow = colors.primary
@@ -140,8 +180,9 @@ internal fun AboutAmbientPrismBackground(
         drawRect(colors.windowBackground)
 
         val tilt = tiltState.value
-        val parallaxX = if (reducedMotion) 0f else (tilt.gravityX.fastCoerceIn(-1f, 1f) * 22.dp.toPx())
-        val parallaxY = if (reducedMotion) 0f else (tilt.gravityY.fastCoerceIn(-1f, 1f) * 18.dp.toPx())
+        val (screenGx, screenGy) = mapDeviceGravityToScreen(tilt.gravityX, tilt.gravityY, displayRotation)
+        val parallaxX = if (reducedMotion) 0f else (screenGx.fastCoerceIn(-1f, 1f) * 22.dp.toPx())
+        val parallaxY = if (reducedMotion) 0f else (screenGy.fastCoerceIn(-1f, 1f) * 18.dp.toPx())
 
         // 左上主色氛围光晕
         val r1 = size.minDimension * 0.62f
@@ -365,6 +406,8 @@ internal fun AboutLiquidPrismOverlay(
     val latestContainer by rememberUpdatedState(containerSize)
     val latestGravity by rememberUpdatedState(gravityEnabled)
     val latestDragging by rememberUpdatedState(isDragging)
+    val displayRotation = rememberCurrentDisplayRotation()
+    val latestDisplayRotation by rememberUpdatedState(displayRotation)
 
     // 按需驱动的 60fps 2D 弹性物理引擎（静止且未开重力时自动休眠，零空闲帧耗电）
     LaunchedEffect(prismLabActive, physicsActive, gravityEnabled) {
@@ -389,10 +432,15 @@ internal fun AboutLiquidPrismOverlay(
 
                     if (latestGravity) {
                         val tilt = tiltState.value
-                        // 设备加速度计倾角映射：倾斜手机/平板时水滴真实滚落
-                        val accelScale = with(density) { 1350.dp.toPx() }
-                        velX += (-tilt.gravityX.fastCoerceIn(-1.2f, 1.2f)) * accelScale * dt
-                        velY += (tilt.gravityY.fastCoerceIn(-1.2f, 1.2f)) * accelScale * dt
+                        val (screenGx, screenGy) = mapDeviceGravityToScreen(
+                            deviceGx = tilt.gravityX,
+                            deviceGy = tilt.gravityY,
+                            displayRotation = latestDisplayRotation,
+                        )
+                        // 依当前屏幕旋转校正后的真实屏幕方向重力加速度（+X 向右、+Y 向下）
+                        val accelScale = with(density) { 1450.dp.toPx() }
+                        velX += screenGx.fastCoerceIn(-1.2f, 1.2f) * accelScale * dt
+                        velY += screenGy.fastCoerceIn(-1.2f, 1.2f) * accelScale * dt
                     }
 
                     val damping = exp((-if (latestGravity) 1.35f else 2.25f) * dt)

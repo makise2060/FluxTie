@@ -77,6 +77,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.dropShadow
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
@@ -85,6 +86,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.shadow.Shadow
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.boundsInRoot
@@ -115,7 +117,10 @@ import com.huanchengfly.tieba.post.ui.widgets.compose.Avatar
 import com.huanchengfly.tieba.post.ui.widgets.compose.Button
 import com.huanchengfly.tieba.post.ui.widgets.compose.FluxTieBrandIconCanvas
 import com.huanchengfly.tieba.post.ui.widgets.compose.PageIconBadge
-import com.huanchengfly.tieba.post.ui.widgets.compose.dockShell
+import com.huanchengfly.tieba.post.ui.widgets.compose.dock.lens
+import com.huanchengfly.tieba.post.ui.widgets.compose.dock.vibrancy
+import com.huanchengfly.tieba.post.ui.widgets.compose.indicatorSpecular
+import com.huanchengfly.tieba.post.ui.widgets.compose.rememberGravityRotatedHighlight
 import com.huanchengfly.tieba.post.utils.LauncherIcons
 import com.huanchengfly.tieba.post.utils.appPreferences
 import com.huanchengfly.tieba.post.utils.launchUrl
@@ -123,6 +128,8 @@ import com.ramcosta.composedestinations.annotation.Destination
 import com.ramcosta.composedestinations.navigation.DestinationsNavigator
 import kotlinx.coroutines.launch
 import top.yukonga.miuix.kmp.blur.Backdrop
+import top.yukonga.miuix.kmp.blur.blur
+import top.yukonga.miuix.kmp.blur.drawBackdrop
 import top.yukonga.miuix.kmp.blur.isRuntimeShaderSupported
 import top.yukonga.miuix.kmp.blur.layerBackdrop
 import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
@@ -399,6 +406,44 @@ fun AboutPage(navigator: DestinationsNavigator) {
 }
 
 @Composable
+private fun Modifier.aboutTopPillShell(
+    backdrop: Backdrop,
+): Modifier {
+    val colors = ExtendedTheme.colors
+    val isDark = colors.isNightMode
+    val isBlurEnabled = isRuntimeShaderSupported()
+    val baseShadow = dropShadow(
+        shape = CircleShape,
+        shadow = Shadow(
+            radius = 8.dp,
+            color = Color.Black,
+            alpha = if (isDark) 0.24f else 0.10f,
+        ),
+    )
+    if (!isBlurEnabled) {
+        val borderAlpha = if (isDark) 0.50f else 0.65f
+        return baseShadow
+            .background(colors.bottomBarSurface, CircleShape)
+            .border(0.5.dp, colors.divider.copy(alpha = borderAlpha), CircleShape)
+    }
+    val highlight = rememberGravityRotatedHighlight(indicatorSpecular, extraDegrees = -45f)
+    val surfaceColor = colors.bottomBarSurface.copy(alpha = if (isDark) 0.52f else 0.58f)
+    // 适配 42dp 小高度顶栏胶囊：折射带 10dp 严格小于半高 21dp，中心通透平整无折痕线
+    return baseShadow.drawBackdrop(
+        backdrop = backdrop,
+        shape = { CircleShape },
+        effects = {
+            padding = maxOf(padding, 24.dp.toPx())
+            vibrancy()
+            blur(8.dp.toPx(), 8.dp.toPx())
+            lens(refractionHeight = 10.dp.toPx(), refractionAmount = 10.dp.toPx())
+        },
+        highlight = { highlight.value.copy(alpha = 0.72f) },
+        onDrawSurface = { drawRect(surfaceColor) },
+    )
+}
+
+@Composable
 private fun AboutFloatingGlassTopBar(
     backdrop: Backdrop,
     prismLabActive: Boolean,
@@ -407,7 +452,6 @@ private fun AboutFloatingGlassTopBar(
     modifier: Modifier = Modifier,
 ) {
     val colors = ExtendedTheme.colors
-    val isBlurEnabled = isRuntimeShaderSupported()
     val prismTint by animateColorAsState(
         targetValue = if (prismLabActive) colors.primary else colors.text,
         animationSpec = tween(MotionTokens.DurationFast),
@@ -419,11 +463,11 @@ private fun AboutFloatingGlassTopBar(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween,
     ) {
-        // 左侧圆形返回玻璃岛 + 轻盈「关于」标题胶囊
+        // 左侧返回液态玻璃岛
         Row(
             modifier = Modifier
                 .height(42.dp)
-                .dockShell(backdrop = backdrop, themeColors = colors, isBlurEnabled = isBlurEnabled, shape = CircleShape)
+                .aboutTopPillShell(backdrop = backdrop)
                 .clip(CircleShape)
                 .clickable(role = Role.Button, onClick = onBack)
                 .padding(start = 10.dp, end = 16.dp),
@@ -449,7 +493,7 @@ private fun AboutFloatingGlassTopBar(
         Row(
             modifier = Modifier
                 .height(42.dp)
-                .dockShell(backdrop = backdrop, themeColors = colors, isBlurEnabled = isBlurEnabled, shape = CircleShape)
+                .aboutTopPillShell(backdrop = backdrop)
                 .clip(CircleShape)
                 .clickable(role = Role.Button, onClick = onTogglePrismLab)
                 .padding(horizontal = 14.dp),

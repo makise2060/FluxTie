@@ -18,7 +18,16 @@ fun BackdropEffectScope.lens(
 ) {
     if (!isRuntimeShaderSupported()) return
     if (refractionHeight <= 0f || refractionAmount <= 0f) return
-    if (padding < refractionAmount) padding = refractionAmount
+    // 折射带高度严格限制在半短边以内（< 0.44 * minDimension），保留中心平坦过渡区，
+    // 防止小高度胶囊在中轴线处因 SDF 梯度跳变产生横向折痕线
+    val safeRefractionHeight = refractionHeight.fastCoerceAtMost(size.minDimension * 0.44f)
+    if (safeRefractionHeight <= 0f) return
+    val safeRefractionAmount = if (refractionHeight > 0f) {
+        refractionAmount * (safeRefractionHeight / refractionHeight)
+    } else {
+        refractionAmount
+    }
+    if (padding < safeRefractionAmount) padding = safeRefractionAmount
 
     val radii = roundedRectCornerRadii() ?: return
     val dispersionEnabled = chromaticAberration > 0f
@@ -38,8 +47,8 @@ fun BackdropEffectScope.lens(
         setFloatUniform("size", size.width / scaleFactor, size.height / scaleFactor)
         setFloatUniform("offset", -padding / scaleFactor, -padding / scaleFactor)
         setFloatUniform("cornerRadii", FloatArray(radii.size) { radii[it] / scaleFactor })
-        setFloatUniform("refractionHeight", refractionHeight / scaleFactor)
-        setFloatUniform("refractionAmount", -refractionAmount / scaleFactor)
+        setFloatUniform("refractionHeight", safeRefractionHeight / scaleFactor)
+        setFloatUniform("refractionAmount", -safeRefractionAmount / scaleFactor)
         setFloatUniform("depthEffect", if (depthEffect) 1f else 0f)
         if (dispersionEnabled) setFloatUniform("chromaticAberration", chromaticAberration)
     }

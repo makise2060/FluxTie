@@ -15,6 +15,7 @@ import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -172,13 +173,13 @@ fun TopActionIslandButton(
         active -> colors.onPrimaryContainer
         else -> colors.text
     }
-    IconButton(
-        onClick = onClick,
-        enabled = enabled,
+    Box(
         modifier = modifier
             .size(36.dp)
             .clip(CircleShape)
-            .then(if (active) Modifier.background(colors.primaryContainer) else Modifier),
+            .then(if (active) Modifier.background(colors.primaryContainer) else Modifier)
+            .clickable(enabled = enabled, role = Role.Button, onClick = onClick),
+        contentAlignment = Alignment.Center,
     ) {
         Icon(icon, description, Modifier.size(20.dp), tint = tintColor)
     }

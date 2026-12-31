@@ -509,7 +509,7 @@ private fun HomeSignDetailsSheet(
                 .verticalScroll(rememberScrollState())
                 .navigationBarsPadding()
                 .padding(horizontal = 20.dp)
-                .padding(bottom = if (compactHeight) 14.dp else 20.dp),
+                .padding(top = 4.dp, bottom = if (compactHeight) 14.dp else 20.dp),
             verticalArrangement = Arrangement.spacedBy(contentSpacing),
         ) {
             // Header: Title + Status Badge + Settings Icon
@@ -541,12 +541,13 @@ private fun HomeSignDetailsSheet(
                         )
                     }
                 }
-                IconButton(
-                    onClick = onSettings,
+                Box(
                     modifier = Modifier
                         .size(if (compactHeight) 36.dp else 40.dp)
                         .clip(RoundedCornerShape(12.dp))
-                        .background(colors.floorCard),
+                        .background(colors.floorCard)
+                        .clickable(role = Role.Button, onClick = onSettings),
+                    contentAlignment = Alignment.Center,
                 ) {
                     Icon(
                         imageVector = Icons.Rounded.Settings,

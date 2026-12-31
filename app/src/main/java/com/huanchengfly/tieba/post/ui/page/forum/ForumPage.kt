@@ -541,7 +541,8 @@ fun ForumPage(
     val density = LocalDensity.current
     val configuration = LocalConfiguration.current
     val reducedMotion = LocalReducedMotion.current
-    val canDockTabsInToolbar = configuration.screenWidthDp >= 600
+    val isCompactToolbar = configuration.screenWidthDp < 600
+    val canDockTabsInToolbar = true
     val toolbarHeight = 56.dp
     val expandedTabHeight = 48.dp
     val dockedTabHeight = 38.dp
@@ -1015,6 +1016,7 @@ fun ForumPage(
                     ) {
                         val containerWidthPx = with(density) { maxWidth.toPx() }
                         var leftSlotWidthPx by remember { mutableIntStateOf(0) }
+                        var leftAvatarOnlyWidthPx by remember { mutableIntStateOf(0) }
                         var rightSlotWidthPx by remember { mutableIntStateOf(0) }
                         var primaryThreeWidthPx by remember { mutableFloatStateOf(0f) }
 
@@ -1164,33 +1166,43 @@ fun ForumPage(
                                 verticalAlignment = Alignment.CenterVertically,
                                 modifier = Modifier.onSizeChanged { leftSlotWidthPx = it.width },
                             ) {
-                                BackNavigationIcon(onBackPressed = { navigator.navigateUp() })
-                                val forumAvatar = forumInfo?.get { avatar }
-                                val displayForumName = forumInfo?.get { name }?.takeIf { it.isNotBlank() } ?: forumName
                                 Row(
                                     verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                    modifier = Modifier
-                                        .alpha(titleProgress)
-                                        .clip(CircleShape)
-                                        .then(
-                                            if (titleProgress > 0.5f && forumInfo != null) {
-                                                Modifier.debounceClickable(onClick = {
-                                                    navigator.navigate(
-                                                        ForumDetailPageDestination(forumId = forumInfo!!.get { id })
-                                                    )
-                                                })
-                                            } else Modifier
-                                        )
-                                        .padding(horizontal = 4.dp, vertical = 4.dp),
+                                    modifier = Modifier.onSizeChanged { leftAvatarOnlyWidthPx = it.width },
                                 ) {
+                                    BackNavigationIcon(onBackPressed = { navigator.navigateUp() })
+                                    val forumAvatar = forumInfo?.get { avatar }
                                     if (!forumAvatar.isNullOrBlank()) {
-                                        Avatar(
-                                            data = forumAvatar,
-                                            size = 26.dp,
-                                            contentDescription = displayForumName,
-                                        )
+                                        Box(
+                                            modifier = Modifier
+                                                .alpha(titleProgress)
+                                                .clip(CircleShape)
+                                                .then(
+                                                    if (titleProgress > 0.5f && forumInfo != null) {
+                                                        Modifier.debounceClickable(onClick = {
+                                                            navigator.navigate(
+                                                                ForumDetailPageDestination(forumId = forumInfo!!.get { id })
+                                                            )
+                                                        })
+                                                    } else Modifier
+                                                )
+                                                .padding(2.dp),
+                                        ) {
+                                            Avatar(
+                                                data = forumAvatar,
+                                                size = 26.dp,
+                                                contentDescription = forumInfo?.get { name }?.takeIf { it.isNotBlank() } ?: forumName,
+                                            )
+                                        }
                                     }
+                                }
+                                val displayForumName = forumInfo?.get { name }?.takeIf { it.isNotBlank() } ?: forumName
+                                val titleTextAlpha = if (isCompactToolbar) {
+                                    (titleProgress * (1f - tabDockProgress * 1.4f)).coerceIn(0f, 1f)
+                                } else {
+                                    titleProgress
+                                }
+                                if (!isCompactToolbar || titleTextAlpha > 0.01f) {
                                     Text(
                                         text = stringResource(id = R.string.title_forum, displayForumName),
                                         color = ExtendedTheme.colors.onTopBar,
@@ -1198,7 +1210,19 @@ fun ForumPage(
                                         fontWeight = FontWeight.SemiBold,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis,
-                                        modifier = Modifier.widthIn(max = if (canDockTabsInToolbar) 180.dp else 220.dp),
+                                        modifier = Modifier
+                                            .alpha(titleTextAlpha)
+                                            .padding(start = 6.dp, end = 4.dp)
+                                            .widthIn(max = if (isCompactToolbar) 160.dp else 180.dp)
+                                            .then(
+                                                if (titleTextAlpha > 0.5f && forumInfo != null) {
+                                                    Modifier.debounceClickable(onClick = {
+                                                        navigator.navigate(
+                                                            ForumDetailPageDestination(forumId = forumInfo!!.get { id })
+                                                        )
+                                                    })
+                                                } else Modifier
+                                            ),
                                     )
                                 }
                             }
@@ -1250,26 +1274,30 @@ fun ForumPage(
                             }
                         }
 
-                        // Layer 3: 一镜到底分类栏（随上滑从吧头下方丝滑滑入顶栏吧名右侧胶囊）
+                        // Layer 3: 一镜到底分类栏（宽屏与竖屏默认均支持随上滑丝滑滑入顶栏胶囊）
                         val expandedY = toolbarHeightPx + headerVisiblePx
                         val dockedY = (toolbarHeightPx - dockedTabHeightPx) / 2f
                         val currentYPx = expandedY + (dockedY - expandedY) * tabDockProgress
                         val expandedStartPx = with(density) { 4.dp.toPx() }
-                        val dockedStartPx = leftSlotWidthPx + with(density) { 14.dp.toPx() }
-                        val currentStartPx = expandedStartPx + (dockedStartPx - expandedStartPx) * tabDockProgress
+                        val dockedAnchorPx = if (isCompactToolbar) {
+                            leftAvatarOnlyWidthPx + with(density) { 8.dp.toPx() }
+                        } else {
+                            leftSlotWidthPx + with(density) { 14.dp.toPx() }
+                        }
+                        val currentStartPx = expandedStartPx + (dockedAnchorPx - expandedStartPx) * tabDockProgress
 
                         val hasOverflowTabs = forumTabs.size > 3
                         val middleAvailablePx = (
-                            containerWidthPx - leftSlotWidthPx - rightSlotWidthPx - with(density) { 28.dp.toPx() }
-                            ).coerceAtLeast(with(density) { 160.dp.toPx() })
-                        val overflowButtonSlotPx = if (hasOverflowTabs) with(density) { 36.dp.toPx() } else 0f
+                            containerWidthPx - dockedAnchorPx - rightSlotWidthPx - with(density) { (if (isCompactToolbar) 8.dp else 14.dp).toPx() }
+                            ).coerceAtLeast(with(density) { 140.dp.toPx() })
+                        val overflowButtonSlotPx = if (hasOverflowTabs) with(density) { (if (isCompactToolbar) 30.dp else 36.dp).toPx() } else 0f
                         val desiredThreeTabWidthPx = if (primaryThreeWidthPx > 0f) {
-                            primaryThreeWidthPx + overflowButtonSlotPx + with(density) { 10.dp.toPx() }
+                            primaryThreeWidthPx + overflowButtonSlotPx + with(density) { (if (isCompactToolbar) 6.dp else 10.dp).toPx() }
                         } else {
-                            with(density) { 228.dp.toPx() }
+                            with(density) { (if (isCompactToolbar) 188.dp else 228.dp).toPx() }
                         }
                         val dockedMaxWidthPx = if (hasOverflowTabs) {
-                            desiredThreeTabWidthPx.coerceIn(with(density) { 160.dp.toPx() }, middleAvailablePx)
+                            desiredThreeTabWidthPx.coerceIn(with(density) { 140.dp.toPx() }, middleAvailablePx)
                         } else {
                             middleAvailablePx
                         }
@@ -1283,6 +1311,7 @@ fun ForumPage(
                             tabs = forumTabs,
                             selectedIndex = currentPage,
                             dockProgress = tabDockProgress,
+                            compact = isCompactToolbar,
                             height = currentTabHeightDp,
                             maxWidth = currentMaxWidthDp,
                             currentSortType = currentSortType,
@@ -1347,6 +1376,7 @@ private fun ForumMorphingTabBar(
     tabs: List<ForumTabSpec>,
     selectedIndex: Int,
     dockProgress: Float,
+    compact: Boolean,
     height: androidx.compose.ui.unit.Dp,
     maxWidth: androidx.compose.ui.unit.Dp,
     currentSortType: Int,
@@ -1451,7 +1481,7 @@ private fun ForumMorphingTabBar(
                                         onSelectTab(tab.index)
                                     }
                                 })
-                                .padding(horizontal = lerpDp(14.dp, 12.dp, dockProgress)),
+                                .padding(horizontal = lerpDp(14.dp, if (compact) 8.dp else 12.dp, dockProgress)),
                             contentAlignment = Alignment.Center,
                         ) {
                             Row(
@@ -1461,7 +1491,7 @@ private fun ForumMorphingTabBar(
                                 Text(
                                     text = tab.title,
                                     color = textColor,
-                                    fontSize = 13.sp,
+                                    fontSize = if (compact && dockProgress > 0.5f) 12.5.sp else 13.sp,
                                     fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
                                     maxLines = 1,
                                     softWrap = false,

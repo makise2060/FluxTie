@@ -1,7 +1,10 @@
 package com.huanchengfly.tieba.post.ui.page.main
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.EaseOut
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.graphics.ExperimentalAnimationGraphicsApi
 import androidx.compose.animation.graphics.res.rememberAnimatedVectorPainter
@@ -9,7 +12,9 @@ import androidx.compose.animation.graphics.vector.AnimatedImageVector
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -25,16 +30,20 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.requiredHeight
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.Badge
+import androidx.compose.material.BadgedBox
 import androidx.compose.material.BottomNavigation
 import androidx.compose.material.BottomNavigationItem
 import androidx.compose.material.ExperimentalMaterialApi
@@ -50,12 +59,22 @@ import androidx.compose.material.icons.rounded.Search
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
@@ -64,9 +83,13 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.Measurable
 import androidx.compose.ui.layout.layoutId
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
@@ -76,7 +99,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.offset
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.util.fastCoerceIn
 import androidx.compose.ui.util.fastForEachIndexed
+import androidx.compose.ui.util.lerp
 import com.huanchengfly.tieba.post.R
 import com.huanchengfly.tieba.post.ui.common.anim.LocalReducedMotion
 import com.huanchengfly.tieba.post.ui.common.anim.MotionTokens
@@ -86,9 +111,26 @@ import com.huanchengfly.tieba.post.ui.utils.MainNavigationContentPosition
 import com.huanchengfly.tieba.post.ui.widgets.compose.AccountNavIcon
 import com.huanchengfly.tieba.post.ui.widgets.compose.Avatar
 import com.huanchengfly.tieba.post.ui.widgets.compose.Sizes
+import com.huanchengfly.tieba.post.ui.widgets.compose.dock.DampedDragAnimation
+import com.huanchengfly.tieba.post.ui.widgets.compose.dock.InnerShadow
+import com.huanchengfly.tieba.post.ui.widgets.compose.dock.InteractiveHighlight
+import com.huanchengfly.tieba.post.ui.widgets.compose.dock.innerShadow
+import com.huanchengfly.tieba.post.ui.widgets.compose.dock.lens
+import com.huanchengfly.tieba.post.ui.widgets.compose.dock.rememberCombinedBackdrop
+import com.huanchengfly.tieba.post.ui.widgets.compose.dock.vibrancy
 import com.huanchengfly.tieba.post.ui.widgets.compose.dockShell
+import com.huanchengfly.tieba.post.ui.widgets.compose.dockShellColor
+import com.huanchengfly.tieba.post.ui.widgets.compose.indicatorSpecular
+import com.huanchengfly.tieba.post.ui.widgets.compose.rememberGravityRotatedHighlight
 import com.huanchengfly.tieba.post.utils.AccountUtil.LocalAccount
+import kotlin.math.abs
+import kotlin.math.roundToInt
+import kotlin.math.sign
 import kotlinx.collections.immutable.ImmutableList
+import kotlinx.coroutines.launch
+import top.yukonga.miuix.kmp.blur.Backdrop
+import top.yukonga.miuix.kmp.blur.blur
+import top.yukonga.miuix.kmp.blur.drawBackdrop
 import top.yukonga.miuix.kmp.blur.isRuntimeShaderSupported
 import top.yukonga.miuix.kmp.blur.layerBackdrop
 import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
@@ -341,10 +383,13 @@ private fun PositionLayout(
 }
 
 /**
- * 悬浮液态玻璃侧边导航栏（与手机端 FloatingDock 共用同一液态玻璃管线与降级策略）：
- * - 手机横屏（compact=true，高 <480dp）：无文字紧凑胶囊（宽 ~72dp），防挤占矮屏高度；
- * - 平板 / 大折叠（compact=false，高 >=480dp）：图标+文字垂直居中胶囊（宽 ~92dp），双手横握时左手拇指自然落区即可覆盖全 Tab + 搜索钮；
- * - 自动避让系统状态栏、导航栏与左侧挖孔安全区（displayCutout）。
+ * 悬浮液态玻璃侧边导航栏（与手机/平板底栏 FloatingDock 100% 同源的液态玻璃全特性实现）：
+ * - 壳体：采样主内容区实时 Backdrop，vibrancy + 4dp 模糊 + 24dp 边缘折射透镜 + 重力感高光 + 按压微胀；
+ * - 选中指示器：竖向 DampedDragAnimation + 隐藏槽位捕获（tabsBackdrop）+ 液态水滴放大镜透镜
+ *   （深度折射、0.5 彩虹色散、重力高光、内阴影、竖向速度拉伸挤压形变、橡皮筋垂直跟手、跨槽触感反馈）；
+ * - 手机横屏（compact=true，高 <480dp）：无文字紧凑胶囊（宽 56dp）；
+ * - 平板 / 大折叠（compact=false，高 >=480dp）：图标+文字垂直居中胶囊（宽 68dp）；
+ * - 低版本（Android < 13）自动降级为平滑裁切滑动高亮胶囊，不启用 RuntimeShader。
  */
 @OptIn(ExperimentalAnimationGraphicsApi::class)
 @Composable
@@ -356,25 +401,25 @@ fun FloatingGlassNavigationRail(
     compact: Boolean,
     onSearchClick: () -> Unit,
     modifier: Modifier = Modifier,
+    backdrop: Backdrop? = null,
     themeColors: ExtendedColors = ExtendedTheme.colors,
 ) {
     val isBlurEnabled = isRuntimeShaderSupported()
     val haptic = LocalHapticFeedback.current
-    val railBackdropColor = themeColors.windowBackground
-    val railBackdrop = rememberLayerBackdrop {
-        drawRect(railBackdropColor)
+    val fallbackBgColor = themeColors.windowBackground
+    val fallbackBackdrop = rememberLayerBackdrop {
+        drawRect(fallbackBgColor)
         drawContent()
     }
-    val capsuleShape = remember(compact) { RoundedCornerShape(if (compact) 28.dp else 32.dp) }
-    val indicatorShape = remember(compact) { RoundedCornerShape(if (compact) 20.dp else 24.dp) }
-    val borderColor = if (themeColors.isNightMode) {
-        Color.White.copy(alpha = 0.10f)
-    } else {
-        themeColors.divider.copy(alpha = 0.6f)
-    }
-    val itemWidth = if (compact) 48.dp else 64.dp
-    val itemHeight = if (compact) 44.dp else 54.dp
-    val searchSize = if (compact) 48.dp else 56.dp
+    val effectiveBackdrop = backdrop ?: fallbackBackdrop
+    val searchSize = if (compact) 46.dp else 54.dp
+    val searchInteraction = remember { MutableInteractionSource() }
+    val searchPressed by searchInteraction.collectIsPressedAsState()
+    val searchPressProgress by animateFloatAsState(
+        targetValue = if (searchPressed) 1f else 0f,
+        animationSpec = spring(stiffness = 600f),
+        label = "railSearchPress",
+    )
 
     Box(
         modifier = modifier
@@ -385,19 +430,20 @@ fun FloatingGlassNavigationRail(
             .statusBarsPadding()
             .navigationBarsPadding(),
     ) {
-        // 独立的背景采样源，供侧栏玻璃壳安全折射采样（不与滚动内容/SurfaceView 冲突）
-        Box(
-            modifier = Modifier
-                .matchParentSize()
-                .then(if (isBlurEnabled) Modifier.layerBackdrop(railBackdrop) else Modifier)
-        )
+        if (backdrop == null && isBlurEnabled) {
+            Box(
+                modifier = Modifier
+                    .matchParentSize()
+                    .layerBackdrop(fallbackBackdrop),
+            )
+        }
 
         Column(
             modifier = Modifier
                 .fillMaxHeight()
                 .padding(
                     start = if (compact) 8.dp else 12.dp,
-                    end = if (compact) 6.dp else 8.dp,
+                    end = if (compact) 12.dp else 16.dp,
                     top = if (compact) 8.dp else 12.dp,
                     bottom = if (compact) 8.dp else 12.dp,
                 ),
@@ -408,14 +454,10 @@ fun FloatingGlassNavigationRail(
                     modifier = Modifier
                         .size(48.dp)
                         .dockShell(
-                            backdrop = railBackdrop,
+                            backdrop = effectiveBackdrop,
                             themeColors = themeColors,
                             isBlurEnabled = isBlurEnabled,
                             shape = CircleShape,
-                        )
-                        .then(
-                            if (!isBlurEnabled) Modifier.border(0.5.dp, borderColor, CircleShape)
-                            else Modifier
                         ),
                     contentAlignment = Alignment.Center,
                 ) {
@@ -424,25 +466,19 @@ fun FloatingGlassNavigationRail(
             }
 
             Column(
-                modifier = Modifier
-                    .weight(1f)
-                    .verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(if (compact) 8.dp else 12.dp, Alignment.CenterVertically),
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(if (compact) 10.dp else 14.dp, Alignment.CenterVertically),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 if (compact) {
                     Box(
                         modifier = Modifier
-                            .size(42.dp)
+                            .size(40.dp)
                             .dockShell(
-                                backdrop = railBackdrop,
+                                backdrop = effectiveBackdrop,
                                 themeColors = themeColors,
                                 isBlurEnabled = isBlurEnabled,
                                 shape = CircleShape,
-                            )
-                            .then(
-                                if (!isBlurEnabled) Modifier.border(0.5.dp, borderColor, CircleShape)
-                                else Modifier
                             ),
                         contentAlignment = Alignment.Center,
                     ) {
@@ -450,100 +486,18 @@ fun FloatingGlassNavigationRail(
                     }
                 }
 
-                Column(
-                    modifier = Modifier
-                        .selectableGroup()
-                        .dockShell(
-                            backdrop = railBackdrop,
-                            themeColors = themeColors,
-                            isBlurEnabled = isBlurEnabled,
-                            shape = capsuleShape,
-                        )
-                        .then(
-                            if (!isBlurEnabled) Modifier.border(0.5.dp, borderColor, capsuleShape)
-                            else Modifier
-                        )
-                        .padding(4.dp),
-                    verticalArrangement = Arrangement.spacedBy(2.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                ) {
-                    navigationItems.fastForEachIndexed { index, navigationItem ->
-                        val selected = index == currentPosition
-                        val title = navigationItem.title(selected)
-                        val contentColor = if (selected) themeColors.primary else themeColors.unselected
-                        val indicatorColor = if (selected) {
-                            themeColors.primary.copy(alpha = if (themeColors.isNightMode) 0.22f else 0.14f)
-                        } else {
-                            Color.Transparent
-                        }
-                        Box(
-                            modifier = Modifier
-                                .width(itemWidth)
-                                .height(itemHeight)
-                                .clip(indicatorShape)
-                                .background(indicatorColor)
-                                .clickable(
-                                    interactionSource = remember { MutableInteractionSource() },
-                                    indication = null,
-                                ) {
-                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                    if (selected) {
-                                        onReselected(index)
-                                    } else {
-                                        onChangePosition(index)
-                                    }
-                                    navigationItem.onClick?.invoke()
-                                }
-                                .semantics(mergeDescendants = true) {
-                                    this.selected = selected
-                                    role = Role.Tab
-                                },
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            CompositionLocalProvider(LocalContentColor provides contentColor) {
-                                Column(
-                                    horizontalAlignment = Alignment.CenterHorizontally,
-                                    verticalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterVertically),
-                                ) {
-                                    Box {
-                                        NavigationItemIcon(
-                                            item = navigationItem,
-                                            selected = selected,
-                                            contentDescription = title,
-                                            modifier = Modifier.size(22.dp),
-                                        )
-                                        if (navigationItem.badge) {
-                                            Text(
-                                                textAlign = TextAlign.Center,
-                                                fontSize = 9.sp,
-                                                color = themeColors.onPrimary,
-                                                text = navigationItem.badgeText ?: "",
-                                                modifier = Modifier
-                                                    .size(14.dp)
-                                                    .clip(CircleShape)
-                                                    .align(Alignment.TopEnd)
-                                                    .background(
-                                                        color = themeColors.primary,
-                                                        shape = CircleShape,
-                                                    ),
-                                            )
-                                        }
-                                    }
-                                    if (!compact) {
-                                        Text(
-                                            text = title,
-                                            fontSize = 11.sp,
-                                            lineHeight = 13.sp,
-                                            fontWeight = if (selected) FontWeight.Medium else FontWeight.Normal,
-                                            maxLines = 1,
-                                            softWrap = false,
-                                            overflow = TextOverflow.Ellipsis,
-                                        )
-                                    }
-                                }
-                            }
-                        }
-                    }
+                // 条目数或紧凑态变化时整体重建：确保 DampedDragAnimation 手势范围与槽位高度始终精确对齐
+                key(navigationItems.size, compact) {
+                    FloatingGlassRailCapsule(
+                        currentPosition = currentPosition.coerceIn(0, (navigationItems.size - 1).coerceAtLeast(0)),
+                        onChangePosition = onChangePosition,
+                        onReselected = onReselected,
+                        navigationItems = navigationItems,
+                        backdrop = effectiveBackdrop,
+                        compact = compact,
+                        themeColors = themeColors,
+                        isBlurEnabled = isBlurEnabled,
+                    )
                 }
 
                 // 独立圆形液态玻璃搜索按钮，紧贴主导航胶囊下方处于左手拇指自然落区
@@ -551,17 +505,17 @@ fun FloatingGlassNavigationRail(
                     modifier = Modifier
                         .size(searchSize)
                         .dockShell(
-                            backdrop = railBackdrop,
+                            backdrop = effectiveBackdrop,
                             themeColors = themeColors,
                             isBlurEnabled = isBlurEnabled,
                             shape = CircleShape,
-                        )
-                        .then(
-                            if (!isBlurEnabled) Modifier.border(0.5.dp, borderColor, CircleShape)
-                            else Modifier
+                            pressProgress = { searchPressProgress },
                         )
                         .clip(CircleShape)
-                        .clickable {
+                        .clickable(
+                            interactionSource = searchInteraction,
+                            indication = null,
+                        ) {
                             haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                             onSearchClick()
                         }
@@ -571,9 +525,375 @@ fun FloatingGlassNavigationRail(
                     Icon(
                         imageVector = Icons.Rounded.Search,
                         contentDescription = stringResource(R.string.title_search),
-                        tint = MaterialTheme.colors.onSurface,
+                        tint = themeColors.text,
                         modifier = Modifier.size(22.dp),
                     )
+                }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalAnimationGraphicsApi::class)
+@Composable
+private fun FloatingGlassRailCapsule(
+    currentPosition: Int,
+    onChangePosition: (Int) -> Unit,
+    onReselected: (Int) -> Unit,
+    navigationItems: ImmutableList<NavigationItem>,
+    backdrop: Backdrop,
+    compact: Boolean,
+    themeColors: ExtendedColors,
+    isBlurEnabled: Boolean,
+) {
+    val isDark = themeColors.isNightMode
+    val pillShape = remember { CircleShape }
+    val accentColor = themeColors.primary
+    val tabContentColor = themeColors.text
+    val containerColor = themeColors.dockShellColor(isBlurEnabled)
+    val tabsBackdrop = rememberLayerBackdrop()
+    val density = LocalDensity.current
+    val haptic = LocalHapticFeedback.current
+    val animationScope = rememberCoroutineScope()
+    val reducedMotion = LocalReducedMotion.current
+    var tabHeightPx by remember { mutableFloatStateOf(0f) }
+    var totalHeightPx by remember { mutableFloatStateOf(0f) }
+    val offsetAnimation = remember { Animatable(0f) }
+    val rubberBandPx = with(density) { 4.dp.toPx() }
+    val panelOffset by remember(rubberBandPx) {
+        derivedStateOf {
+            if (totalHeightPx == 0f) 0f else {
+                val fraction = (offsetAnimation.value / totalHeightPx).fastCoerceIn(-1f, 1f)
+                rubberBandPx * fraction.sign * EaseOut.transform(abs(fraction))
+            }
+        }
+    }
+    var currentIndex by remember { mutableIntStateOf(currentPosition) }
+    var lastDragHapticIndex by remember { mutableIntStateOf(currentPosition) }
+    val currentPositionUpdated by rememberUpdatedState(currentPosition)
+    val onChangePositionUpdated by rememberUpdatedState(onChangePosition)
+    val onReselectedUpdated by rememberUpdatedState(onReselected)
+    val navigationItemsUpdated by rememberUpdatedState(navigationItems)
+
+    fun select(index: Int) {
+        val items = navigationItemsUpdated
+        if (items.isEmpty()) return
+        val safeIndex = index.coerceIn(0, items.lastIndex)
+        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+        if (safeIndex == currentPositionUpdated) {
+            onReselectedUpdated(safeIndex)
+        } else {
+            onChangePositionUpdated(safeIndex)
+        }
+        items[safeIndex].onClick?.invoke()
+    }
+
+    fun indexAt(positionY: Float): Int {
+        if (tabHeightPx == 0f) return currentIndex
+        val verticalPaddingPx = with(density) { 4.dp.toPx() }
+        return ((positionY - verticalPaddingPx) / tabHeightPx)
+            .toInt()
+            .coerceIn(0, navigationItems.size - 1)
+    }
+
+    val dampedDragAnimation = remember(animationScope, navigationItems.size, density, compact, reducedMotion) {
+        DampedDragAnimation(
+            animationScope = animationScope,
+            initialValue = currentPosition.toFloat(),
+            valueRange = 0f..(navigationItems.size - 1).toFloat(),
+            visibilityThreshold = 0.001f,
+            initialScale = 1f,
+            pressedScale = if (compact) 60f / 48f else 72f / 56f,
+            reducedMotion = reducedMotion,
+            canDrag = { position -> position.y in 0f..totalHeightPx },
+            onDragStarted = { position ->
+                val hit = indexAt(position.y)
+                lastDragHapticIndex = hit
+                updateValue(hit.toFloat())
+            },
+            onDragStopped = {
+                val targetIndex = targetValue.roundToInt().coerceIn(0, navigationItems.lastIndex)
+                if (currentIndex != targetIndex) {
+                    currentIndex = targetIndex
+                    select(targetIndex)
+                }
+                updateValue(targetIndex.toFloat())
+                animationScope.launch { offsetAnimation.animateTo(0f, spring(1f, 300f, 0.5f)) }
+            },
+            onDragCancelled = {
+                updateValue(currentIndex.toFloat())
+                animationScope.launch { offsetAnimation.animateTo(0f, spring(1f, 300f, 0.5f)) }
+            },
+            onDrag = { _, dragAmount ->
+                if (tabHeightPx > 0f && dragAmount.y != 0f) {
+                    val nextValue = (targetValue + dragAmount.y / tabHeightPx)
+                        .fastCoerceIn(0f, (navigationItems.size - 1).toFloat())
+                    val rounded = nextValue.roundToInt().coerceIn(0, navigationItems.lastIndex)
+                    if (rounded != lastDragHapticIndex) {
+                        lastDragHapticIndex = rounded
+                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    }
+                    updateValue(nextValue)
+                    animationScope.launch { offsetAnimation.snapTo(offsetAnimation.value + dragAmount.y) }
+                }
+            },
+        )
+    }
+
+    LaunchedEffect(currentPosition) {
+        if (currentIndex != currentPosition) {
+            currentIndex = currentPosition
+            lastDragHapticIndex = currentPosition
+            dampedDragAnimation.animateToValue(currentPosition.toFloat())
+        }
+    }
+
+    val interactiveHighlight = remember(animationScope, dampedDragAnimation) {
+        InteractiveHighlight(
+            animationScope = animationScope,
+            position = { size, _ ->
+                Offset(
+                    x = size.width / 2f,
+                    y = (dampedDragAnimation.value + 0.5f) * tabHeightPx + panelOffset,
+                )
+            },
+        )
+    }
+    val pillHighlight = rememberGravityRotatedHighlight(indicatorSpecular, extraDegrees = 0f)
+    val combinedBackdrop = rememberCombinedBackdrop(backdrop, tabsBackdrop)
+
+    val tabContent: @Composable (Int, Boolean) -> Unit = { index, selected ->
+        val item = navigationItems[index]
+        val icon: @Composable () -> Unit = {
+            NavigationItemIcon(
+                item = item,
+                selected = selected,
+                contentDescription = item.title(selected),
+                modifier = Modifier.size(22.dp),
+            )
+        }
+        if (item.badge) {
+            BadgedBox(badge = {
+                Badge(backgroundColor = themeColors.accent, contentColor = themeColors.background) {
+                    Text(
+                        text = item.badgeText.orEmpty(),
+                        style = MaterialTheme.typography.caption,
+                    )
+                }
+            }) { icon() }
+        } else {
+            icon()
+        }
+        if (!compact) {
+            Text(
+                text = item.title(selected),
+                fontSize = 11.sp,
+                lineHeight = 14.sp,
+                fontWeight = FontWeight.Normal,
+                maxLines = 1,
+                softWrap = false,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+    }
+
+    val railShellWidth = if (compact) 56.dp else 68.dp
+    val innerPillWidth = railShellWidth - 8.dp
+    val preferredTabHeight = if (compact) 46.dp else 56.dp
+    val totalShellHeight = preferredTabHeight * navigationItems.size + 8.dp
+
+    Box(
+        modifier = Modifier
+            .width(railShellWidth)
+            .height(totalShellHeight),
+        contentAlignment = Alignment.TopCenter,
+    ) {
+        // 1. 可见壳体：玻璃材质 + 垂直槽位内容 + 按压跟手
+        Column(
+            modifier = Modifier
+                .selectableGroup()
+                .onSizeChanged { size ->
+                    totalHeightPx = size.height.toFloat()
+                    tabHeightPx = ((totalHeightPx - with(density) { 8.dp.toPx() }) / navigationItems.size).coerceAtLeast(0f)
+                }
+                .graphicsLayer { translationY = panelOffset }
+                .dockShell(backdrop, themeColors, isBlurEnabled, shape = pillShape) { dampedDragAnimation.pressProgress }
+                .then(
+                    if (isBlurEnabled) {
+                        interactiveHighlight.modifier.then(interactiveHighlight.gestureModifier)
+                    } else {
+                        Modifier
+                    },
+                )
+                .then(dampedDragAnimation.modifier)
+                .fillMaxSize()
+                .padding(4.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            navigationItems.forEachIndexed { index, _ ->
+                val selected = index == currentPosition
+                Column(
+                    modifier = Modifier
+                        .clickable(
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = null,
+                        ) {
+                            select(index)
+                        }
+                        .semantics(mergeDescendants = true) {
+                            this.selected = selected
+                            role = Role.Tab
+                            onClick {
+                                select(index)
+                                true
+                            }
+                        }
+                        .focusable()
+                        .fillMaxWidth()
+                        .weight(1f)
+                        .graphicsLayer {
+                            val value = lerp(1f, 1.16f, dampedDragAnimation.pressProgress)
+                            scaleX = value
+                            scaleY = value
+                        },
+                    verticalArrangement = Arrangement.spacedBy(1.dp, Alignment.CenterVertically),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    CompositionLocalProvider(LocalContentColor provides if (selected) accentColor else tabContentColor) {
+                        tabContent(index, selected)
+                    }
+                }
+            }
+        }
+
+        // 2. 隐藏槽位捕获层：与外壳同宽，确保暗色模式下水滴放大边缘始终采样玻璃内部，避免出现左右黑边
+        if (isBlurEnabled) {
+            Column(
+                modifier = Modifier
+                    .clearAndSetSemantics {}
+                    .alpha(0f)
+                    .layerBackdrop(tabsBackdrop)
+                    .graphicsLayer { translationY = panelOffset }
+                    .drawBackdrop(
+                        backdrop = backdrop,
+                        shape = { pillShape },
+                        effects = {
+                            vibrancy()
+                            blur(4.dp.toPx(), 4.dp.toPx())
+                            lens(refractionHeight = 24.dp.toPx(), refractionAmount = 24.dp.toPx())
+                        },
+                        onDrawSurface = { drawRect(containerColor) },
+                    )
+                    .then(interactiveHighlight.modifier)
+                    .width(railShellWidth)
+                    .height(totalShellHeight)
+                    .padding(4.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                navigationItems.forEachIndexed { index, _ ->
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(1.dp, Alignment.CenterVertically),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        CompositionLocalProvider(LocalContentColor provides accentColor) {
+                            tabContent(index, true)
+                        }
+                    }
+                }
+            }
+        }
+
+        // 3. 选中液态水滴透镜胶囊：折射 + 彩虹色散 + 内阴影 + 竖向速度拉伸挤压形变
+        if (tabHeightPx > 0f) {
+            val tabHeight = with(density) { tabHeightPx.toDp() }
+            if (isBlurEnabled) {
+                Box(
+                    modifier = Modifier
+                        .padding(vertical = 4.dp)
+                        .graphicsLayer {
+                            translationY = dampedDragAnimation.value * tabHeightPx + panelOffset
+                        }
+                        .drawBackdrop(
+                            backdrop = combinedBackdrop,
+                            shape = { pillShape },
+                            effects = {
+                                val progress = dampedDragAnimation.pressProgress
+                                lens(
+                                    refractionHeight = 10.dp.toPx() * progress,
+                                    refractionAmount = 14.dp.toPx() * progress,
+                                    depthEffect = true,
+                                    chromaticAberration = 0.5f,
+                                )
+                            },
+                            highlight = { pillHighlight.value.copy(alpha = dampedDragAnimation.pressProgress) },
+                            layerBlock = {
+                                scaleX = dampedDragAnimation.scaleX
+                                scaleY = dampedDragAnimation.scaleY
+                                val velocity = dampedDragAnimation.velocity / 10f
+                                // 竖向速度形变：垂直滑动时纵向拉长、横向微收
+                                scaleY /= 1f - (velocity * 0.75f).fastCoerceIn(-0.2f, 0.2f)
+                                scaleX *= 1f - (velocity * 0.25f).fastCoerceIn(-0.2f, 0.2f)
+                            },
+                            onDrawSurface = {
+                                val progress = dampedDragAnimation.pressProgress
+                                drawRect(
+                                    color = if (!isDark) Color.Black.copy(alpha = 0.1f) else Color.White.copy(alpha = 0.1f),
+                                    alpha = 1f - progress,
+                                )
+                                drawRect(Color.Black.copy(alpha = 0.03f * progress))
+                            },
+                        )
+                        .innerShadow(shape = pillShape) {
+                            InnerShadow(
+                                radius = 8.dp * dampedDragAnimation.pressProgress,
+                                color = Color.Black.copy(alpha = 0.15f),
+                                alpha = dampedDragAnimation.pressProgress,
+                            )
+                        }
+                        .width(innerPillWidth)
+                        .height(tabHeight),
+                )
+            } else {
+                Box(
+                    modifier = Modifier
+                        .padding(vertical = 4.dp)
+                        .graphicsLayer {
+                            translationY = dampedDragAnimation.value * tabHeightPx + panelOffset
+                        }
+                        .clip(pillShape)
+                        .background(accentColor.copy(alpha = 0.15f), pillShape)
+                        .width(innerPillWidth)
+                        .height(tabHeight),
+                    contentAlignment = Alignment.TopCenter,
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .clearAndSetSemantics {}
+                            .wrapContentHeight(align = Alignment.Top, unbounded = true)
+                            .requiredHeight(with(density) { (totalHeightPx - 8.dp.toPx()).toDp() })
+                            .width(innerPillWidth)
+                            .graphicsLayer {
+                                translationY = -(dampedDragAnimation.value * tabHeightPx)
+                            },
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        navigationItems.forEachIndexed { index, _ ->
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .weight(1f),
+                                verticalArrangement = Arrangement.spacedBy(1.dp, Alignment.CenterVertically),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                            ) {
+                                CompositionLocalProvider(LocalContentColor provides accentColor) {
+                                    tabContent(index, true)
+                                }
+                            }
+                        }
+                    }
                 }
             }
         }

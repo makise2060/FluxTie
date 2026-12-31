@@ -133,7 +133,7 @@ internal fun FloatingDockSearchButton(
     }
 }
 
-private val indicatorSpecular = Highlight(
+internal val indicatorSpecular = Highlight(
     width = 1.dp,
     alpha = 1f,
     style = BloomStroke(
@@ -176,7 +176,7 @@ private fun rememberQuantizedGravityAngle(): State<Float> {
 }
 
 @Composable
-private fun rememberGravityRotatedHighlight(base: Highlight, extraDegrees: Float = 0f): State<Highlight> {
+internal fun rememberGravityRotatedHighlight(base: Highlight, extraDegrees: Float = 0f): State<Highlight> {
     val gravityAngle = rememberQuantizedGravityAngle()
     return remember(gravityAngle, base, extraDegrees) {
         derivedStateOf {
@@ -197,7 +197,7 @@ private fun rememberGravityRotatedHighlight(base: Highlight, extraDegrees: Float
     }
 }
 
-private fun ExtendedColors.dockShellColor(isBlurEnabled: Boolean): Color =
+internal fun ExtendedColors.dockShellColor(isBlurEnabled: Boolean): Color =
     if (isBlurEnabled) bottomBarSurface.copy(alpha = 0.4f) else bottomBarSurface
 
 @Composable
@@ -236,8 +236,9 @@ internal fun Modifier.dockShell(
         },
         highlight = { highlight.value.copy(alpha = 0.75f) },
         layerBlock = {
-            val width = size.width.coerceAtLeast(1f)
-            val scale = lerp(1f, 1f + 16.dp.toPx() / width, pressProgress())
+            // 按较长边比例计算按压呼吸膨胀，保证横向 Dock 与竖向 Rail 膨胀幅度一致、不会在窄高胶囊上过度撑开
+            val maxSide = maxOf(size.width, size.height).coerceAtLeast(1f)
+            val scale = lerp(1f, 1f + 16.dp.toPx() / maxSide, pressProgress())
             scaleX = scale
             scaleY = scale
         },

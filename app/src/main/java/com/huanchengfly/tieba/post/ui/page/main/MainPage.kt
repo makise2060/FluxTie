@@ -5,14 +5,19 @@ import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.core.EaseOutCubic
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.graphics.ExperimentalAnimationGraphicsApi
 import androidx.compose.animation.graphics.res.animatedVectorResource
 import androidx.compose.animation.graphics.vector.AnimatedImageVector
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.layout.Arrangement
@@ -134,17 +139,75 @@ private fun NavigationWrapper(
 ) {
     val usesRail = navigationType == MainNavigationType.NAVIGATION_RAIL
     val reducedMotion = LocalReducedMotion.current
-    Row(modifier = Modifier.fillMaxSize()) {
-        AnimatedVisibility(visible = usesRail) {
+    val railBackdropColor = ExtendedTheme.colors.background
+    val railGlassBackdrop = rememberLayerBackdrop {
+        drawRect(railBackdropColor)
+        drawContent()
+    }
+    val railStartPadding by animateDpAsState(
+        targetValue = when {
+            !usesRail -> 0.dp
+            useLiquidGlassRail -> if (compactRail) 68.dp else 84.dp
+            else -> if (compactRail) 64.dp else 80.dp
+        },
+        animationSpec = if (reducedMotion) {
+            snap()
+        } else {
+            tween(MotionTokens.DurationNormal, easing = MotionTokens.EasingStandard)
+        },
+        label = "railStartPadding",
+    )
+
+    // 单树全屏 Box 叠层：切换侧栏/底栏或液态/经典样式绝不重建内容子树，
+    // 且液态玻璃侧栏直接采样整屏主内容 Backdrop，按住拖拽时水滴透镜越出侧栏边缘可实时折射相邻内容。
+    Box(modifier = Modifier.fillMaxSize()) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .then(
+                    if (usesRail && useLiquidGlassRail) {
+                        Modifier.layerBackdrop(railGlassBackdrop)
+                    } else Modifier
+                )
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .windowInsetsPadding(
+                        WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal)
+                    )
+                    .padding(start = railStartPadding)
+            ) {
+                content()
+            }
+        }
+
+        AnimatedVisibility(
+            visible = usesRail,
+            enter = if (reducedMotion) {
+                EnterTransition.None
+            } else {
+                fadeIn(tween(MotionTokens.DurationNormal, easing = MotionTokens.EasingStandard)) +
+                    slideInHorizontally(tween(MotionTokens.DurationNormal, easing = MotionTokens.EasingStandard)) { -it / 2 }
+            },
+            exit = if (reducedMotion) {
+                ExitTransition.None
+            } else {
+                fadeOut(tween(MotionTokens.DurationExit, easing = MotionTokens.EasingExit)) +
+                    slideOutHorizontally(tween(MotionTokens.DurationExit, easing = MotionTokens.EasingExit)) { -it / 2 }
+            },
+            modifier = Modifier.align(Alignment.CenterStart),
+        ) {
             AnimatedContent(
                 targetState = useLiquidGlassRail,
                 transitionSpec = {
-                    if (reducedMotion) {
+                    val transform = if (reducedMotion) {
                         EnterTransition.None togetherWith ExitTransition.None
                     } else {
                         fadeIn(tween(MotionTokens.DurationNormal, easing = MotionTokens.EasingStandard)) togetherWith
                             fadeOut(tween(MotionTokens.DurationExit, easing = MotionTokens.EasingExit))
                     }
+                    transform.using(SizeTransform(clip = false))
                 },
                 label = "railStyle",
             ) { liquid ->
@@ -156,6 +219,7 @@ private fun NavigationWrapper(
                         navigationItems = navigationItems,
                         compact = compactRail,
                         onSearchClick = onSearchClick,
+                        backdrop = railGlassBackdrop,
                     )
                 } else {
                     ClassicNavigationRail(
@@ -168,18 +232,6 @@ private fun NavigationWrapper(
                     )
                 }
             }
-        }
-        Column(
-            modifier = Modifier
-                .weight(1f)
-                .fillMaxHeight()
-                .windowInsetsPadding(
-                    WindowInsets.displayCutout.only(
-                        if (usesRail) WindowInsetsSides.End else WindowInsetsSides.Horizontal
-                    )
-                )
-        ) {
-            content()
         }
     }
 }

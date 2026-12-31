@@ -26,6 +26,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
@@ -91,10 +92,12 @@ import com.huanchengfly.tieba.post.ui.page.destinations.LoginPageDestination
 import com.huanchengfly.tieba.post.ui.page.destinations.OKSignSettingsPageDestination
 import com.huanchengfly.tieba.post.ui.page.destinations.SearchPageDestination
 import com.huanchengfly.tieba.post.ui.page.destinations.SettingsPageDestination
+import com.huanchengfly.tieba.post.ui.page.main.adaptive.ContentWidth
 import com.huanchengfly.tieba.post.ui.page.main.adaptive.resolveAdaptiveSpec
 import com.huanchengfly.tieba.post.ui.page.settings.search.SettingsDestination
 import com.huanchengfly.tieba.post.ui.page.main.LocalMainBottomInsets
 import com.huanchengfly.tieba.post.ui.page.main.LocalShowMainPageSearch
+import com.huanchengfly.tieba.post.ui.page.main.LocalUsesNavigationRail
 import com.huanchengfly.tieba.post.ui.widgets.compose.AccountNavIcon
 import com.huanchengfly.tieba.post.ui.widgets.compose.Avatar
 import com.huanchengfly.tieba.post.ui.widgets.compose.Button
@@ -107,6 +110,8 @@ import com.huanchengfly.tieba.post.ui.widgets.compose.MenuState
 import com.huanchengfly.tieba.post.ui.widgets.compose.MyLazyVerticalGrid
 import com.huanchengfly.tieba.post.ui.widgets.compose.PullRefreshLogoIndicator
 import com.huanchengfly.tieba.post.ui.widgets.compose.TextButton
+import com.huanchengfly.tieba.post.ui.widgets.compose.TopActionIsland
+import com.huanchengfly.tieba.post.ui.widgets.compose.TopActionIslandButton
 import com.huanchengfly.tieba.post.ui.widgets.compose.debounceClickable
 import com.huanchengfly.tieba.post.ui.widgets.compose.rememberDialogState
 import com.huanchengfly.tieba.post.ui.widgets.compose.rememberMenuState
@@ -483,32 +488,43 @@ private fun ForumItem(
 }
 
 @Composable
-internal fun HomeForumSkeleton(listSingle: Boolean) {
+internal fun HomeForumSkeleton(listSingle: Boolean, largeText: Boolean = false) {
     val cardColor = homeCardSurfaceColor()
     val placeholder = ExtendedTheme.colors.chip
     val loading = stringResource(R.string.title_loading_data)
-    Canvas(Modifier.fillMaxSize().semantics { contentDescription = loading }) {
-        val hPad = 12.dp.toPx()
-        val gap = if (listSingle) 6.dp.toPx() else 8.dp.toPx()
-        val usableWidth = (size.width - hPad * 2).coerceAtLeast(1f)
-        val cardRadius = CornerRadius(14.dp.toPx())
-        val avatarSize = 36.dp.toPx()
-        val cardH = 54.dp.toPx()
-        val columns = if (listSingle) 1 else (usableWidth / 164.dp.toPx()).toInt().coerceAtLeast(2)
-        val cardW = (usableWidth - gap * (columns - 1)) / columns
-        val rows = ((size.height - 12.dp.toPx()) / (cardH + gap)).toInt().coerceIn(3, 12)
-        repeat(rows) { row ->
-            val top = 6.dp.toPx() + row * (cardH + gap)
-            val center = top + cardH / 2f
-            repeat(columns) { col ->
-                val left = hPad + col * (cardW + gap)
-                drawRoundRect(cardColor, Offset(left, top), Size(cardW, cardH), cardRadius)
-                val avLeft = left + 10.dp.toPx()
-                drawRoundRect(placeholder, Offset(avLeft, center - avatarSize / 2f), Size(avatarSize, avatarSize), CornerRadius(10.dp.toPx()))
-                val textLeft = avLeft + avatarSize + 9.dp.toPx()
-                val textW = (cardW - avatarSize - 32.dp.toPx()).coerceIn(40.dp.toPx(), 110.dp.toPx())
-                drawRoundRect(placeholder, Offset(textLeft, center - 11.dp.toPx()), Size(textW, 10.dp.toPx()), CornerRadius(5.dp.toPx()))
-                drawRoundRect(placeholder, Offset(textLeft, center + 4.dp.toPx()), Size(textW * 0.6f, 8.dp.toPx()), CornerRadius(4.dp.toPx()))
+    val effectiveSingle = listSingle || largeText
+    Box(
+        modifier = Modifier.fillMaxSize(),
+        contentAlignment = Alignment.TopCenter,
+    ) {
+        Canvas(
+            Modifier
+                .then(if (effectiveSingle) Modifier.widthIn(max = ContentWidth.FeedSingle) else Modifier)
+                .fillMaxSize()
+                .semantics { contentDescription = loading }
+        ) {
+            val hPad = 12.dp.toPx()
+            val gap = if (effectiveSingle) 6.dp.toPx() else 8.dp.toPx()
+            val usableWidth = (size.width - hPad * 2).coerceAtLeast(1f)
+            val cardRadius = CornerRadius(14.dp.toPx())
+            val avatarSize = 36.dp.toPx()
+            val cardH = 54.dp.toPx()
+            val columns = if (effectiveSingle) 1 else (usableWidth / 172.dp.toPx()).toInt().coerceAtLeast(2)
+            val cardW = (usableWidth - gap * (columns - 1)) / columns
+            val rows = ((size.height - 12.dp.toPx()) / (cardH + gap)).toInt().coerceIn(3, 12)
+            repeat(rows) { row ->
+                val top = 6.dp.toPx() + row * (cardH + gap)
+                val center = top + cardH / 2f
+                repeat(columns) { col ->
+                    val left = hPad + col * (cardW + gap)
+                    drawRoundRect(cardColor, Offset(left, top), Size(cardW, cardH), cardRadius)
+                    val avLeft = left + 10.dp.toPx()
+                    drawRoundRect(placeholder, Offset(avLeft, center - avatarSize / 2f), Size(avatarSize, avatarSize), CornerRadius(10.dp.toPx()))
+                    val textLeft = avLeft + avatarSize + 9.dp.toPx()
+                    val textW = (cardW - avatarSize - 32.dp.toPx()).coerceIn(40.dp.toPx(), 110.dp.toPx())
+                    drawRoundRect(placeholder, Offset(textLeft, center - 11.dp.toPx()), Size(textW, 10.dp.toPx()), CornerRadius(5.dp.toPx()))
+                    drawRoundRect(placeholder, Offset(textLeft, center + 4.dp.toPx()), Size(textW * 0.6f, 8.dp.toPx()), CornerRadius(4.dp.toPx()))
+                }
             }
         }
     }
@@ -526,7 +542,7 @@ fun HomePage(
     val navigator = LocalNavigator.current
     val colors = ExtendedTheme.colors
     val reducedMotion = LocalReducedMotion.current
-    val isCompact = LocalWindowSizeClass.current.widthSizeClass == WindowWidthSizeClass.Compact
+    val usesRail = LocalUsesNavigationRail.current
     val viewState by viewModel.uiState.collectAsState()
     val currentAccountState = viewState.accountUid == account?.uid
     val state = if (currentAccountState) viewState else HomeUiState()
@@ -590,7 +606,7 @@ fun HomePage(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(start = 16.dp, end = 10.dp, top = 8.dp, bottom = 6.dp),
+                    .padding(start = 16.dp, end = 12.dp, top = 8.dp, bottom = 6.dp),
                 verticalAlignment = CenterVertically,
             ) {
                 Row(
@@ -598,7 +614,7 @@ fun HomePage(
                     verticalAlignment = CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
-                    if (isCompact) {
+                    if (!usesRail) {
                         AccountNavIcon(spacer = false, size = 32.dp)
                     }
                     Text(
@@ -613,7 +629,7 @@ fun HomePage(
                 }
                 Row(
                     verticalAlignment = CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     if (account != null) {
                         val rootSizeClass = LocalRootWindowSizeClass.current
@@ -634,23 +650,17 @@ fun HomePage(
                             },
                         )
                     }
-                    IconButton(
-                        onClick = {
-                            val next = !listSingle
-                            context.appPreferences.listSingle = next
-                            listSingle = next
-                        },
-                        modifier = Modifier
-                            .size(40.dp)
-                            .clip(CircleShape),
-                    ) {
-                        Icon(
-                            imageVector = if (listSingle) Icons.Outlined.GridView else Icons.Outlined.ViewAgenda,
-                            contentDescription = stringResource(
+                    TopActionIsland {
+                        TopActionIslandButton(
+                            icon = if (listSingle) Icons.Outlined.GridView else Icons.Outlined.ViewAgenda,
+                            description = stringResource(
                                 if (listSingle) R.string.home_switch_to_grid else R.string.title_switch_list_single
                             ),
-                            modifier = Modifier.size(20.dp),
-                            tint = colors.text.copy(alpha = 0.82f),
+                            onClick = {
+                                val next = !listSingle
+                                context.appPreferences.listSingle = next
+                                listSingle = next
+                            },
                         )
                     }
                 }
@@ -683,9 +693,13 @@ fun HomePage(
                     error?.let { ErrorScreen(error = it) }
                 },
                 loadingScreen = {
-                    HomeForumSkeleton(listSingle)
+                    HomeForumSkeleton(listSingle, largeText)
                 }
             ) {
+                Box(
+                    modifier = Modifier.fillMaxSize(),
+                    contentAlignment = Alignment.TopCenter,
+                ) {
                 MyLazyVerticalGrid(
                     columns = gridCells,
                     contentPadding = PaddingValues(
@@ -696,7 +710,9 @@ fun HomePage(
                     ),
                     horizontalArrangement = Arrangement.spacedBy(if (listSingle) 0.dp else 8.dp),
                     verticalArrangement = Arrangement.spacedBy(if (listSingle) 6.dp else 8.dp),
-                    modifier = Modifier.fillMaxSize(),
+                    modifier = Modifier
+                        .then(if (listSingle || largeText) Modifier.widthIn(max = ContentWidth.FeedSingle) else Modifier)
+                        .fillMaxSize(),
                 ) {
                     if (showHistoryForum) {
                         item(key = "HistoryForums", span = { GridItemSpan(maxLineSpan) }) {
@@ -831,6 +847,7 @@ fun HomePage(
                             onDeleteTopForum = { viewModel.send(HomeUiIntent.TopForums.Delete(it.forumId)) },
                         )
                     }
+                }
                 }
             }
         }

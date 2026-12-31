@@ -87,6 +87,8 @@ import com.huanchengfly.tieba.post.ui.widgets.compose.Avatar
 import com.huanchengfly.tieba.post.ui.widgets.compose.Button
 import com.huanchengfly.tieba.post.ui.widgets.compose.PageIconBadge
 import com.huanchengfly.tieba.post.ui.widgets.compose.PullRefreshLogoIndicator
+import com.huanchengfly.tieba.post.ui.widgets.compose.TopActionIsland
+import com.huanchengfly.tieba.post.ui.widgets.compose.TopActionIslandButton
 import com.huanchengfly.tieba.post.utils.AccountUtil
 import com.huanchengfly.tieba.post.utils.CuidUtils
 import com.huanchengfly.tieba.post.utils.StringUtil
@@ -126,7 +128,7 @@ fun UserPage(
         Modifier.fillMaxSize().statusBarsPadding().pullRefresh(pullRefreshState),
         contentAlignment = Alignment.TopCenter,
     ) {
-        val isTwoColumn = maxWidth >= 720.dp
+        val isTwoColumn = maxWidth >= 720.dp && maxHeight >= 480.dp
         if (isTwoColumn) {
             Column(
                 Modifier
@@ -136,45 +138,58 @@ fun UserPage(
                     .padding(horizontal = 24.dp)
                     .padding(bottom = LocalMainBottomInsets.current + 28.dp),
             ) {
+                // 统一顶部标题行：左「我的」大标题 + 右「账号管理」胶囊按钮，双栏严格顶对齐
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(top = 12.dp),
+                        .padding(top = 12.dp, bottom = 14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        stringResource(R.string.personal_page_title),
+                        Modifier.weight(1f).semantics { heading() },
+                        color = colors.text,
+                        fontSize = 22.sp,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                    if (account != null) {
+                        TopActionIsland {
+                            Row(
+                                modifier = Modifier
+                                    .clip(CircleShape)
+                                    .clickable(role = Role.Button) {
+                                        navigator.navigate(AccountManagePageDestination)
+                                    }
+                                    .padding(horizontal = 12.dp, vertical = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            ) {
+                                Icon(
+                                    Icons.Outlined.ManageAccounts,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(18.dp),
+                                    tint = colors.primary,
+                                )
+                                Text(
+                                    text = stringResource(R.string.title_account_manage),
+                                    color = colors.text,
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.Medium,
+                                )
+                            }
+                        }
+                    }
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(24.dp),
                     verticalAlignment = Alignment.Top,
                 ) {
-                    // 左栏：「我的」标题 + 账号管理图标（同排对齐）、个人名片、统计、我的内容三格快捷卡
+                    // 左栏：个人名片、统计、我的内容三格快捷卡
                     Column(
-                        modifier = Modifier.weight(0.46f),
+                        modifier = Modifier.weight(0.48f),
                         verticalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
-                        Row(
-                            Modifier
-                                .fillMaxWidth()
-                                .padding(bottom = 2.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Text(
-                                stringResource(R.string.personal_page_title),
-                                Modifier.weight(1f).semantics { heading() },
-                                color = colors.text,
-                                fontSize = 22.sp,
-                                fontWeight = FontWeight.SemiBold,
-                            )
-                            if (account != null) {
-                                IconButton(
-                                    onClick = { navigator.navigate(AccountManagePageDestination) },
-                                    modifier = Modifier.size(40.dp).clip(CircleShape),
-                                ) {
-                                    Icon(
-                                        Icons.Outlined.ManageAccounts,
-                                        stringResource(R.string.title_account_manage),
-                                        Modifier.size(22.dp),
-                                        tint = colors.text.copy(alpha = 0.82f),
-                                    )
-                                }
-                            }
-                        }
                         if (waitingForAccount) {
                             Box(
                                 Modifier
@@ -218,11 +233,9 @@ fun UserPage(
                         }
                     }
 
-                    // 右栏：贴吧服务 + 应用（与左栏名片卡齐顶呼应）
+                    // 右栏：贴吧服务 + 应用（与左栏名片卡严格齐顶，不再硬编码偏移）
                     Column(
-                        modifier = Modifier
-                            .weight(0.54f)
-                            .padding(top = 42.dp),
+                        modifier = Modifier.weight(0.52f),
                         verticalArrangement = Arrangement.spacedBy(14.dp),
                     ) {
                         if (account != null) {

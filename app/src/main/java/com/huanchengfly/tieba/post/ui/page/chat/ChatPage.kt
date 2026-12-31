@@ -7,9 +7,12 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -26,6 +29,8 @@ import androidx.compose.material.Text
 import androidx.compose.material.TextButton
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.Send
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.Divider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -62,11 +67,14 @@ import com.huanchengfly.tieba.post.models.database.ImMessage
 import com.huanchengfly.tieba.post.arch.BaseComposeActivity.Companion.LocalWindowSizeClass
 import com.huanchengfly.tieba.post.ui.common.theme.compose.ExtendedTheme
 import com.huanchengfly.tieba.post.ui.common.windowsizeclass.WindowWidthSizeClass
+import com.huanchengfly.tieba.post.ui.page.main.LocalMainBottomInsets
 import com.huanchengfly.tieba.post.ui.page.main.adaptive.ContentWidth
+import com.huanchengfly.tieba.post.ui.page.main.adaptive.LocalInSplitDetailPane
 import com.huanchengfly.tieba.post.ui.page.LocalNavigator
 import com.huanchengfly.tieba.post.ui.widgets.compose.BackNavigationIcon
 import com.huanchengfly.tieba.post.ui.widgets.compose.MyScaffold
 import com.huanchengfly.tieba.post.ui.widgets.compose.TitleCentredToolbar
+import com.huanchengfly.tieba.post.ui.widgets.compose.TopActionIslandButton
 import com.huanchengfly.tieba.post.utils.AccountUtil.LocalAccount
 import com.huanchengfly.tieba.post.utils.BlockManager
 import com.huanchengfly.tieba.post.utils.StringUtil.getAvatarUrl
@@ -127,6 +135,7 @@ fun ChatPage(
         }
     }
 
+    val inSplitPane = LocalInSplitDetailPane.current
     val session = uiState.session?.takeIf { it.uid == uid && it.peerUid == peerUid }
     val displayName = session?.peerName?.ifEmpty { peerName }
         ?.ifEmpty { "用户$peerUid" } ?: peerName.ifEmpty { "用户$peerUid" }
@@ -135,33 +144,74 @@ fun ChatPage(
     MyScaffold(
         backgroundColor = Color.Transparent,
         topBar = {
-            TitleCentredToolbar(
-                title = {
-                    Text(
-                        text = displayName,
-                        fontWeight = FontWeight.Bold,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                },
-                navigationIcon = {
-                    BackNavigationIcon {
-                        navigator.navigateUp()
-                    }
-                },
-                actions = {
-                    if (displayPortrait.isNotEmpty()) {
-                        AsyncImage(
-                            imageUri = getAvatarUrl(displayPortrait),
-                            contentDescription = displayName,
-                            modifier = Modifier
-                                .padding(end = 16.dp)
-                                .size(32.dp)
-                                .clip(CircleShape),
+            if (inSplitPane) {
+                // 双栏右窗格嵌入态：外层已消化 statusBars 与顶栏，避免双重状态栏实心留白
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        if (displayPortrait.isNotEmpty()) {
+                            AsyncImage(
+                                imageUri = getAvatarUrl(displayPortrait),
+                                contentDescription = displayName,
+                                modifier = Modifier
+                                    .size(32.dp)
+                                    .clip(CircleShape),
+                            )
+                        }
+                        Text(
+                            text = displayName,
+                            color = ExtendedTheme.colors.text,
+                            fontSize = 16.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f),
+                        )
+                        TopActionIslandButton(
+                            icon = Icons.Rounded.Close,
+                            description = stringResource(id = R.string.btn_close),
+                            onClick = { navigator.navigateUp() },
                         )
                     }
-                },
-            )
+                    Divider(
+                        thickness = 0.5.dp,
+                        color = ExtendedTheme.colors.divider.copy(alpha = 0.35f),
+                    )
+                }
+            } else {
+                TitleCentredToolbar(
+                    title = {
+                        Text(
+                            text = displayName,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    },
+                    navigationIcon = {
+                        BackNavigationIcon {
+                            navigator.navigateUp()
+                        }
+                    },
+                    actions = {
+                        if (displayPortrait.isNotEmpty()) {
+                            AsyncImage(
+                                imageUri = getAvatarUrl(displayPortrait),
+                                contentDescription = displayName,
+                                modifier = Modifier
+                                    .padding(end = 16.dp)
+                                    .size(32.dp)
+                                    .clip(CircleShape),
+                            )
+                        }
+                    },
+                )
+            }
         },
     ) { paddingValues ->
         Box(
@@ -279,10 +329,13 @@ private fun ChatInputBar(
     enabled: Boolean,
     onSend: () -> Unit,
 ) {
+    val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+    val mainBottom = LocalMainBottomInsets.current
+    val effectiveBottomPadding = maxOf(navBottom, mainBottom)
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .navigationBarsPadding()
+            .padding(bottom = effectiveBottomPadding)
             .padding(horizontal = 12.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),

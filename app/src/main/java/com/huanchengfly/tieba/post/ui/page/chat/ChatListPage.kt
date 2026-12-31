@@ -151,41 +151,47 @@ fun ChatListPage(chatListViewModel: ChatListViewModel = viewModel()) {
             if (loggedIn) {
                 val colors = ExtendedTheme.colors
                 val pillBg = if (colors.card == colors.background) colors.floorCard else colors.card
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 12.dp, vertical = 4.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                Box(
+                    modifier = Modifier.fillMaxWidth(),
+                    contentAlignment = Alignment.Center,
                 ) {
-                    Box(
+                    Row(
                         modifier = Modifier
-                            .clip(RoundedCornerShape(100))
-                            .background(pillBg)
-                            .clickable(enabled = chatKeywords != null) { showKeywordEditor = true }
-                            .padding(horizontal = 12.dp, vertical = 6.dp),
+                            .widthIn(max = ContentWidth.FeedSingle)
+                            .fillMaxWidth()
+                            .padding(horizontal = 12.dp, vertical = 4.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        Text(
-                            text = stringResource(R.string.chat_keyword_settings),
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.Medium,
-                            color = colors.textSecondary,
-                        )
-                    }
-                    Box(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(100))
-                            .background(if (collapseStrangers) colors.primaryContainer else pillBg)
-                            .clickable {
-                                scope.launch { context.dataStore.edit { it[collapseKey] = !collapseStrangers } }
-                            }
-                            .padding(horizontal = 12.dp, vertical = 6.dp),
-                    ) {
-                        Text(
-                            text = stringResource(if (collapseStrangers) R.string.chat_expand_strangers_setting else R.string.chat_collapse_strangers_setting),
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.Medium,
-                            color = if (collapseStrangers) colors.onPrimaryContainer else colors.textSecondary,
-                        )
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(100))
+                                .background(pillBg)
+                                .clickable(enabled = chatKeywords != null) { showKeywordEditor = true }
+                                .padding(horizontal = 12.dp, vertical = 6.dp),
+                        ) {
+                            Text(
+                                text = stringResource(R.string.chat_keyword_settings),
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Medium,
+                                color = colors.textSecondary,
+                            )
+                        }
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(100))
+                                .background(if (collapseStrangers) colors.primaryContainer else pillBg)
+                                .clickable {
+                                    scope.launch { context.dataStore.edit { it[collapseKey] = !collapseStrangers } }
+                                }
+                                .padding(horizontal = 12.dp, vertical = 6.dp),
+                        ) {
+                            Text(
+                                text = stringResource(if (collapseStrangers) R.string.chat_expand_strangers_setting else R.string.chat_collapse_strangers_setting),
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Medium,
+                                color = if (collapseStrangers) colors.onPrimaryContainer else colors.textSecondary,
+                            )
+                        }
                     }
                 }
             }
@@ -205,7 +211,7 @@ fun ChatListPage(chatListViewModel: ChatListViewModel = viewModel()) {
                         subtitle = stringResource(
                             id = if (loggedIn) R.string.chat_empty_subtitle else R.string.chat_empty_login_subtitle
                         ),
-                        illustration = EmptyIllustration.Hide,
+                        illustration = EmptyIllustration.Box,
                         modifier = Modifier.fillMaxWidth(),
                         actions = {
                             if (!loggedIn) {

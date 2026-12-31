@@ -2,12 +2,15 @@ package com.huanchengfly.tieba.post.ui.page.main.notifications
 
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material.Text
 import androidx.compose.runtime.Composable
@@ -38,6 +41,7 @@ import com.huanchengfly.tieba.post.ui.page.ProvideNavigator
 import com.huanchengfly.tieba.post.ui.page.chat.ChatListPage
 import com.huanchengfly.tieba.post.ui.page.destinations.MainPageDestination
 import com.huanchengfly.tieba.post.ui.page.destinations.NotificationsPageDestination
+import com.huanchengfly.tieba.post.ui.page.main.LocalUsesNavigationRail
 import com.huanchengfly.tieba.post.ui.page.main.adaptive.AdaptiveChatSplitHost
 import com.huanchengfly.tieba.post.ui.page.main.notifications.list.LikesNotificationsPage
 import com.huanchengfly.tieba.post.ui.page.main.notifications.list.NotificationsListPage
@@ -81,7 +85,7 @@ fun NotificationsPage(initialTab: Int = 0) {
 private fun NotificationsPageContent(initialTab: String, showBack: Boolean) {
     val navigator = LocalNavigator.current
     val colors = ExtendedTheme.colors
-    val isCompact = LocalWindowSizeClass.current.widthSizeClass == WindowWidthSizeClass.Compact
+    val usesRail = LocalUsesNavigationRail.current
     val hideChatEntry by rememberPreferenceAsState(
         key = booleanPreferencesKey("hide_chat_entry"),
         defaultValue = LocalContext.current.appPreferences.hideChatEntry,
@@ -122,13 +126,21 @@ private fun NotificationsPageContent(initialTab: String, showBack: Boolean) {
                     title = { Text(stringResource(R.string.title_notifications)) },
                     navigationIcon = { BackNavigationIcon(navigator::navigateUp) },
                 ) {
-                    PageSegments(
-                        labels = pages.map { it.title }.toImmutableList(),
-                        selectedIndex = pagerState.currentPage,
-                        onSelect = { index -> coroutineScope.launch { pagerState.selectPage(index, reducedMotion) } },
-                        pagerState = pagerState,
-                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp),
-                    )
+                    Box(
+                        modifier = Modifier.fillMaxWidth(),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        PageSegments(
+                            labels = pages.map { it.title }.toImmutableList(),
+                            selectedIndex = pagerState.currentPage,
+                            onSelect = { index -> coroutineScope.launch { pagerState.selectPage(index, reducedMotion) } },
+                            pagerState = pagerState,
+                            modifier = Modifier
+                                .widthIn(max = 480.dp)
+                                .fillMaxWidth()
+                                .padding(horizontal = 14.dp, vertical = 6.dp),
+                        )
+                    }
                 }
             },
         ) { paddingValues ->
@@ -142,47 +154,93 @@ private fun NotificationsPageContent(initialTab: String, showBack: Boolean) {
             ) { pages[it].content() }
         }
     } else {
-        Column(
+        BoxWithConstraints(
             modifier = Modifier
                 .fillMaxSize()
                 .statusBarsPadding(),
         ) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 4.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                if (isCompact) {
-                    AccountNavIcon(spacer = false, size = 32.dp)
+            val inlineHeader = maxWidth >= 600.dp
+            Column(modifier = Modifier.fillMaxSize()) {
+                if (inlineHeader) {
+                    // 宽屏融合顶栏：标题与紧凑胶囊分段同排，释放垂直空间并消除扁担拉宽感
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(16.dp),
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            if (!usesRail) {
+                                AccountNavIcon(spacer = false, size = 32.dp)
+                            }
+                            Text(
+                                text = stringResource(R.string.title_notifications),
+                                color = colors.text,
+                                fontSize = 20.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.semantics { heading() },
+                            )
+                        }
+                        Box(
+                            modifier = Modifier.weight(1f),
+                            contentAlignment = Alignment.CenterEnd,
+                        ) {
+                            PageSegments(
+                                labels = pages.map { it.title }.toImmutableList(),
+                                selectedIndex = pagerState.currentPage,
+                                onSelect = { index -> coroutineScope.launch { pagerState.selectPage(index, reducedMotion) } },
+                                pagerState = pagerState,
+                                modifier = Modifier
+                                    .widthIn(max = 460.dp)
+                                    .fillMaxWidth(),
+                            )
+                        }
+                    }
+                } else {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        if (!usesRail) {
+                            AccountNavIcon(spacer = false, size = 32.dp)
+                        }
+                        Text(
+                            text = stringResource(R.string.title_notifications),
+                            color = colors.text,
+                            fontSize = 20.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.semantics { heading() },
+                        )
+                    }
+                    PageSegments(
+                        labels = pages.map { it.title }.toImmutableList(),
+                        selectedIndex = pagerState.currentPage,
+                        onSelect = { index -> coroutineScope.launch { pagerState.selectPage(index, reducedMotion) } },
+                        pagerState = pagerState,
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 4.dp),
+                    )
                 }
-                Text(
-                    text = stringResource(R.string.title_notifications),
-                    color = colors.text,
-                    fontSize = 20.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.semantics { heading() },
-                )
+                LazyLoadHorizontalPager(
+                    state = pagerState,
+                    key = { pages[it].id },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(1f),
+                    verticalAlignment = Alignment.Top,
+                    userScrollEnabled = true,
+                ) { pages[it].content() }
             }
-            PageSegments(
-                labels = pages.map { it.title }.toImmutableList(),
-                selectedIndex = pagerState.currentPage,
-                onSelect = { index -> coroutineScope.launch { pagerState.selectPage(index, reducedMotion) } },
-                pagerState = pagerState,
-                modifier = Modifier.padding(horizontal = 14.dp, vertical = 4.dp),
-            )
-            LazyLoadHorizontalPager(
-                state = pagerState,
-                key = { pages[it].id },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .weight(1f),
-                verticalAlignment = Alignment.Top,
-                userScrollEnabled = true,
-            ) { pages[it].content() }
         }
     }
 }

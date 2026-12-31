@@ -2,13 +2,15 @@ package com.huanchengfly.tieba.post.ui.page.main.adaptive
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.floatPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
-import com.huanchengfly.tieba.post.rememberPreferenceAsState
+import com.huanchengfly.tieba.post.collectPreferenceAsState
+import com.huanchengfly.tieba.post.dataStore
 import com.huanchengfly.tieba.post.ui.common.windowsizeclass.WindowHeightSizeClass
 import com.huanchengfly.tieba.post.ui.common.windowsizeclass.WindowSizeClass
 import com.huanchengfly.tieba.post.ui.common.windowsizeclass.WindowWidthSizeClass
@@ -308,9 +310,13 @@ fun adaptiveThreadSplitLayout(
 @Composable
 fun rememberAdaptiveLargeScreenNav(): String {
     val context = LocalContext.current
-    val nav by rememberPreferenceAsState(
+    val initial = remember(context) {
+        context.appPreferences.adaptiveLargeScreenNav ?: LARGE_SCREEN_NAV_BOTTOM_DOCK
+    }
+    val nav by context.dataStore.collectPreferenceAsState(
         key = stringPreferencesKey(KEY_ADAPTIVE_LARGE_SCREEN_NAV),
-        defaultValue = context.appPreferences.adaptiveLargeScreenNav ?: LARGE_SCREEN_NAV_BOTTOM_DOCK,
+        defaultValue = LARGE_SCREEN_NAV_BOTTOM_DOCK,
+        initial = initial,
     )
     return nav
 }
@@ -318,9 +324,11 @@ fun rememberAdaptiveLargeScreenNav(): String {
 @Composable
 fun rememberAdaptiveSplitEnabled(): Boolean {
     val context = LocalContext.current
-    val enabled by rememberPreferenceAsState(
+    val initial = remember(context) { context.appPreferences.adaptiveSplitEnabled }
+    val enabled by context.dataStore.collectPreferenceAsState(
         key = booleanPreferencesKey(KEY_ADAPTIVE_SPLIT_ENABLED),
-        defaultValue = context.appPreferences.adaptiveSplitEnabled,
+        defaultValue = true,
+        initial = initial,
     )
     return enabled
 }
@@ -328,9 +336,13 @@ fun rememberAdaptiveSplitEnabled(): Boolean {
 @Composable
 fun rememberAdaptiveThreadSplitMode(): String {
     val context = LocalContext.current
-    val mode by rememberPreferenceAsState(
+    val initial = remember(context) {
+        context.appPreferences.adaptiveThreadSplitMode ?: THREAD_SPLIT_MODE_SPLIT
+    }
+    val mode by context.dataStore.collectPreferenceAsState(
         key = stringPreferencesKey(KEY_ADAPTIVE_THREAD_SPLIT_MODE),
-        defaultValue = context.appPreferences.adaptiveThreadSplitMode ?: THREAD_SPLIT_MODE_SPLIT,
+        defaultValue = THREAD_SPLIT_MODE_SPLIT,
+        initial = initial,
     )
     return mode
 }
@@ -338,9 +350,11 @@ fun rememberAdaptiveThreadSplitMode(): String {
 @Composable
 fun rememberAdaptiveThreadReplySingleColumn(): Boolean {
     val context = LocalContext.current
-    val single by rememberPreferenceAsState(
+    val initial = remember(context) { context.appPreferences.adaptiveThreadReplySingleColumn }
+    val single by context.dataStore.collectPreferenceAsState(
         key = booleanPreferencesKey(KEY_ADAPTIVE_THREAD_REPLY_SINGLE_COLUMN),
-        defaultValue = context.appPreferences.adaptiveThreadReplySingleColumn,
+        defaultValue = false,
+        initial = initial,
     )
     return single
 }
@@ -348,9 +362,13 @@ fun rememberAdaptiveThreadReplySingleColumn(): Boolean {
 @Composable
 fun rememberAdaptiveFeedDensity(): String {
     val context = LocalContext.current
-    val density by rememberPreferenceAsState(
+    val initial = remember(context) {
+        context.appPreferences.adaptiveFeedDensity ?: FEED_DENSITY_AUTO
+    }
+    val density by context.dataStore.collectPreferenceAsState(
         key = stringPreferencesKey(KEY_ADAPTIVE_FEED_DENSITY),
-        defaultValue = context.appPreferences.adaptiveFeedDensity ?: FEED_DENSITY_AUTO,
+        defaultValue = FEED_DENSITY_AUTO,
+        initial = initial,
     )
     return density
 }
@@ -358,9 +376,11 @@ fun rememberAdaptiveFeedDensity(): String {
 @Composable
 fun rememberAdaptiveListPaneWidth(): Float {
     val context = LocalContext.current
-    val width by rememberPreferenceAsState(
+    val initial = remember(context) { context.appPreferences.adaptiveListPaneWidth }
+    val width by context.dataStore.collectPreferenceAsState(
         key = floatPreferencesKey(KEY_ADAPTIVE_LIST_PANE_WIDTH),
-        defaultValue = context.appPreferences.adaptiveListPaneWidth,
+        defaultValue = 380f,
+        initial = initial,
     )
     return width
 }

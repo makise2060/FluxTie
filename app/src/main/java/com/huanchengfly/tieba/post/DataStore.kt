@@ -98,10 +98,11 @@ fun <T> rememberPreferenceAsState(
 @Composable
 fun <T> DataStore<Preferences>.collectPreferenceAsState(
     key: Preferences.Key<T>,
-    defaultValue: T
+    defaultValue: T,
+    initial: T = defaultValue,
 ): State<T> {
     val values = remember(this, key, defaultValue) { data.map { it[key] ?: defaultValue }.distinctUntilChanged() }
-    return values.collectAsState(initial = defaultValue)
+    return values.collectAsState(initial = initial)
 }
 
 fun DataStore<Preferences>.putString(key: String, value: String? = null) {

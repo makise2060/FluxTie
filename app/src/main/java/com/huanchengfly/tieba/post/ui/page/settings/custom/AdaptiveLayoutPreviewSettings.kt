@@ -46,13 +46,14 @@ import androidx.compose.ui.unit.sp
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import com.huanchengfly.tieba.post.R
-import com.huanchengfly.tieba.post.collectPreferenceAsState
 import com.huanchengfly.tieba.post.dataStore
 import com.huanchengfly.tieba.post.putBoolean
 import com.huanchengfly.tieba.post.putString
 import com.huanchengfly.tieba.post.ui.common.anim.MotionTokens
 import com.huanchengfly.tieba.post.ui.common.theme.compose.ExtendedTheme
+import com.huanchengfly.tieba.post.ui.page.main.adaptive.rememberAdaptiveFeedDensity
 import com.huanchengfly.tieba.post.ui.page.main.adaptive.rememberAdaptiveLargeScreenNav
+import com.huanchengfly.tieba.post.ui.page.main.adaptive.rememberAdaptiveSplitEnabled
 import com.huanchengfly.tieba.post.ui.page.main.adaptive.rememberAdaptiveThreadReplySingleColumn
 import com.huanchengfly.tieba.post.ui.page.main.adaptive.rememberAdaptiveThreadSplitMode
 import com.huanchengfly.tieba.post.ui.page.settings.components.AppearanceCard
@@ -85,14 +86,8 @@ internal fun AdaptiveLayoutVisualSection() {
     val largeScreenNav = rememberAdaptiveLargeScreenNav()
     val threadSplitMode = rememberAdaptiveThreadSplitMode()
     val replySingleColumn = rememberAdaptiveThreadReplySingleColumn()
-    val splitEnabled by context.dataStore.collectPreferenceAsState(
-        booleanPreferencesKey(KEY_ADAPTIVE_SPLIT_ENABLED),
-        true,
-    )
-    val feedDensity by context.dataStore.collectPreferenceAsState(
-        stringPreferencesKey(KEY_ADAPTIVE_FEED_DENSITY),
-        FEED_DENSITY_AUTO,
-    )
+    val splitEnabled = rememberAdaptiveSplitEnabled()
+    val feedDensity = rememberAdaptiveFeedDensity()
 
     Column {
         SectionLabel(text = stringResource(R.string.settings_large_screen_section))

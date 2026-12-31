@@ -2,6 +2,7 @@ package com.huanchengfly.tieba.post.ui.page.hottopic.detail
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -23,8 +24,11 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.semantics.Role
+import com.huanchengfly.tieba.post.ui.widgets.compose.TopActionIslandButton
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.draw.shadow
 import com.huanchengfly.tieba.post.ui.page.main.adaptive.LocalFeedCardGridMode
@@ -171,7 +175,7 @@ fun TopicDetailPage(
     val lazyListState = rememberLazyListState()
     val staggeredGridState = rememberLazyStaggeredGridState()
     var activeColumns by remember { mutableIntStateOf(1) }
-    viewModel.bindScrollToTopEvent(lazyListState = lazyListState)
+    viewModel.bindScrollToTopEvent(lazyListState = lazyListState, staggeredGridState = staggeredGridState)
 
     val density = LocalDensity.current
     val heroCollapseRangePx = with(density) { 180.dp.toPx() }.coerceAtLeast(1f)
@@ -274,7 +278,9 @@ fun TopicDetailPage(
                                             top = splitTopPadding,
                                             bottom = 24.dp,
                                         ),
-                                        modifier = Modifier.fillMaxSize(),
+                                        modifier = Modifier
+                                            .fillMaxSize()
+                                            .navigationBarsPadding(),
                                     ) {
                                         if (blockRules != null && visibleThreads.isEmpty() && relateThread.isNotEmpty()) {
                                             item(key = "FilteredEmpty", span = StaggeredGridItemSpan.FullLine) {
@@ -460,7 +466,7 @@ fun TopicDetailPage(
                                     state = gridState,
                                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                                     verticalItemSpacing = 12.dp,
-                                    contentPadding = PaddingValues(bottom = 16.dp),
+                                    contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 16.dp),
                                     modifier = Modifier
                                         .fillMaxSize()
                                         .navigationBarsPadding(),
@@ -475,7 +481,9 @@ fun TopicDetailPage(
                                                 onForumClick = { name ->
                                                     navigator.navigate(ForumPageDestination(name))
                                                 },
-                                                modifier = Modifier.fillMaxWidth()
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .clip(RoundedCornerShape(bottomStart = 20.dp, bottomEnd = 20.dp))
                                             )
                                         }
                                     }
@@ -496,7 +504,7 @@ fun TopicDetailPage(
                                             if (thread.forumId > 0L && forum.forumId > 0L) forum.forumId == thread.forumId
                                             else forum.forumName.equals(thread.forumName, ignoreCase = true)
                                         }
-                                        Box(modifier = Modifier.padding(horizontal = 6.dp).animateItem()) {
+                                        Box(modifier = Modifier.animateItem()) {
                                             FeedCard(
                                                 item = wrapImmutable(item),
                                                 forumAvatar = relatedForum?.avatar,
@@ -595,6 +603,7 @@ private fun TopicSplitFloatingBackBar(
         modifier = modifier
             .statusBarsPadding()
             .padding(start = 14.dp, top = 8.dp)
+            .widthIn(max = 320.dp)
             .height(44.dp)
             .shadow(
                 elevation = 6.dp,
@@ -609,17 +618,11 @@ private fun TopicSplitFloatingBackBar(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        IconButton(
+        TopActionIslandButton(
+            icon = Icons.AutoMirrored.Rounded.ArrowBack,
+            description = stringResource(id = R.string.button_back),
             onClick = onBack,
-            modifier = Modifier.size(36.dp),
-        ) {
-            Icon(
-                imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
-                contentDescription = stringResource(id = R.string.button_back),
-                tint = colors.text,
-                modifier = Modifier.size(20.dp),
-            )
-        }
+        )
         if (displayRank > 0) {
             RankBadge(rank = displayRank)
         }
@@ -802,13 +805,14 @@ private fun TopicImmersiveTopBar(
             .height(56.dp)
             .padding(horizontal = 8.dp),
     ) {
-        IconButton(
-            onClick = onBack,
+        Box(
             modifier = Modifier
                 .align(Alignment.CenterStart)
                 .size(40.dp)
                 .clip(CircleShape)
-                .background(backButtonBg),
+                .background(backButtonBg)
+                .clickable(role = Role.Button, onClick = onBack),
+            contentAlignment = Alignment.Center,
         ) {
             Icon(
                 imageVector = Icons.AutoMirrored.Rounded.ArrowBack,

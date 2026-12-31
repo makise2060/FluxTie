@@ -47,6 +47,7 @@ import com.github.panpf.sketch.compose.AsyncImage
 import com.huanchengfly.tieba.post.R
 import androidx.compose.foundation.layout.widthIn
 import com.huanchengfly.tieba.post.arch.BaseComposeActivity.Companion.LocalWindowSizeClass
+import com.huanchengfly.tieba.post.ui.page.main.adaptive.LocalFeedCardGridMode
 import com.huanchengfly.tieba.post.ui.page.main.adaptive.LocalInSplitDetailPane
 import com.huanchengfly.tieba.post.models.PhotoViewData
 import com.huanchengfly.tieba.post.ui.common.windowsizeclass.WindowWidthSizeClass
@@ -143,7 +144,8 @@ data class PicContentRender(
     override fun Render() {
         val isCompact = LocalWindowSizeClass.current.widthSizeClass == WindowWidthSizeClass.Compact
         val inSplitDetail = LocalInSplitDetailPane.current
-        val widthFraction = if (isCompact) 1f else 0.55f
+        val inNarrowGridCard = LocalFeedCardGridMode.current
+        val widthFraction = if (isCompact || inNarrowGridCard) 1f else 0.55f
         val context = LocalContext.current
 
         NetworkImage(
@@ -153,7 +155,9 @@ data class PicContentRender(
                 .focusable()
                 .clip(RoundedCornerShape(context.appPreferences.radius.dp))
                 .then(
-                    if (inSplitDetail || !isCompact) {
+                    if (inNarrowGridCard) {
+                        Modifier.fillMaxWidth()
+                    } else if (inSplitDetail || !isCompact) {
                         Modifier.widthIn(max = 360.dp).fillMaxWidth(widthFraction)
                     } else {
                         Modifier.fillMaxWidth()
@@ -241,8 +245,9 @@ data class VideoContentRender(
 ) : PbContentRender {
     @Composable
     override fun Render() {
+        val inNarrowGridCard = LocalFeedCardGridMode.current
         val widthFraction =
-            if (LocalWindowSizeClass.current.widthSizeClass == WindowWidthSizeClass.Compact) 1f else 0.5f
+            if (inNarrowGridCard || LocalWindowSizeClass.current.widthSizeClass == WindowWidthSizeClass.Compact) 1f else 0.5f
         val context = LocalContext.current
         val navigator = LocalNavigator.current
 
@@ -344,11 +349,16 @@ fun PicWaterfallContentRender(
 ) {
     if (images.isEmpty()) return
 
-    val columns = when (LocalWindowSizeClass.current.widthSizeClass) {
-        WindowWidthSizeClass.Compact -> 1
-        WindowWidthSizeClass.Medium -> 2
-        WindowWidthSizeClass.Expanded -> 3
-        else -> 1
+    val inNarrowGridCard = LocalFeedCardGridMode.current
+    val columns = if (inNarrowGridCard) {
+        if (images.size >= 2) 2 else 1
+    } else {
+        when (LocalWindowSizeClass.current.widthSizeClass) {
+            WindowWidthSizeClass.Compact -> 1
+            WindowWidthSizeClass.Medium -> 2
+            WindowWidthSizeClass.Expanded -> 3
+            else -> 1
+        }
     }
 
     val columnGroups = remember(images, columns) {

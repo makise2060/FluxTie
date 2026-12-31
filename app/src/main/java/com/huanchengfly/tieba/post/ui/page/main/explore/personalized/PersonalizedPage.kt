@@ -155,7 +155,7 @@ fun PersonalizedPage(
     )
     val lazyListState = key(accountUid) { rememberLazyListState() }
     val staggeredGridState = key(accountUid) { rememberLazyStaggeredGridState() }
-    viewModel.bindScrollToTopEvent(lazyListState = lazyListState)
+    viewModel.bindScrollToTopEvent(lazyListState = lazyListState, staggeredGridState = staggeredGridState)
     val loadNext: () -> Unit = {
         if (!isRefreshing && !isLoadingMore) viewModel.send(PersonalizedUiIntent.LoadMore(currentPage + 1))
     }
@@ -183,6 +183,7 @@ fun PersonalizedPage(
             launch {
                 delay(20)
                 lazyListState.scrollToItem(0, 0)
+                staggeredGridState.scrollToItem(0, 0)
                 staggeredGridState.scrollToItem(0, 0)
             }
             delay(2000)
@@ -341,13 +342,16 @@ private fun FeedList(
     val spacing = feedCardListSpacing()
     val bottomInset = LocalMainBottomInsets.current
 
-    LaunchedEffect(state, context) {
+    LaunchedEffect(state, staggeredGridState, context) {
         snapshotFlow {
             val loadedRules = latestRules ?: return@snapshotFlow emptyList()
             val source = latestData
-            val visible = state.layoutInfo.visibleItemsInfo
-            val first = visible.firstOrNull()?.index ?: return@snapshotFlow emptyList()
-            val last = visible.last().index
+            val visibleIndices = staggeredGridState.layoutInfo.visibleItemsInfo
+                .takeIf { it.isNotEmpty() }
+                ?.map { it.index }
+                ?: state.layoutInfo.visibleItemsInfo.map { it.index }
+            val first = visibleIndices.minOrNull() ?: return@snapshotFlow emptyList()
+            val last = visibleIndices.maxOrNull() ?: return@snapshotFlow emptyList()
             imageRequestWindow(first, last, source.size).mapNotNull { index ->
                 val thread = source[index].thread.get()
                 if (thread.threadId in latestHidden || loadedRules.threadMatch(thread) != null || thread.videoInfo != null) return@mapNotNull null

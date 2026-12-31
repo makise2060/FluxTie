@@ -419,6 +419,50 @@ fun HotPage(viewModel: HotViewModel = hiltViewModel()) {
                                 }
                             }
                         }
+                    } else if (topics.failed) {
+                        item(key = "topics-status", span = StaggeredGridItemSpan.FullLine) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Text(
+                                    text = stringResource(R.string.tip_load_failed_retry),
+                                    fontSize = 13.sp,
+                                    color = colors.textSecondary,
+                                    modifier = Modifier.weight(1f),
+                                )
+                                TextButton(onClick = { viewModel.topics(refresh = true) }) {
+                                    Text(stringResource(R.string.button_retry))
+                                }
+                            }
+                        }
+                    } else if (topics.loading || !topics.requested) {
+                        item(key = "topics-skeleton-row", span = StaggeredGridItemSpan.FullLine) {
+                            LazyRow(
+                                contentPadding = PaddingValues(horizontal = 2.dp),
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                userScrollEnabled = false,
+                            ) {
+                                items(6) {
+                                    Box(
+                                        modifier = Modifier
+                                            .width(156.dp)
+                                            .height(152.dp)
+                                            .clip(RoundedCornerShape(16.dp))
+                                            .background(colors.card)
+                                            .border(0.5.dp, colors.divider.copy(alpha = 0.35f), RoundedCornerShape(16.dp))
+                                    )
+                                }
+                            }
+                        }
+                    } else {
+                        item(key = "topics-empty", span = StaggeredGridItemSpan.FullLine) {
+                            EmptyState(
+                                title = stringResource(R.string.title_empty),
+                                illustration = EmptyIllustration.Box,
+                                scrollable = false,
+                            )
+                        }
                     }
                     item(key = "thread-heading", span = StaggeredGridItemSpan.FullLine) {
                         RankHeading(title = R.string.hot_rank_threads, modifier = Modifier.padding(top = 6.dp))

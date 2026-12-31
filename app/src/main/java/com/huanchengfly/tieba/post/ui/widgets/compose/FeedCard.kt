@@ -576,8 +576,9 @@ private fun ThreadMedia(
     val hideMedia = context.appPreferences.hideMedia
 
     val windowWidthSizeClass = LocalWindowSizeClass.current.widthSizeClass
-    val singleMediaFraction = remember(windowWidthSizeClass) {
-        if (windowWidthSizeClass == WindowWidthSizeClass.Compact)
+    val inGridCard = LocalFeedCardGridMode.current
+    val singleMediaFraction = remember(windowWidthSizeClass, inGridCard) {
+        if (inGridCard || windowWidthSizeClass == WindowWidthSizeClass.Compact)
             1f
         else 0.5f
     }

@@ -5,6 +5,7 @@ import android.os.Bundle
 import android.os.Parcelable
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.staggeredgrid.LazyStaggeredGridState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -166,9 +167,13 @@ sealed interface CommonUiEvent : UiEvent {
     ) : CommonUiEvent
 
     @Composable
-    fun BaseViewModel<*, *, *, *>.bindScrollToTopEvent(lazyListState: LazyListState) {
+    fun BaseViewModel<*, *, *, *>.bindScrollToTopEvent(
+        lazyListState: LazyListState,
+        staggeredGridState: LazyStaggeredGridState? = null,
+    ) {
         onEvent<ScrollToTop> {
             lazyListState.scrollToItem(0, 0)
+            staggeredGridState?.scrollToItem(0, 0)
         }
     }
 }

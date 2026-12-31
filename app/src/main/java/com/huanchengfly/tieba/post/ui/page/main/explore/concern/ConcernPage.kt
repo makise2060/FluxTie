@@ -102,7 +102,7 @@ fun ConcernPage(
 
     val lazyListState = key(accountUid) { rememberLazyListState() }
     val staggeredGridState = key(accountUid) { rememberLazyStaggeredGridState() }
-    viewModel.bindScrollToTopEvent(lazyListState = lazyListState)
+    viewModel.bindScrollToTopEvent(lazyListState = lazyListState, staggeredGridState = staggeredGridState)
 
     val allFiltered = rules != null && visibleData.isEmpty() && data.isNotEmpty()
 

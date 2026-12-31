@@ -300,18 +300,36 @@ abstract class BaseActivity<VB : ViewBinding> : AppCompatActivity(), ExtraRefres
         oldTheme = ThemeUtil.getRawTheme()
     }
 
+    private var pendingRecreate = false
+
+    private fun scheduleRecreate() {
+        if (pendingRecreate || isFinishing || isDestroyed) return
+        pendingRecreate = true
+        // 延后到当前帧结束后再重建 Activity，规避 Compose 1.10 在帧回调期间同步 recreate() 触发
+        // LifecycleRetainedValuesStore「ManagedValuesStore tried to enter composition twice」崩溃
+        window?.decorView?.post {
+            pendingRecreate = false
+            if (!isFinishing && !isDestroyed) {
+                recreate()
+            }
+        } ?: run {
+            pendingRecreate = false
+            recreate()
+        }
+    }
+
     private fun recreateIfNeed(): Boolean {
         if (ThemeUtil.isNightMode() && !ThemeUtil.isNightMode(oldTheme) ||
             !ThemeUtil.isNightMode() && ThemeUtil.isNightMode(oldTheme)
         ) {
-            recreate()
+            scheduleRecreate()
             return true
         }
         if (oldTheme.contains(ThemeUtil.THEME_TRANSLUCENT) &&
             !ThemeUtil.isTranslucentTheme() || ThemeUtil.isTranslucentTheme() &&
             !oldTheme.contains(ThemeUtil.THEME_TRANSLUCENT)
         ) {
-            recreate()
+            scheduleRecreate()
             return true
         }
         return false

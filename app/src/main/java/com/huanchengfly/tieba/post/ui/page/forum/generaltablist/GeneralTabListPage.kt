@@ -87,6 +87,7 @@ fun GeneralTabListPage(
     forum: SimpleForum,
     navTabInfo: FrsTabInfo,
     viewModel: GeneralTabListViewModel = pageViewModel(),
+    isHeaderExpanded: Boolean = true,
 ) {
     val forumId = forum.id
     val forumName = forum.name
@@ -202,7 +203,7 @@ fun GeneralTabListPage(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .pullRefresh(pullRefreshState)
+            .pullRefresh(pullRefreshState, enabled = isHeaderExpanded)
     ) {
         Column(
             modifier = Modifier.fillMaxSize()

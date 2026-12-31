@@ -496,7 +496,8 @@ fun ForumThreadListPage(
         ForumThreadListType.Hot -> pageViewModel<HotThreadListViewModel>()
         ForumThreadListType.Latest -> pageViewModel<LatestThreadListViewModel>()
     },
-    lazyListState: LazyListState = rememberLazyListState()
+    lazyListState: LazyListState = rememberLazyListState(),
+    staggeredGridState: LazyStaggeredGridState = rememberLazyStaggeredGridState(),
 ) {
     val forumId = forum.id
     val forumName = forum.name
@@ -504,7 +505,6 @@ fun ForumThreadListPage(
     val context = LocalContext.current
     val navigator = LocalNavigator.current
     val snackbarHostState = LocalSnackbarHostState.current
-    val staggeredGridState = rememberLazyStaggeredGridState()
 
     LazyLoad(loaded = viewModel.initialized) {
         viewModel.send(getFirstLoadIntent(context, forumName, type))

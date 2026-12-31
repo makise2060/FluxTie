@@ -59,6 +59,7 @@ fun PullToRefreshLayout(
     val density = LocalDensity.current
 
     val curThreshold by rememberUpdatedState(newValue = threshold)
+    val curEnabled by rememberUpdatedState(newValue = enabled)
 
     val refreshDistancePx = remember(refreshDistance) {
         with(density) { refreshDistance.toPx() }
@@ -81,10 +82,26 @@ fun PullToRefreshLayout(
             swipeableState.offset.value + refreshDistancePx
         }
     }
+    val nestedScrollConnection = remember(swipeableState) {
+        val delegate = swipeableState.LoadPreUpPostDownNestedScrollConnection
+        object : NestedScrollConnection {
+            override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset =
+                if (curEnabled) delegate.onPreScroll(available, source) else Offset.Zero
+
+            override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset =
+                if (curEnabled) delegate.onPostScroll(consumed, available, source) else Offset.Zero
+
+            override suspend fun onPreFling(available: Velocity): Velocity =
+                if (curEnabled) delegate.onPreFling(available) else Velocity.Zero
+
+            override suspend fun onPostFling(consumed: Velocity, available: Velocity): Velocity =
+                if (curEnabled) delegate.onPostFling(consumed, available) else Velocity.Zero
+        }
+    }
     Box {
         Box(
             modifier = Modifier
-                .nestedScroll(swipeableState.LoadPreUpPostDownNestedScrollConnection)
+                .nestedScroll(nestedScrollConnection)
                 .swipeable(
                     state = swipeableState,
                     anchors = mapOf(

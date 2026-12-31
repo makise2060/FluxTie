@@ -3,46 +3,59 @@ package com.huanchengfly.tieba.post.ui.page.user
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.ButtonDefaults
+import androidx.compose.material.Divider
 import androidx.compose.material.DropdownMenuItem
 import androidx.compose.material.ExperimentalMaterialApi
 import androidx.compose.material.Icon
 import androidx.compose.material.LocalContentColor
 import androidx.compose.material.MaterialTheme
-import androidx.compose.material.ProvideTextStyle
+import androidx.compose.material.Surface
 import androidx.compose.material.Text
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.outlined.Block
 import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.CalendarToday
+import androidx.compose.material.icons.rounded.ChatBubbleOutline
+import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Edit
-import androidx.compose.material.icons.rounded.NoAccounts
+import androidx.compose.material.icons.rounded.LocationOn
+import androidx.compose.material.icons.rounded.MoreVert
+import androidx.compose.material.icons.rounded.Tag
 import androidx.compose.material.icons.rounded.Verified
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
@@ -59,7 +72,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
@@ -67,10 +86,12 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.huanchengfly.tieba.post.R
 import com.huanchengfly.tieba.post.api.models.PermissionListBean
 import com.huanchengfly.tieba.post.api.models.protos.User
@@ -117,8 +138,11 @@ import com.huanchengfly.tieba.post.ui.widgets.compose.PullToRefreshLayout
 import com.huanchengfly.tieba.post.ui.widgets.compose.Sizes
 import com.huanchengfly.tieba.post.ui.widgets.compose.Switch
 import com.huanchengfly.tieba.post.ui.widgets.compose.Toolbar
+import com.huanchengfly.tieba.post.ui.widgets.compose.TopActionIsland
+import com.huanchengfly.tieba.post.ui.widgets.compose.TopActionIslandButton
 import com.huanchengfly.tieba.post.ui.widgets.compose.UserHeader
 import com.huanchengfly.tieba.post.ui.widgets.compose.rememberDialogState
+import com.huanchengfly.tieba.post.ui.widgets.compose.rememberMenuState
 import com.huanchengfly.tieba.post.ui.widgets.compose.selectPage
 import com.huanchengfly.tieba.post.ui.widgets.compose.states.StateScreen
 import com.huanchengfly.tieba.post.utils.AccountUtil.LocalAccount
@@ -374,6 +398,100 @@ private fun UserProfileContent(
 }
 
 @Composable
+private fun UserProfileMoreMenuButton(
+    user: ImmutableHolder<User>,
+    onSetUserBlack: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val context = LocalContext.current
+    val account = LocalAccount.current
+    val navigator = LocalNavigator.current
+    val scope = rememberCoroutineScope()
+    val menuState = rememberMenuState()
+    fun addToLocalList(category: Int) {
+        scope.launch {
+            val result = BlockManager.addRule(
+                Block(
+                    category = category,
+                    type = Block.TYPE_USER,
+                    username = user.get { name }.ifEmpty { user.get { nameShow } },
+                    uid = user.get { id }.toString(),
+                )
+            )
+            context.toastShort(
+                when (result) {
+                    BlockAddResult.Added -> R.string.toast_add_success
+                    BlockAddResult.AlreadyExists -> R.string.block_rule_exists
+                    BlockAddResult.Failed -> R.string.block_rule_save_failed
+                }
+            )
+        }
+    }
+
+    ClickMenu(
+        menuState = menuState,
+        menuContent = {
+            DropdownMenuItem(
+                onClick = {
+                    dismiss()
+                    addToLocalList(Block.CATEGORY_BLACK_LIST)
+                }
+            ) {
+                Text(text = stringResource(id = R.string.menu_add_user_to_black_list))
+            }
+            DropdownMenuItem(
+                onClick = {
+                    dismiss()
+                    addToLocalList(Block.CATEGORY_WHITE_LIST)
+                }
+            ) {
+                Text(text = stringResource(id = R.string.menu_add_user_to_white_list))
+            }
+            if (account != null) {
+                DropdownMenuItem(
+                    onClick = {
+                        dismiss()
+                        navigator.navigate(
+                            ChatPageDestination(
+                                peerUid = user.get { id },
+                                peerName = user.get { name }.ifEmpty { user.get { nameShow } },
+                                peerPortrait = user.get { portrait },
+                            )
+                        )
+                    }
+                ) {
+                    Text(text = stringResource(id = R.string.menu_send_chat))
+                }
+                DropdownMenuItem(
+                    onClick = {
+                        dismiss()
+                        onSetUserBlack()
+                    }
+                ) {
+                    Text(text = stringResource(id = R.string.ban_interact))
+                }
+            }
+        },
+        triggerShape = CircleShape,
+        modifier = modifier,
+    ) {
+        TopActionIsland {
+            Box(
+                modifier = Modifier.size(36.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.MoreVert,
+                    contentDescription = stringResource(id = R.string.btn_more),
+                    tint = ExtendedTheme.colors.text,
+                    modifier = Modifier.size(20.dp),
+                )
+            }
+        }
+    }
+}
+
+@Composable
 private fun UserProfileToolbar(
     user: ImmutableHolder<User>,
     isSelf: Boolean,
@@ -381,26 +499,6 @@ private fun UserProfileToolbar(
     onSetUserBlack: () -> Unit,
     onBack: () -> Unit,
 ) {
-    val context = LocalContext.current
-    val account = LocalAccount.current
-    val navigator = LocalNavigator.current
-    val scope = rememberCoroutineScope()
-    fun addToLocalList(category: Int) {
-        scope.launch {
-            val result = BlockManager.addRule(Block(
-                category = category,
-                type = Block.TYPE_USER,
-                username = user.get { name }.ifEmpty { user.get { nameShow } },
-                uid = user.get { id }.toString(),
-            ))
-            context.toastShort(when (result) {
-                BlockAddResult.Added -> R.string.toast_add_success
-                BlockAddResult.AlreadyExists -> R.string.block_rule_exists
-                BlockAddResult.Failed -> R.string.block_rule_save_failed
-            })
-        }
-    }
-
     Toolbar(
         title = {
             AnimatedVisibility(
@@ -415,58 +513,12 @@ private fun UserProfileToolbar(
             BackNavigationIcon(onBackPressed = onBack)
         },
         actions = {
-            user.takeUnless { isSelf }?.let {
-                ClickMenu(
-                    menuContent = {
-                        DropdownMenuItem(
-                            onClick = {
-                                dismiss()
-                                addToLocalList(Block.CATEGORY_BLACK_LIST)
-                            }
-                        ) {
-                            Text(text = stringResource(id = R.string.menu_add_user_to_black_list))
-                        }
-                        DropdownMenuItem(
-                            onClick = {
-                                dismiss()
-                                addToLocalList(Block.CATEGORY_WHITE_LIST)
-                            }
-                        ) {
-                            Text(text = stringResource(id = R.string.menu_add_user_to_white_list))
-                        }
-                        if (account != null) {
-                            DropdownMenuItem(
-                                onClick = {
-                                    navigator.navigate(
-                                        ChatPageDestination(
-                                            peerUid = it.get { id },
-                                            peerName = it.get { name }.ifEmpty { it.get { nameShow } },
-                                            peerPortrait = it.get { portrait },
-                                        )
-                                    )
-                                }
-                            ) {
-                                Text(text = stringResource(id = R.string.menu_send_chat))
-                            }
-                            DropdownMenuItem(
-                                onClick = onSetUserBlack
-                            ) {
-                                Text(text = stringResource(id = R.string.ban_interact))
-                            }
-                        }
-                    },
-                    triggerShape = CircleShape
-                ) {
-                    Box(
-                        modifier = Modifier.size(48.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.NoAccounts,
-                            contentDescription = stringResource(id = R.string.btn_block)
-                        )
-                    }
-                }
+            if (!isSelf) {
+                UserProfileMoreMenuButton(
+                    user = user,
+                    onSetUserBlack = onSetUserBlack,
+                    modifier = Modifier.padding(end = 12.dp),
+                )
             }
         },
     )
@@ -647,14 +699,16 @@ private fun UserProfileContentNormal(
                                     unbounded = true
                                 )
                                 .onSizeChanged {
-                                    headerHeight = it.height.toFloat()
+                                    if (it.height > 0) headerHeight = it.height.toFloat()
                                 }
                         ) {
                             UserProfileDetail(
                                 user = user,
+                                isExpanded = false,
                                 modifier = Modifier
-                                    .padding(16.dp)
-                                    .padding(top = 8.dp),
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 16.dp)
+                                    .padding(top = 6.dp, bottom = 10.dp),
                                 showBtn = showActionBtn,
                                 isSelf = isSelf,
                                 onBtnClick = {
@@ -672,7 +726,7 @@ private fun UserProfileContentNormal(
                                 onCopyIdClick = {
                                     TiebaUtil.copyText(
                                         context,
-                                        user.get { id }.toString()
+                                        user.get { tieba_uid }.ifBlank { user.get { id }.toString() }
                                     )
                                 }
                             )
@@ -714,29 +768,20 @@ private fun UserProfileContentExpanded(
 ) {
     val context = LocalContext.current
 
-    MyScaffold(
-        topBar = {
-            UserProfileToolbar(
-                user = user,
-                isSelf = isSelf,
-                showTitle = false,
-                onSetUserBlack = onSetUserBlack,
-                onBack = onBack
-            )
-        }
-    ) { paddingValues ->
+    MyScaffold(backgroundColor = Color.Transparent) { paddingValues ->
         ProvideContentColor(color = ExtendedTheme.colors.text) {
             BoxWithConstraints(
-                modifier = Modifier
+                modifier = modifier
                     .fillMaxSize()
                     .padding(paddingValues)
+                    .statusBarsPadding()
             ) {
-                val leftWidth = (maxWidth.value * 0.28f).coerceIn(280f, 340f).dp
+                val leftWidth = (maxWidth.value * 0.29f).coerceIn(300f, 360f).dp
                 Row(
                     modifier = Modifier
                         .fillMaxSize()
                         .padding(horizontal = 20.dp),
-                    horizontalArrangement = Arrangement.spacedBy(16.dp)
+                    horizontalArrangement = Arrangement.spacedBy(18.dp)
                 ) {
                     val pages = remember {
                         listOfNotNull(
@@ -799,10 +844,33 @@ private fun UserProfileContentExpanded(
                             .width(leftWidth)
                             .fillMaxHeight()
                             .verticalScroll(rememberScrollState())
-                            .padding(vertical = 8.dp),
+                            .navigationBarsPadding()
+                            .padding(top = 10.dp, bottom = 16.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                        ) {
+                            TopActionIsland {
+                                TopActionIslandButton(
+                                    icon = Icons.AutoMirrored.Rounded.ArrowBack,
+                                    description = stringResource(id = R.string.button_back),
+                                    onClick = onBack,
+                                )
+                            }
+                            if (!isSelf) {
+                                UserProfileMoreMenuButton(
+                                    user = user,
+                                    onSetUserBlack = onSetUserBlack,
+                                )
+                            }
+                        }
+
                         UserProfileDetail(
                             user = user,
+                            isExpanded = true,
                             modifier = Modifier.fillMaxWidth(),
                             showBtn = showActionBtn,
                             isSelf = isSelf,
@@ -821,7 +889,7 @@ private fun UserProfileContentExpanded(
                             onCopyIdClick = {
                                 TiebaUtil.copyText(
                                     context,
-                                    user.get { id }.toString()
+                                    user.get { tieba_uid }.ifBlank { user.get { id }.toString() }
                                 )
                             }
                         )
@@ -830,7 +898,8 @@ private fun UserProfileContentExpanded(
                     Column(
                         modifier = Modifier
                             .weight(1f)
-                            .fillMaxHeight(),
+                            .fillMaxHeight()
+                            .padding(top = 4.dp),
                     ) {
                         UserProfileTabRow(
                             user = user,
@@ -900,239 +969,642 @@ private fun ToolbarUserTitle(
     )
 }
 
+private val ProfileHeroShape = RoundedCornerShape(26.dp)
+private val ProfileTileShape = RoundedCornerShape(22.dp)
+
+@Composable
+private fun profileBentoRimBrush(): Brush {
+    val colors = ExtendedTheme.colors
+    return if (colors.isNightMode) {
+        Brush.verticalGradient(
+            listOf(
+                Color.White.copy(alpha = 0.13f),
+                colors.divider.copy(alpha = 0.25f),
+            )
+        )
+    } else {
+        Brush.verticalGradient(
+            listOf(
+                Color.White.copy(alpha = 0.85f),
+                colors.divider.copy(alpha = 0.34f),
+            )
+        )
+    }
+}
+
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun UserProfileDetail(
     user: ImmutableHolder<User>,
     modifier: Modifier = Modifier,
+    isExpanded: Boolean = false,
     showBtn: Boolean = true,
     isSelf: Boolean = false,
     onBtnClick: () -> Unit = {},
     onCopyIdClick: () -> Unit = {},
 ) {
     val navigator = LocalNavigator.current
+    val context = LocalContext.current
+    val account = LocalAccount.current
+    val colors = ExtendedTheme.colors
+    val cardSurface = if (colors.card == colors.background) colors.floorCard else colors.card
+    val rimBrush = profileBentoRimBrush()
+
+    val heroGradient = Brush.linearGradient(
+        colors = listOf(
+            lerp(cardSurface, colors.primary, if (colors.isNightMode) 0.20f else 0.11f),
+            cardSurface,
+        )
+    )
+    val glowColor = colors.primary.copy(alpha = if (colors.isNightMode) 0.26f else 0.15f)
+    val avatarSize = if (isExpanded) 82.dp else 72.dp
+    val sex = user.get { sex }
+    val sexSymbol = when (sex) {
+        1 -> "♂"
+        2 -> "♀"
+        else -> null
+    }
+    val sexBg = when (sex) {
+        1 -> if (colors.isNightMode) Color(0xFF1E3A5F) else Color(0xFFDBEAFE)
+        2 -> if (colors.isNightMode) Color(0xFF5B233D) else Color(0xFFFCE7F3)
+        else -> colors.floorCard
+    }
+    val sexFg = when (sex) {
+        1 -> if (colors.isNightMode) Color(0xFF93C5FD) else Color(0xFF1D4ED8)
+        2 -> if (colors.isNightMode) Color(0xFFF9A8D4) else Color(0xFFBE185D)
+        else -> colors.textSecondary
+    }
+    val verifyText = user.getNullableImmutable { bazhu_grade }
+        ?.takeIf { it.get { desc }.isNotBlank() }
+        ?.get { desc }
+        ?: user.getNullableImmutable { new_god_data }
+            ?.takeIf { it.get { status } != 0 }
+            ?.let { stringResource(id = R.string.text_god_verify, it.get { field_name }) }
+
+    val openChat: (() -> Unit)? = if (!isSelf && account != null) {
+        {
+            navigator.navigate(
+                ChatPageDestination(
+                    peerUid = user.get { id },
+                    peerName = user.get { name }.ifEmpty { user.get { nameShow } },
+                    peerPortrait = user.get { portrait },
+                )
+            )
+        }
+    } else null
+
     Column(
         modifier = modifier,
-        verticalArrangement = Arrangement.spacedBy(8.dp)
+        verticalArrangement = Arrangement.spacedBy(if (isExpanded) 12.dp else 10.dp),
     ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-//            Avatar(
-//                data = StringUtil.getBigAvatarUrl(user.get { portrait }),
-//                size = 96.dp,
-//                contentDescription = null,
-//                modifier = Modifier.padding(bottom = 16.dp)
-//            )
-            Box(
-                modifier = Modifier
-                    .padding(bottom = 16.dp)
-                    .size(96.dp)
-                    .clip(CircleShape)
-            ) {
-                val imageUri = StringUtil.getBigAvatarUrl(user.get { portrait })
-                NetworkImage(
-                    imageUri = imageUri,
-                    contentDescription = stringResource(id = R.string.user_portrait),
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .focusable(),
-                    //构造PhotoViewData复用NetworkImage，实现头像查看和下载
-                    photoViewData = PhotoViewData(
-                        picItems = listOf(
-                            PicItem(
-                                picId = "0",
-                                picIndex = 0,
-                                url = imageUri,
-                                originUrl = imageUri,
-                                showOriginBtn = false,
-                                originSize = 960
-                            )
+        // 1. 氛围感身份主卡（光晕 + 双环头像 + 性别角标 + 昵称/认证 + 简介 + 快捷操作）
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(ProfileHeroShape)
+                .background(heroGradient)
+                .drawBehind {
+                    val radius = 120.dp.toPx()
+                    val center = Offset(x = 58.dp.toPx(), y = 52.dp.toPx())
+                    drawCircle(
+                        brush = Brush.radialGradient(
+                            colors = listOf(glowColor, Color.Transparent),
+                            center = center,
+                            radius = radius,
                         ),
-                        index = 0,
-                    ),
-                    enablePreview = true
-                )
-            }
-            Spacer(modifier = Modifier.weight(1f))
-            if (showBtn) {
-                Button(
-                    onClick = onBtnClick,
-                    colors = if (user.get { has_concerned } == 0 || isSelf) {
-                        ButtonDefaults.buttonColors()
-                    } else {
-                        ButtonDefaults.outlinedButtonColors()
-                    },
-                    border = if (user.get { has_concerned } == 0 || isSelf) {
-                        null
-                    } else {
-                        ButtonDefaults.outlinedBorder
-                    },
+                        radius = radius,
+                        center = center,
+                    )
+                }
+                .border(1.dp, rimBrush, ProfileHeroShape)
+                .padding(horizontal = 18.dp, vertical = if (isExpanded) 18.dp else 16.dp),
+        ) {
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(14.dp),
                 ) {
+                    // 双环光晕头像 + 贴合右下角的性别徽章
+                    Box(modifier = Modifier.size(avatarSize)) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .shadow(
+                                    elevation = if (colors.isNightMode) 12.dp else 8.dp,
+                                    shape = CircleShape,
+                                    ambientColor = colors.primary.copy(alpha = 0.28f),
+                                    spotColor = colors.primary.copy(alpha = 0.24f),
+                                )
+                                .clip(CircleShape)
+                                .border(2.dp, colors.primary.copy(alpha = 0.45f), CircleShape)
+                                .padding(3.dp)
+                                .clip(CircleShape)
+                                .background(cardSurface),
+                        ) {
+                            val imageUri = StringUtil.getBigAvatarUrl(user.get { portrait })
+                            NetworkImage(
+                                imageUri = imageUri,
+                                contentDescription = stringResource(id = R.string.user_portrait),
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .focusable(),
+                                photoViewData = PhotoViewData(
+                                    picItems = listOf(
+                                        PicItem(
+                                            picId = "0",
+                                            picIndex = 0,
+                                            url = imageUri,
+                                            originUrl = imageUri,
+                                            showOriginBtn = false,
+                                            originSize = 960
+                                        )
+                                    ),
+                                    index = 0,
+                                ),
+                                enablePreview = true,
+                            )
+                        }
+                        if (sexSymbol != null) {
+                            Box(
+                                modifier = Modifier
+                                    .align(Alignment.BottomEnd)
+                                    .size(22.dp)
+                                    .clip(CircleShape)
+                                    .background(sexBg)
+                                    .border(2.dp, cardSurface, CircleShape),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Text(
+                                    text = sexSymbol,
+                                    color = sexFg,
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Bold,
+                                )
+                            }
+                        }
+                    }
+
+                    if (!isExpanded) {
+                        Spacer(modifier = Modifier.weight(1f))
+                        if (showBtn) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                if (openChat != null) {
+                                    Surface(
+                                        color = colors.primaryContainer.copy(alpha = if (colors.isNightMode) 0.55f else 0.72f),
+                                        shape = CircleShape,
+                                        modifier = Modifier
+                                            .size(38.dp)
+                                            .clip(CircleShape)
+                                            .clickable(role = Role.Button, onClick = openChat),
+                                    ) {
+                                        Box(contentAlignment = Alignment.Center) {
+                                            Icon(
+                                                imageVector = Icons.Rounded.ChatBubbleOutline,
+                                                contentDescription = stringResource(id = R.string.menu_send_chat),
+                                                tint = colors.onPrimaryContainer,
+                                                modifier = Modifier.size(18.dp),
+                                            )
+                                        }
+                                    }
+                                }
+                                ProfilePrimaryActionButton(
+                                    isSelf = isSelf,
+                                    hasConcerned = user.get { has_concerned } != 0,
+                                    onClick = onBtnClick,
+                                )
+                            }
+                        }
+                    } else {
+                        Column(
+                            modifier = Modifier.weight(1f),
+                            verticalArrangement = Arrangement.spacedBy(5.dp),
+                        ) {
+                            Text(
+                                text = StringUtil.getUsernameAnnotatedString(
+                                    context,
+                                    user.get { name },
+                                    user.get { nameShow },
+                                    colors.text,
+                                ),
+                                color = colors.text,
+                                fontSize = 20.sp,
+                                fontWeight = FontWeight.Bold,
+                                letterSpacing = (-0.3).sp,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            if (verifyText != null) {
+                                ProfileVerifyPill(text = verifyText)
+                            }
+                        }
+                    }
+                }
+
+                if (!isExpanded) {
+                    Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                        Text(
+                            text = StringUtil.getUsernameAnnotatedString(
+                                context,
+                                user.get { name },
+                                user.get { nameShow },
+                                colors.text,
+                            ),
+                            color = colors.text,
+                            fontSize = 21.sp,
+                            fontWeight = FontWeight.Bold,
+                            letterSpacing = (-0.3).sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        if (verifyText != null) {
+                            ProfileVerifyPill(text = verifyText)
+                        }
+                    }
+                }
+
+                Text(
+                    text = user.get { intro }.takeIf { it.isNotEmpty() }
+                        ?: stringResource(id = R.string.tip_no_intro),
+                    color = colors.textSecondary,
+                    fontSize = 13.sp,
+                    lineHeight = 19.sp,
+                    maxLines = if (isExpanded) 3 else 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+
+                if (isExpanded && showBtn) {
                     Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
-                        if (isSelf) {
-                            Icon(imageVector = Icons.Rounded.Edit, contentDescription = null)
-                            Text(text = stringResource(id = R.string.menu_edit_info))
-                        } else if (user.get { has_concerned } == 0) {
-                            Icon(imageVector = Icons.Rounded.Add, contentDescription = null)
-                            Text(text = stringResource(id = R.string.button_follow))
-                        } else {
-                            Text(text = stringResource(id = R.string.button_unfollow))
+                        ProfilePrimaryActionButton(
+                            isSelf = isSelf,
+                            hasConcerned = user.get { has_concerned } != 0,
+                            onClick = onBtnClick,
+                            modifier = Modifier.weight(1f),
+                        )
+                        if (openChat != null) {
+                            Surface(
+                                color = colors.primaryContainer.copy(alpha = if (colors.isNightMode) 0.52f else 0.72f),
+                                shape = RoundedCornerShape(100),
+                                modifier = Modifier
+                                    .height(40.dp)
+                                    .clip(RoundedCornerShape(100))
+                                    .clickable(role = Role.Button, onClick = openChat),
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 14.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(5.dp),
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.ChatBubbleOutline,
+                                        contentDescription = null,
+                                        tint = colors.onPrimaryContainer,
+                                        modifier = Modifier.size(16.dp),
+                                    )
+                                    Text(
+                                        text = stringResource(id = R.string.menu_send_chat),
+                                        color = colors.onPrimaryContainer,
+                                        fontSize = 13.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        maxLines = 1,
+                                    )
+                                }
+                            }
                         }
                     }
                 }
             }
         }
+
+        // 2. 三列 Bento 互动数据卡（关注 / 粉丝 / 获赞）
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(ProfileTileShape)
+                .background(cardSurface)
+                .border(1.dp, rimBrush, ProfileTileShape)
+                .padding(vertical = if (isExpanded) 14.dp else 11.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            ProfileStatColumn(
+                value = user.get { concern_num }.getShortNumString(),
+                label = stringResource(id = R.string.text_stat_follow),
+                onClick = { navigator.navigate(FollowListPageDestination(user.get { id })) },
+                modifier = Modifier.weight(1f),
+            )
+            Box(
+                modifier = Modifier
+                    .width(0.8.dp)
+                    .height(24.dp)
+                    .background(colors.divider.copy(alpha = 0.55f))
+            )
+            ProfileStatColumn(
+                value = user.get { fans_num }.getShortNumString(),
+                label = stringResource(id = R.string.text_stat_fans),
+                modifier = Modifier.weight(1f),
+            )
+            Box(
+                modifier = Modifier
+                    .width(0.8.dp)
+                    .height(24.dp)
+                    .background(colors.divider.copy(alpha = 0.55f))
+            )
+            ProfileStatColumn(
+                value = user.get { total_agree_num }.getShortNumString(),
+                label = stringResource(id = R.string.text_stat_agrees),
+                modifier = Modifier.weight(1f),
+            )
+        }
+
+        // 3. 结构化档案信息卡（大屏列表卡 / 竖屏精致图标胶囊）
+        val tiebaUid = user.get { tieba_uid }.ifBlank { user.get { id }.toString() }
+        val ipAddress = user.get { ip_address }
+        val tbAge = user.get { tb_age }
+        if (isExpanded) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(ProfileTileShape)
+                    .background(cardSurface)
+                    .border(1.dp, rimBrush, ProfileTileShape)
+                    .padding(vertical = 4.dp),
+            ) {
+                ProfileMetaRow(
+                    icon = Icons.Rounded.Tag,
+                    label = stringResource(id = R.string.text_profile_user_id, tiebaUid),
+                    trailingIcon = Icons.Outlined.ContentCopy,
+                    onClick = onCopyIdClick,
+                )
+                if (ipAddress.isNotEmpty()) {
+                    Divider(
+                        thickness = 0.6.dp,
+                        color = colors.divider.copy(alpha = 0.45f),
+                        modifier = Modifier.padding(horizontal = 16.dp),
+                    )
+                    ProfileMetaRow(
+                        icon = Icons.Rounded.LocationOn,
+                        label = stringResource(id = R.string.text_profile_ip_location, ipAddress),
+                    )
+                }
+                Divider(
+                    thickness = 0.6.dp,
+                    color = colors.divider.copy(alpha = 0.45f),
+                    modifier = Modifier.padding(horizontal = 16.dp),
+                )
+                ProfileMetaRow(
+                    icon = Icons.Rounded.CalendarToday,
+                    label = stringResource(id = R.string.text_profile_tb_age, tbAge),
+                )
+            }
+        } else {
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                ProfileMetaPill(
+                    icon = Icons.Rounded.Tag,
+                    text = stringResource(id = R.string.text_profile_user_id, tiebaUid),
+                    trailingIcon = Icons.Outlined.ContentCopy,
+                    onClick = onCopyIdClick,
+                )
+                if (ipAddress.isNotEmpty()) {
+                    ProfileMetaPill(
+                        icon = Icons.Rounded.LocationOn,
+                        text = stringResource(id = R.string.text_profile_ip_location, ipAddress),
+                    )
+                }
+                ProfileMetaPill(
+                    icon = Icons.Rounded.CalendarToday,
+                    text = stringResource(id = R.string.text_profile_tb_age, tbAge),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun ProfilePrimaryActionButton(
+    isSelf: Boolean,
+    hasConcerned: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val colors = ExtendedTheme.colors
+    val filled = isSelf || !hasConcerned
+    Button(
+        onClick = onClick,
+        shape = RoundedCornerShape(100),
+        elevation = ButtonDefaults.elevation(0.dp, 0.dp),
+        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+        colors = if (filled) {
+            ButtonDefaults.buttonColors(
+                backgroundColor = colors.primary,
+                contentColor = colors.onPrimary,
+            )
+        } else {
+            ButtonDefaults.buttonColors(
+                backgroundColor = colors.floorCard,
+                contentColor = colors.textSecondary,
+            )
+        },
+        border = if (filled) null else BorderStroke(0.6.dp, colors.divider.copy(alpha = 0.7f)),
+        modifier = modifier.height(40.dp),
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(5.dp),
+        ) {
+            when {
+                isSelf -> {
+                    Icon(Icons.Rounded.Edit, null, Modifier.size(16.dp))
+                    Text(
+                        text = stringResource(id = R.string.menu_edit_info),
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                    )
+                }
+                !hasConcerned -> {
+                    Icon(Icons.Rounded.Add, null, Modifier.size(17.dp))
+                    Text(
+                        text = stringResource(id = R.string.button_follow),
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                    )
+                }
+                else -> {
+                    Icon(Icons.Rounded.Check, null, Modifier.size(16.dp))
+                    Text(
+                        text = stringResource(id = R.string.button_unfollow),
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Medium,
+                        maxLines = 1,
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ProfileVerifyPill(text: String) {
+    val colors = ExtendedTheme.colors
+    Row(
+        modifier = Modifier
+            .clip(RoundedCornerShape(100))
+            .background(colors.primaryContainer.copy(alpha = if (colors.isNightMode) 0.52f else 0.75f))
+            .padding(horizontal = 9.dp, vertical = 3.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        Icon(
+            imageVector = Icons.Rounded.Verified,
+            contentDescription = null,
+            tint = colors.onPrimaryContainer,
+            modifier = Modifier.size(13.dp),
+        )
         Text(
-            text = StringUtil.getUsernameAnnotatedString(
-                LocalContext.current,
-                user.get { name },
-                user.get { nameShow },
-                LocalContentColor.current
-            ),
-            style = MaterialTheme.typography.h6,
+            text = text,
+            color = colors.onPrimaryContainer,
+            fontSize = 11.5.sp,
+            fontWeight = FontWeight.Medium,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
-            fontWeight = FontWeight.Bold
         )
-        ProvideTextStyle(value = MaterialTheme.typography.body2) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(18.dp),
-            ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(4.dp),
-                    modifier = Modifier.clickable {
-                        navigator.navigate(FollowListPageDestination(user.get { id }))
-                    }
-                ) {
-                    Text(
-                        text = stringResource(id = R.string.text_stat_follow),
-                        color = ExtendedTheme.colors.textSecondary
-                    )
-                    Text(
-                        text = user.get { concern_num }.getShortNumString(),
-                        color = ExtendedTheme.colors.text,
-                        fontWeight = FontWeight.SemiBold
-                    )
-                }
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(4.dp)
-                ) {
-                    Text(
-                        text = stringResource(id = R.string.text_stat_fans),
-                        color = ExtendedTheme.colors.textSecondary
-                    )
-                    Text(
-                        text = user.get { fans_num }.getShortNumString(),
-                        color = ExtendedTheme.colors.text,
-                        fontWeight = FontWeight.SemiBold
-                    )
-                }
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(4.dp)
-                ) {
-                    Text(
-                        text = stringResource(id = R.string.text_stat_agrees),
-                        color = ExtendedTheme.colors.textSecondary
-                    )
-                    Text(
-                        text = user.get { total_agree_num }.getShortNumString(),
-                        color = ExtendedTheme.colors.text,
-                        fontWeight = FontWeight.SemiBold
-                    )
-                }
-            }
+    }
+}
+
+@Composable
+private fun ProfileStatColumn(
+    value: String,
+    label: String,
+    modifier: Modifier = Modifier,
+    onClick: (() -> Unit)? = null,
+) {
+    val colors = ExtendedTheme.colors
+    Column(
+        modifier = modifier
+            .clip(RoundedCornerShape(12.dp))
+            .then(if (onClick != null) Modifier.clickable(role = Role.Button, onClick = onClick) else Modifier)
+            .padding(vertical = 2.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(2.dp),
+    ) {
+        Text(
+            text = value,
+            color = colors.text,
+            fontSize = 18.sp,
+            fontWeight = FontWeight.Bold,
+            maxLines = 1,
+        )
+        Text(
+            text = label,
+            color = colors.textSecondary,
+            fontSize = 11.5.sp,
+            maxLines = 1,
+        )
+    }
+}
+
+@Composable
+private fun ProfileMetaRow(
+    icon: ImageVector,
+    label: String,
+    trailingIcon: ImageVector? = null,
+    onClick: (() -> Unit)? = null,
+) {
+    val colors = ExtendedTheme.colors
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .then(if (onClick != null) Modifier.clickable(role = Role.Button, onClick = onClick) else Modifier)
+            .padding(horizontal = 14.dp, vertical = 11.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Box(
+            modifier = Modifier
+                .size(28.dp)
+                .clip(RoundedCornerShape(8.dp))
+                .background(colors.primary.copy(alpha = if (colors.isNightMode) 0.16f else 0.10f)),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = colors.primary,
+                modifier = Modifier.size(15.dp),
+            )
         }
         Text(
-            text = user.get { intro }.takeIf { it.isNotEmpty() }
-                ?: stringResource(id = R.string.tip_no_intro),
-            style = MaterialTheme.typography.body2,
+            text = label,
+            color = colors.text,
+            fontSize = 13.sp,
+            fontWeight = FontWeight.Medium,
             maxLines = 1,
-            overflow = TextOverflow.Ellipsis
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f),
         )
-        user.getNullableImmutable { bazhu_grade }
-            ?.takeIf { it.get { desc }.isNotBlank() }
-            ?.let {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.Verified,
-                        contentDescription = null,
-                        modifier = Modifier.size(16.dp),
-                        tint = ExtendedTheme.colors.primary,
-                    )
-                    Text(
-                        text = it.get { desc },
-                        style = MaterialTheme.typography.body2,
-                        color = ExtendedTheme.colors.primary,
-                    )
-                }
-            } ?: user.getNullableImmutable { new_god_data }
-            ?.takeIf { it.get { status } != 0 }
-            ?.let {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.Verified,
-                        contentDescription = null,
-                        modifier = Modifier.size(16.dp),
-                        tint = ExtendedTheme.colors.primary,
-                    )
-                    Text(
-                        text = stringResource(id = R.string.text_god_verify, it.get { field_name }),
-                        style = MaterialTheme.typography.body2,
-                        color = ExtendedTheme.colors.primary,
-                    )
-                }
-            }
-        val sexEmoji = when (user.get { sex }) {
-            1 -> "♂"
-            2 -> "♀"
-            else -> "?"
-        }
-        FlowRow(
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            Chip(text = sexEmoji, invertColor = true)
-            Chip(
-                text = stringResource(
-                    id = R.string.text_profile_user_id,
-                    user.get { tieba_uid }
-                ),
-                appendIcon = {
-                    Icon(
-                        imageVector = Icons.Outlined.ContentCopy,
-                        contentDescription = null
-                    )
-                },
-                onClick = onCopyIdClick
+        if (trailingIcon != null) {
+            Icon(
+                imageVector = trailingIcon,
+                contentDescription = null,
+                tint = colors.textSecondary,
+                modifier = Modifier.size(15.dp),
             )
-            if (user.get { ip_address }.isNotEmpty()) {
-                Chip(
-                    text = stringResource(
-                        id = R.string.text_profile_ip_location,
-                        user.get { ip_address }
-                    ),
-                )
-            }
-            Chip(
-                text = stringResource(
-                    id = R.string.text_profile_tb_age,
-                    user.get { tb_age }
-                )
+        }
+    }
+}
+
+@Composable
+private fun ProfileMetaPill(
+    icon: ImageVector,
+    text: String,
+    trailingIcon: ImageVector? = null,
+    onClick: (() -> Unit)? = null,
+) {
+    val colors = ExtendedTheme.colors
+    val surface = if (colors.card == colors.background) colors.floorCard else colors.card
+    Row(
+        modifier = Modifier
+            .clip(RoundedCornerShape(100))
+            .background(surface)
+            .border(0.6.dp, colors.divider.copy(alpha = 0.55f), RoundedCornerShape(100))
+            .then(if (onClick != null) Modifier.clickable(role = Role.Button, onClick = onClick) else Modifier)
+            .padding(horizontal = 10.dp, vertical = 5.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(5.dp),
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            tint = colors.primary,
+            modifier = Modifier.size(13.dp),
+        )
+        Text(
+            text = text,
+            color = colors.textSecondary,
+            fontSize = 11.5.sp,
+            fontWeight = FontWeight.Medium,
+            maxLines = 1,
+        )
+        if (trailingIcon != null) {
+            Icon(
+                imageVector = trailingIcon,
+                contentDescription = null,
+                tint = colors.textSecondary.copy(alpha = 0.8f),
+                modifier = Modifier.size(12.dp),
             )
         }
     }

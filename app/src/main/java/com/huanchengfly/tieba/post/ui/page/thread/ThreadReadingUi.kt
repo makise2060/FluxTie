@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
@@ -62,6 +63,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Color
+import com.huanchengfly.tieba.post.ui.widgets.compose.TopActionIslandButton
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
@@ -199,6 +203,9 @@ internal fun ThreadLoadingSkeletonScreen(onBack: () -> Unit) {
             inSplitDetailPane = inSplitDetailPane,
         )
         if (plan.split) {
+            val colors = ExtendedTheme.colors
+            val ambient = Color.Black.copy(alpha = if (colors.isNightMode) 0.34f else 0.14f)
+            val spot = Color.Black.copy(alpha = if (colors.isNightMode) 0.46f else 0.22f)
             ThreadPageSkeleton(topPadding = statusBarTop + 60.dp)
             Row(
                 modifier = Modifier
@@ -206,20 +213,18 @@ internal fun ThreadLoadingSkeletonScreen(onBack: () -> Unit) {
                     .statusBarsPadding()
                     .padding(start = 12.dp, top = 8.dp)
                     .height(44.dp)
+                    .shadow(elevation = 8.dp, shape = CircleShape, ambientColor = ambient, spotColor = spot)
                     .clip(CircleShape)
-                    .background(ExtendedTheme.colors.card.copy(alpha = 0.92f))
-                    .border(0.5.dp, ExtendedTheme.colors.divider.copy(alpha = 0.55f), CircleShape)
+                    .background(colors.card.copy(alpha = if (colors.isNightMode) 0.90f else 0.94f))
+                    .border(0.5.dp, colors.divider.copy(alpha = if (colors.isNightMode) 0.45f else 0.65f), CircleShape)
                     .padding(horizontal = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                IconButton(onClick = onBack, modifier = Modifier.size(36.dp)) {
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
-                        contentDescription = stringResource(id = R.string.button_back),
-                        tint = ExtendedTheme.colors.text,
-                        modifier = Modifier.size(20.dp),
-                    )
-                }
+                TopActionIslandButton(
+                    icon = Icons.AutoMirrored.Rounded.ArrowBack,
+                    description = stringResource(id = R.string.button_back),
+                    onClick = onBack,
+                )
             }
         } else {
             Column(modifier = Modifier.fillMaxSize()) {
@@ -309,33 +314,37 @@ internal fun ThreadEntryPreviewContent(preview: ThreadEntryPreview, onBack: () -
                     }
                 }
             }
+            val colors = ExtendedTheme.colors
+            val ambient = Color.Black.copy(alpha = if (colors.isNightMode) 0.34f else 0.14f)
+            val spot = Color.Black.copy(alpha = if (colors.isNightMode) 0.46f else 0.22f)
             Row(
                 modifier = Modifier
                     .align(Alignment.TopStart)
                     .statusBarsPadding()
                     .padding(start = 12.dp, top = 8.dp)
+                    .widthIn(max = 280.dp)
                     .height(44.dp)
+                    .shadow(elevation = 8.dp, shape = CircleShape, ambientColor = ambient, spotColor = spot)
                     .clip(CircleShape)
-                    .background(ExtendedTheme.colors.card.copy(alpha = 0.92f))
-                    .border(0.5.dp, ExtendedTheme.colors.divider.copy(alpha = 0.55f), CircleShape)
+                    .background(colors.card.copy(alpha = if (colors.isNightMode) 0.90f else 0.94f))
+                    .border(0.5.dp, colors.divider.copy(alpha = if (colors.isNightMode) 0.45f else 0.65f), CircleShape)
                     .padding(start = 4.dp, end = if (preview.forum.isNotBlank()) 14.dp else 4.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
-                IconButton(onClick = onBack, modifier = Modifier.size(36.dp)) {
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
-                        contentDescription = stringResource(id = R.string.button_back),
-                        tint = ExtendedTheme.colors.text,
-                        modifier = Modifier.size(20.dp),
-                    )
-                }
+                TopActionIslandButton(
+                    icon = Icons.AutoMirrored.Rounded.ArrowBack,
+                    description = stringResource(id = R.string.button_back),
+                    onClick = onBack,
+                )
                 if (preview.forum.isNotBlank()) {
                     Text(
                         text = stringResource(id = R.string.title_forum, preview.forum),
-                        color = ExtendedTheme.colors.text,
+                        color = colors.text,
                         fontSize = 14.sp,
                         fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                     )
                 }
             }
@@ -353,12 +362,23 @@ internal fun ThreadEntryPreviewContent(preview: ThreadEntryPreview, onBack: () -
                     onBack = onBack,
                     showPlaceholderChip = preview.forum.isBlank(),
                 )
-                Column(Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    if (preview.title.isNotBlank()) Text(preview.title, style = MaterialTheme.typography.h6, fontWeight = FontWeight.Bold)
-                    if (preview.author.isNotBlank()) Text(preview.author, color = ExtendedTheme.colors.textSecondary)
-                    if (preview.summary.isNotBlank()) Text(preview.summary, style = MaterialTheme.typography.body1)
-                    LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
-                    Text(stringResource(R.string.thread_entry_loading), style = MaterialTheme.typography.caption)
+                Box(
+                    modifier = Modifier.fillMaxWidth(),
+                    contentAlignment = Alignment.TopCenter,
+                ) {
+                    Column(
+                        Modifier
+                            .widthIn(max = ContentWidth.Reading)
+                            .fillMaxWidth()
+                            .padding(20.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        if (preview.title.isNotBlank()) Text(preview.title, style = MaterialTheme.typography.h6, fontWeight = FontWeight.Bold)
+                        if (preview.author.isNotBlank()) Text(preview.author, color = ExtendedTheme.colors.textSecondary)
+                        if (preview.summary.isNotBlank()) Text(preview.summary, style = MaterialTheme.typography.body1)
+                        LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                        Text(stringResource(R.string.thread_entry_loading), style = MaterialTheme.typography.caption)
+                    }
                 }
             }
         }
@@ -452,7 +472,8 @@ internal fun ThreadAuthorReader(document: ThreadToolDocument, onClose: () -> Uni
                             LazyColumn(
                                 modifier = Modifier
                                     .width(300.dp)
-                                    .fillMaxHeight(),
+                                    .fillMaxHeight()
+                                    .navigationBarsPadding(),
                                 contentPadding = PaddingValues(16.dp),
                                 verticalArrangement = Arrangement.spacedBy(4.dp),
                             ) {
@@ -482,12 +503,7 @@ internal fun ThreadAuthorReader(document: ThreadToolDocument, onClose: () -> Uni
                                     }
                                 }
                             }
-                            Box(
-                                modifier = Modifier
-                                    .width(0.5.dp)
-                                    .fillMaxHeight()
-                                    .background(ExtendedTheme.colors.divider.copy(alpha = 0.65f))
-                            )
+                            Spacer(modifier = Modifier.width(8.dp))
                             Box(
                                 modifier = Modifier
                                     .weight(1f)
@@ -498,7 +514,8 @@ internal fun ThreadAuthorReader(document: ThreadToolDocument, onClose: () -> Uni
                                     state = listState,
                                     modifier = Modifier
                                         .widthIn(max = ContentWidth.Reading)
-                                        .fillMaxSize(),
+                                        .fillMaxSize()
+                                        .navigationBarsPadding(),
                                     contentPadding = PaddingValues(horizontal = 28.dp, vertical = 20.dp),
                                     verticalArrangement = Arrangement.spacedBy(24.dp),
                                 ) {
@@ -523,7 +540,8 @@ internal fun ThreadAuthorReader(document: ThreadToolDocument, onClose: () -> Uni
                             LazyColumn(
                                 modifier = Modifier
                                     .widthIn(max = ContentWidth.Reading)
-                                    .fillMaxSize(),
+                                    .fillMaxSize()
+                                    .navigationBarsPadding(),
                                 contentPadding = PaddingValues(16.dp),
                             ) {
                                 itemsIndexed(posts) { index, post ->
@@ -546,7 +564,8 @@ internal fun ThreadAuthorReader(document: ThreadToolDocument, onClose: () -> Uni
                                 state = listState,
                                 modifier = Modifier
                                     .widthIn(max = ContentWidth.Reading)
-                                    .fillMaxSize(),
+                                    .fillMaxSize()
+                                    .navigationBarsPadding(),
                                 contentPadding = PaddingValues(20.dp),
                                 verticalArrangement = Arrangement.spacedBy(24.dp),
                             ) {

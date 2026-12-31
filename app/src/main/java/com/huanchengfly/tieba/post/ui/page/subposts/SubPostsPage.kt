@@ -113,6 +113,7 @@ import com.huanchengfly.tieba.post.ui.page.thread.PostCard
 import com.huanchengfly.tieba.post.ui.page.thread.UserNameText
 import com.huanchengfly.tieba.post.ui.widgets.compose.Avatar
 import com.huanchengfly.tieba.post.ui.widgets.compose.BlockTip
+import com.huanchengfly.tieba.post.ui.widgets.compose.TopActionIslandButton
 import com.huanchengfly.tieba.post.ui.widgets.compose.BlockableContent
 import com.huanchengfly.tieba.post.ui.widgets.compose.ConfirmDialog
 import com.huanchengfly.tieba.post.ui.widgets.compose.LazyLoad
@@ -308,7 +309,11 @@ internal fun SubPostsContent(
 
     viewModel.onEvent<SubPostsUiEvent.ScrollToSubPosts> {
         delay(20)
-        lazyListState.scrollToItem(2 + subPosts.indexOfFirst { it.id == subPostId })
+        val idx = subPosts.indexOfFirst { it.id == subPostId }
+        if (idx >= 0) {
+            lazyListState.scrollToItem(2 + idx)
+            staggeredGridState.scrollToItem(idx)
+        }
     }
 
     val confirmDeleteDialogState = rememberDialogState()
@@ -454,6 +459,7 @@ internal fun SubPostsContent(
             topBar = {
                 if (!useSplitLayout) {
                     TitleCentredToolbar(
+                        insets = !isSheet,
                         title = {
                             Text(text = post?.let {
                                 stringResource(
@@ -546,6 +552,7 @@ internal fun SubPostsContent(
         ) { paddingValues ->
             if (useSplitLayout) {
                 val statusBarTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+                val navBarBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
                 val splitTopPadding = statusBarTop + 60.dp
                 val colors = ExtendedTheme.colors
                 val topIsBlur = floatingBottomNav && isRuntimeShaderSupported()
@@ -584,7 +591,7 @@ internal fun SubPostsContent(
                                 .width(leftPaneWidth)
                                 .fillMaxHeight()
                                 .nestedScroll(splitLeftChrome.scroll),
-                            contentPadding = PaddingValues(start = 12.dp, end = 8.dp, top = splitTopPadding, bottom = 92.dp),
+                            contentPadding = PaddingValues(start = 12.dp, end = 8.dp, top = splitTopPadding, bottom = 28.dp + navBarBottom),
                         ) {
                             item(key = "SplitParentPost") {
                                 post?.let { p ->
@@ -643,7 +650,7 @@ internal fun SubPostsContent(
                             modifier = Modifier
                                 .weight(1f)
                                 .fillMaxHeight(),
-                            indicatorBottomInset = if (canReply) 84.dp else 16.dp,
+                            indicatorBottomInset = (if (canReply) 84.dp else 16.dp) + navBarBottom,
                             isLoading = isLoading,
                             onLoadMore = {
                                 viewModel.send(
@@ -664,7 +671,7 @@ internal fun SubPostsContent(
                                 state = staggeredGridState,
                                 horizontalArrangement = Arrangement.spacedBy(12.dp),
                                 verticalItemSpacing = 12.dp,
-                                contentPadding = PaddingValues(start = 8.dp, end = 16.dp, top = splitTopPadding, bottom = 92.dp),
+                                contentPadding = PaddingValues(start = 8.dp, end = 16.dp, top = splitTopPadding, bottom = 92.dp + navBarBottom),
                                 modifier = Modifier
                                     .fillMaxSize()
                                     .nestedScroll(splitRightChrome.scroll),
@@ -785,17 +792,11 @@ internal fun SubPostsContent(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(4.dp),
                         ) {
-                            IconButton(
+                            TopActionIslandButton(
+                                icon = Icons.AutoMirrored.Rounded.ArrowBack,
+                                description = stringResource(id = R.string.button_back),
                                 onClick = onNavigateUp,
-                                modifier = Modifier.size(36.dp),
-                            ) {
-                                Icon(
-                                    imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
-                                    contentDescription = stringResource(id = R.string.button_back),
-                                    tint = colors.text,
-                                    modifier = Modifier.size(20.dp),
-                                )
-                            }
+                            )
                             Text(
                                 text = post?.let {
                                     stringResource(id = R.string.title_sub_posts, it.get { floor })
@@ -834,7 +835,9 @@ internal fun SubPostsContent(
                                     modifier = Modifier.padding(end = 2.dp),
                                 )
                             }
-                            IconButton(
+                            TopActionIslandButton(
+                                icon = Icons.Rounded.OpenInBrowser,
+                                description = stringResource(id = R.string.btn_open_origin_thread),
                                 onClick = {
                                     navigator.navigate(
                                         ThreadPageDestination(
@@ -844,15 +847,7 @@ internal fun SubPostsContent(
                                         )
                                     )
                                 },
-                                modifier = Modifier.size(36.dp),
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.OpenInBrowser,
-                                    contentDescription = stringResource(id = R.string.btn_open_origin_thread),
-                                    tint = colors.text,
-                                    modifier = Modifier.size(20.dp),
-                                )
-                            }
+                            )
                         }
                     }
 
@@ -876,6 +871,7 @@ internal fun SubPostsContent(
                                 exit = bottomExit,
                                 modifier = Modifier
                                     .align(Alignment.BottomCenter)
+                                    .padding(start = leftPaneWidth)
                                     .navigationBarsPadding(),
                             ) {
                                 Row(

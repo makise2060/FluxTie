@@ -397,9 +397,6 @@ internal fun ThreadSplitToolsCard(
                             modifier = Modifier.weight(1f),
                         )
                     }
-                    if (signedIn != canDelete) {
-                        Spacer(modifier = Modifier.weight(1f))
-                    }
                 }
             }
         }

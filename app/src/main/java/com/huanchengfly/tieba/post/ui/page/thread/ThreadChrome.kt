@@ -45,6 +45,7 @@ import androidx.compose.ui.unit.dp
 import com.huanchengfly.tieba.post.R
 import com.huanchengfly.tieba.post.ui.common.anim.MotionTokens
 import com.huanchengfly.tieba.post.ui.common.theme.compose.ExtendedTheme
+import com.huanchengfly.tieba.post.ui.widgets.compose.TopActionIslandButton
 import com.huanchengfly.tieba.post.utils.compose.calcStatusBarColor
 
 internal class ThreadChromeScroll(private val hideAfter: Float, private val showAfter: Float) {
@@ -156,6 +157,7 @@ internal fun ThreadReplyControls(
     sortMenuOpen: Boolean,
     onSortMenuChange: (Boolean) -> Unit,
     onFilter: (Int, Boolean) -> Unit,
+    inIsland: Boolean = false,
 ) {
     val hot = ThreadSortType.SORT_TYPE_HOT
     val asc = ThreadSortType.SORT_TYPE_DEFAULT
@@ -166,8 +168,17 @@ internal fun ThreadReplyControls(
         else -> R.string.title_asc
     })
     Box {
-        IconButton(onClick = { onSortMenuChange(true) }, enabled = enabled) {
-            Icon(Icons.AutoMirrored.Rounded.Sort, stringResource(R.string.thread_current_sort, sortLabel))
+        if (inIsland) {
+            TopActionIslandButton(
+                icon = Icons.AutoMirrored.Rounded.Sort,
+                description = stringResource(R.string.thread_current_sort, sortLabel),
+                onClick = { onSortMenuChange(true) },
+                enabled = enabled,
+            )
+        } else {
+            IconButton(onClick = { onSortMenuChange(true) }, enabled = enabled) {
+                Icon(Icons.AutoMirrored.Rounded.Sort, stringResource(R.string.thread_current_sort, sortLabel))
+            }
         }
         DropdownMenu(expanded = sortMenuOpen, onDismissRequest = { onSortMenuChange(false) }) {
             listOf(hot to R.string.title_hot_sort, asc to R.string.title_asc, desc to R.string.title_desc)
@@ -184,15 +195,26 @@ internal fun ThreadReplyControls(
                 }
         }
     }
-    IconButton(
-        onClick = { onFilter(sortType, !seeLz) },
-        enabled = enabled,
-        modifier = Modifier.semantics { selected = seeLz },
-    ) {
-        Icon(
-            Icons.Rounded.Face6,
-            contentDescription = stringResource(R.string.title_see_lz),
-            tint = if (seeLz) ExtendedTheme.colors.primary else ExtendedTheme.colors.textSecondary,
+    if (inIsland) {
+        TopActionIslandButton(
+            icon = Icons.Rounded.Face6,
+            description = stringResource(R.string.title_see_lz),
+            onClick = { onFilter(sortType, !seeLz) },
+            enabled = enabled,
+            active = seeLz,
+            modifier = Modifier.semantics { selected = seeLz },
         )
+    } else {
+        IconButton(
+            onClick = { onFilter(sortType, !seeLz) },
+            enabled = enabled,
+            modifier = Modifier.semantics { selected = seeLz },
+        ) {
+            Icon(
+                Icons.Rounded.Face6,
+                contentDescription = stringResource(R.string.title_see_lz),
+                tint = if (seeLz) ExtendedTheme.colors.primary else ExtendedTheme.colors.textSecondary,
+            )
+        }
     }
 }

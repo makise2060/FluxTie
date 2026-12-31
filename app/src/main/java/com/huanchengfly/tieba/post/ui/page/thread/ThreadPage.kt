@@ -162,6 +162,7 @@ import com.huanchengfly.tieba.post.rememberPreferenceAsState
 import com.huanchengfly.tieba.post.models.ThreadHistoryInfoBean
 import com.huanchengfly.tieba.post.models.database.History
 import com.huanchengfly.tieba.post.toJson
+import com.huanchengfly.tieba.post.ui.widgets.compose.TopActionIslandButton
 import com.huanchengfly.tieba.post.toastShort
 import com.huanchengfly.tieba.post.ui.common.PbContentRender
 import com.huanchengfly.tieba.post.ui.common.PicContentRender
@@ -1857,6 +1858,7 @@ private fun ThreadPageBody(
                     }
                     val needLayerBackdrop = showFloorDock || (threadSplitPlan.split && floatingBottomNav)
                     val statusBarTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+                    val navBarBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
                     val splitTopPadding = statusBarTop + 60.dp
                     Box(modifier = Modifier.fillMaxSize()) {
                     Row(
@@ -1872,7 +1874,7 @@ private fun ThreadPageBody(
                                     .width(threadSplitPlan.leftWidthDp.dp)
                                     .fillMaxHeight()
                                     .nestedScroll(splitLeftChrome.scroll),
-                                contentPadding = PaddingValues(top = splitTopPadding, bottom = 96.dp),
+                                contentPadding = PaddingValues(top = splitTopPadding, bottom = 28.dp + navBarBottom),
                                 verticalArrangement = Arrangement.spacedBy(12.dp),
                             ) {
                                 item(key = "SplitFirstPost") {
@@ -2078,7 +2080,7 @@ private fun ThreadPageBody(
                                             start = 4.dp,
                                             end = 16.dp,
                                             top = splitTopPadding,
-                                            bottom = if (showFloorDock) 116.dp else if (floatingBottomNav) 96.dp else 72.dp,
+                                            bottom = (if (showFloorDock) 116.dp else if (floatingBottomNav) 96.dp else 72.dp) + navBarBottom,
                                         ),
                                         modifier = Modifier
                                             .fillMaxSize()
@@ -2463,23 +2465,18 @@ private fun ThreadPageBody(
                             Row(
                                 modifier = Modifier
                                     .padding(start = 12.dp, top = 8.dp, end = 12.dp, bottom = 10.dp)
+                                    .widthIn(max = 280.dp)
                                     .height(44.dp)
                                     .topIslandShell()
                                     .padding(start = 4.dp, end = if (displayForumName != null) 14.dp else 4.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(4.dp),
                             ) {
-                                IconButton(
+                                TopActionIslandButton(
+                                    icon = Icons.AutoMirrored.Rounded.ArrowBack,
+                                    description = stringResource(id = R.string.button_back),
                                     onClick = { navigator.navigateUp() },
-                                    modifier = Modifier.size(36.dp),
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
-                                        contentDescription = stringResource(id = R.string.button_back),
-                                        tint = colors.text,
-                                        modifier = Modifier.size(20.dp),
-                                    )
-                                }
+                                )
                                 if (displayForumName != null) {
                                     Row(
                                         modifier = Modifier
@@ -2539,19 +2536,14 @@ private fun ThreadPageBody(
                                 ThreadReplyControls(
                                     curSortType, isSeeLz, !isRefreshing, sortMenuOpen,
                                     { sortMenuOpen = it }, changeFilter,
+                                    inIsland = true,
                                 )
                                 Box {
-                                    IconButton(
+                                    TopActionIslandButton(
+                                        icon = Icons.Rounded.Share,
+                                        description = stringResource(R.string.thread_actions_share_link),
                                         onClick = { shareMenuOpen = true },
-                                        modifier = Modifier.size(38.dp),
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.Rounded.Share,
-                                            contentDescription = stringResource(R.string.thread_actions_share_link),
-                                            tint = colors.text,
-                                            modifier = Modifier.size(20.dp),
-                                        )
-                                    }
+                                    )
                                     DropdownMenu(
                                         expanded = shareMenuOpen,
                                         onDismissRequest = { shareMenuOpen = false },
@@ -2678,6 +2670,7 @@ private fun ThreadPageBody(
                                 exit = bottomExit,
                                 modifier = Modifier
                                     .align(Alignment.BottomCenter)
+                                    .padding(start = (threadSplitPlan.leftWidthDp + threadSplitPlan.gapDp).dp)
                                     .navigationBarsPadding(),
                             ) {
                                 FloatingThreadBottomBar(

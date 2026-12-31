@@ -2,15 +2,24 @@ package com.huanchengfly.tieba.post.ui.page.search.user
 
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items as gridItems
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.ExperimentalMaterialApi
@@ -131,34 +140,65 @@ fun SearchUserPage(
             }
         }
     ) {
-        Box(
+        BoxWithConstraints(
             modifier = Modifier
                 .fillMaxSize()
                 .pullRefresh(pullRefreshState),
             contentAlignment = Alignment.TopCenter,
         ) {
-            MyLazyColumn(
-                modifier = Modifier
-                    .widthIn(max = ContentWidth.FeedSingle)
-                    .fillMaxSize(),
-                verticalArrangement = Arrangement.spacedBy(6.dp),
-                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
-            ) {
-                if (showExactMatchResult) {
-                    stickyHeader(key = "ExactMatchHeader") {
-                        Text(
-                            text = stringResource(id = R.string.title_exact_match),
-                            color = ExtendedTheme.colors.primary,
-                            fontSize = 12.5.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .background(ExtendedTheme.colors.background)
-                                .padding(horizontal = 4.dp, vertical = 6.dp),
-                        )
+            val navBarBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+            val columns = when {
+                maxWidth >= 960.dp -> 3
+                maxWidth >= 600.dp -> 2
+                else -> 1
+            }
+            if (columns > 1) {
+                LazyVerticalGrid(
+                    columns = GridCells.Fixed(columns),
+                    modifier = Modifier.fillMaxSize(),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                    contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 16.dp + navBarBottom),
+                ) {
+                    if (showExactMatchResult) {
+                        item(key = "ExactMatchHeader", span = { GridItemSpan(maxLineSpan) }) {
+                            Text(
+                                text = stringResource(id = R.string.title_exact_match),
+                                color = ExtendedTheme.colors.primary,
+                                fontSize = 12.5.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 4.dp, vertical = 4.dp),
+                            )
+                        }
+                        exactMatch?.let {
+                            item(key = "ExactMatch", span = { GridItemSpan(if (columns >= 3) 2 else maxLineSpan) }) {
+                                SearchUserItem(
+                                    item = it,
+                                    onClick = {
+                                        val id = it.id?.toLongOrNull()
+                                        if (id != null) {
+                                            navigator.navigate(UserProfilePageDestination(id))
+                                        }
+                                    }
+                                )
+                            }
+                        }
                     }
-                    exactMatch?.let {
-                        item(key = "ExactMatch") {
+                    if (showFuzzyMatchResult) {
+                        item(key = "FuzzyMatchHeader", span = { GridItemSpan(maxLineSpan) }) {
+                            Text(
+                                text = stringResource(id = R.string.title_fuzzy_match_user),
+                                color = ExtendedTheme.colors.textSecondary,
+                                fontSize = 12.5.sp,
+                                fontWeight = FontWeight.Medium,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 4.dp, vertical = 4.dp),
+                            )
+                        }
+                        gridItems(fuzzyMatch) {
                             SearchUserItem(
                                 item = it,
                                 onClick = {
@@ -171,29 +211,65 @@ fun SearchUserPage(
                         }
                     }
                 }
-                if (showFuzzyMatchResult) {
-                    stickyHeader(key = "FuzzyMatchHeader") {
-                        Text(
-                            text = stringResource(id = R.string.title_fuzzy_match_user),
-                            color = ExtendedTheme.colors.textSecondary,
-                            fontSize = 12.5.sp,
-                            fontWeight = FontWeight.Medium,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .background(ExtendedTheme.colors.background)
-                                .padding(horizontal = 4.dp, vertical = 6.dp),
-                        )
-                    }
-                    items(fuzzyMatch) {
-                        SearchUserItem(
-                            item = it,
-                            onClick = {
-                                val id = it.id?.toLongOrNull()
-                                if (id != null) {
-                                    navigator.navigate(UserProfilePageDestination(id))
-                                }
+            } else {
+                MyLazyColumn(
+                    modifier = Modifier
+                        .widthIn(max = ContentWidth.FeedSingle)
+                        .fillMaxSize(),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                    contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 6.dp, bottom = 12.dp + navBarBottom),
+                ) {
+                    if (showExactMatchResult) {
+                        stickyHeader(key = "ExactMatchHeader") {
+                            Text(
+                                text = stringResource(id = R.string.title_exact_match),
+                                color = ExtendedTheme.colors.primary,
+                                fontSize = 12.5.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .background(ExtendedTheme.colors.background)
+                                    .padding(horizontal = 4.dp, vertical = 6.dp),
+                            )
+                        }
+                        exactMatch?.let {
+                            item(key = "ExactMatch") {
+                                SearchUserItem(
+                                    item = it,
+                                    onClick = {
+                                        val id = it.id?.toLongOrNull()
+                                        if (id != null) {
+                                            navigator.navigate(UserProfilePageDestination(id))
+                                        }
+                                    }
+                                )
                             }
-                        )
+                        }
+                    }
+                    if (showFuzzyMatchResult) {
+                        stickyHeader(key = "FuzzyMatchHeader") {
+                            Text(
+                                text = stringResource(id = R.string.title_fuzzy_match_user),
+                                color = ExtendedTheme.colors.textSecondary,
+                                fontSize = 12.5.sp,
+                                fontWeight = FontWeight.Medium,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .background(ExtendedTheme.colors.background)
+                                    .padding(horizontal = 4.dp, vertical = 6.dp),
+                            )
+                        }
+                        items(fuzzyMatch) {
+                            SearchUserItem(
+                                item = it,
+                                onClick = {
+                                    val id = it.id?.toLongOrNull()
+                                    if (id != null) {
+                                        navigator.navigate(UserProfilePageDestination(id))
+                                    }
+                                }
+                            )
+                        }
                     }
                 }
             }
@@ -216,11 +292,13 @@ private fun SearchUserItem(
 ) {
     val colors = ExtendedTheme.colors
     val cardBg = if (colors.card == colors.background) colors.floorCard else colors.card
+    val borderColor = colors.divider.copy(alpha = if (colors.isNightMode) 0.35f else 0.42f)
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(14.dp))
+            .clip(RoundedCornerShape(16.dp))
             .background(cardBg)
+            .border(0.5.dp, borderColor, RoundedCornerShape(16.dp))
             .clickable(onClick = onClick)
             .padding(horizontal = 12.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,

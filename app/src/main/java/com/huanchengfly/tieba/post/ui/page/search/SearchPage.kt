@@ -16,9 +16,11 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.pager.PagerState
@@ -78,7 +80,6 @@ import com.huanchengfly.tieba.post.ui.common.theme.compose.TiebaLiteTheme
 import com.huanchengfly.tieba.post.ui.page.ProvideNavigator
 import com.huanchengfly.tieba.post.ui.page.destinations.SearchPageDestination
 import com.huanchengfly.tieba.post.ui.page.destinations.UserProfilePageDestination
-import com.huanchengfly.tieba.post.ui.page.main.adaptive.AdaptiveThreadSplitHost
 import com.huanchengfly.tieba.post.ui.page.search.forum.SearchForumPage
 import com.huanchengfly.tieba.post.ui.page.destinations.ForumSearchPostPageDestination
 import com.huanchengfly.tieba.post.ui.page.search.thread.SearchThreadPage
@@ -281,24 +282,32 @@ fun SearchPage(
                 topBar = {
                     Box(
                         modifier = Modifier
+                            .fillMaxWidth()
                             .height(64.dp)
                             .background(ExtendedTheme.colors.topBar)
-                            .padding(horizontal = 16.dp, vertical = 8.dp)
+                            .padding(horizontal = 16.dp, vertical = 8.dp),
+                        contentAlignment = Alignment.Center,
                     ) {
-                        SearchTopBar(
-                            keyword = inputKeyword,
-                            onKeywordChange = { inputKeyword = it },
-                            onKeywordSubmit = {
-                                viewModel.send(SearchUiIntent.SubmitKeyword(it))
-                            },
-                            onBack = {
-                                if (isKeywordEmpty) {
-                                    navigator.navigateUp()
-                                } else {
-                                    viewModel.send(SearchUiIntent.SubmitKeyword(""))
+                        Box(
+                            modifier = Modifier
+                                .widthIn(max = 760.dp)
+                                .fillMaxSize(),
+                        ) {
+                            SearchTopBar(
+                                keyword = inputKeyword,
+                                onKeywordChange = { inputKeyword = it },
+                                onKeywordSubmit = {
+                                    viewModel.send(SearchUiIntent.SubmitKeyword(it))
+                                },
+                                onBack = {
+                                    if (isKeywordEmpty) {
+                                        navigator.navigateUp()
+                                    } else {
+                                        viewModel.send(SearchUiIntent.SubmitKeyword(""))
+                                    }
                                 }
-                            }
-                        )
+                            )
+                        }
                     }
                 },
             ) {
@@ -335,42 +344,46 @@ fun SearchPage(
                         modifier = Modifier
                             .fillMaxSize()
                             .verticalScroll(rememberScrollState())
+                            .navigationBarsPadding(),
+                        horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
-                        Row(
-                            modifier = Modifier
-                                .padding(horizontal = 16.dp, vertical = 10.dp)
-                                .clip(RoundedCornerShape(100))
-                                .background(ExtendedTheme.colors.primaryContainer)
-                                .debounceClickable(onClick = { showUserLookup = true })
-                                .padding(horizontal = 14.dp, vertical = 8.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.PersonSearch,
-                                contentDescription = null,
-                                tint = ExtendedTheme.colors.onPrimaryContainer,
-                                modifier = Modifier.size(16.dp),
-                            )
-                            Text(
-                                text = stringResource(R.string.lookup_tieba_user),
-                                color = ExtendedTheme.colors.onPrimaryContainer,
-                                fontSize = 13.sp,
-                                fontWeight = FontWeight.Medium,
-                            )
-                        }
                         Container {
-                            SearchHistoryList(
-                                searchHistories = searchHistories,
-                                onSearchHistoryClick = {
-                                    inputKeyword = it.content
-                                    viewModel.send(SearchUiIntent.SubmitKeyword(it.content))
-                                },
-                                expanded = expanded,
-                                onToggleExpand = { expanded = !expanded },
-                                onDelete = { viewModel.send(SearchUiIntent.DeleteSearchHistory(it.id)) },
-                                onClear = { viewModel.send(SearchUiIntent.ClearSearchHistory) }
-                            )
+                            Column(modifier = Modifier.fillMaxWidth()) {
+                                Row(
+                                    modifier = Modifier
+                                        .padding(horizontal = 16.dp, vertical = 10.dp)
+                                        .clip(RoundedCornerShape(100))
+                                        .background(ExtendedTheme.colors.primaryContainer)
+                                        .debounceClickable(onClick = { showUserLookup = true })
+                                        .padding(horizontal = 14.dp, vertical = 8.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.PersonSearch,
+                                        contentDescription = null,
+                                        tint = ExtendedTheme.colors.onPrimaryContainer,
+                                        modifier = Modifier.size(16.dp),
+                                    )
+                                    Text(
+                                        text = stringResource(R.string.lookup_tieba_user),
+                                        color = ExtendedTheme.colors.onPrimaryContainer,
+                                        fontSize = 13.sp,
+                                        fontWeight = FontWeight.Medium,
+                                    )
+                                }
+                                SearchHistoryList(
+                                    searchHistories = searchHistories,
+                                    onSearchHistoryClick = {
+                                        inputKeyword = it.content
+                                        viewModel.send(SearchUiIntent.SubmitKeyword(it.content))
+                                    },
+                                    expanded = expanded,
+                                    onToggleExpand = { expanded = !expanded },
+                                    onDelete = { viewModel.send(SearchUiIntent.DeleteSearchHistory(it.id)) },
+                                    onClear = { viewModel.send(SearchUiIntent.ClearSearchHistory) }
+                                )
+                            }
                         }
                     }
                 }

@@ -21,7 +21,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.lazy.staggeredgrid.rememberLazyStaggeredGridState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.ButtonDefaults
 import androidx.compose.material.ContentAlpha
@@ -317,6 +319,118 @@ fun ForumSearchPostPage(
         )
     }
     var expanded by remember { mutableStateOf(false) }
+    val staggeredGridState = rememberLazyStaggeredGridState()
+
+    val sortFilterHeader: @Composable (horizontalPad: androidx.compose.ui.unit.Dp) -> Unit = { horizontalPad ->
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(ExtendedTheme.colors.background)
+                .padding(horizontal = horizontalPad, vertical = 8.dp)
+                .clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = LocalIndication.current,
+                    onClick = {}
+                )
+        ) {
+            val menuState = rememberMenuState()
+
+            val rotate by animateFloatAsState(
+                targetValue = if (menuState.expanded) 180f else 0f,
+                label = "ArrowIndicatorRotate"
+            )
+
+            ClickMenu(
+                menuContent = {
+                    ListSinglePicker(
+                        itemTitles = sortTypeMapping.values.toImmutableList(),
+                        itemValues = sortTypeMapping.keys.toImmutableList(),
+                        selectedPosition = sortTypeMapping.keys.indexOf(
+                            currentSortType
+                        ),
+                        onItemSelected = { _, _, newSortType, changed ->
+                            if (changed) {
+                                viewModel.send(
+                                    ForumSearchPostUiIntent.Refresh(
+                                        currentKeyword,
+                                        forumName,
+                                        forumId,
+                                        newSortType,
+                                        currentFilterType
+                                    )
+                                )
+                            }
+                            dismiss()
+                        }
+                    )
+                },
+                menuState = menuState,
+                indication = LocalIndication.current
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = sortTypeMapping[currentSortType] ?: "",
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Icon(
+                        imageVector = Icons.Rounded.ArrowDropDown,
+                        contentDescription = null,
+                        modifier = Modifier
+                            .size(16.dp)
+                            .rotate(rotate)
+                    )
+                }
+            }
+            Spacer(modifier = Modifier.weight(1f))
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.height(IntrinsicSize.Min)
+            ) {
+                filterTypeMapping.keys.map<Int, @Composable () -> Unit> { type ->
+                    {
+                        Text(
+                            text = filterTypeMapping[type] ?: "",
+                            fontSize = 13.sp,
+                            fontWeight = if (type == currentFilterType) {
+                                FontWeight.Bold
+                            } else {
+                                FontWeight.Normal
+                            },
+                            modifier = Modifier.clickable(
+                                interactionSource = remember { MutableInteractionSource() },
+                                indication = LocalIndication.current,
+                                role = Role.RadioButton,
+                                onClick = {
+                                    if (type != currentFilterType) {
+                                        viewModel.send(
+                                            ForumSearchPostUiIntent.Refresh(
+                                                currentKeyword,
+                                                forumName,
+                                                forumId,
+                                                currentSortType,
+                                                type
+                                            )
+                                        )
+                                    }
+                                }
+                            )
+                        )
+                    }
+                }.forEachIndexed { index, composable ->
+                    composable()
+                    if (index < filterTypeMapping.size - 1) {
+                        HorizontalDivider(
+                            modifier = Modifier.padding(horizontal = 8.dp)
+                        )
+                    }
+                }
+            }
+        }
+    }
 
     MyScaffold(
         topBar = {
@@ -324,14 +438,18 @@ fun ForumSearchPostPage(
                 topBar = {
                     Box(
                         modifier = Modifier
+                            .fillMaxWidth()
                             .height(64.dp)
                             .background(ExtendedTheme.colors.topBar)
-                            .padding(horizontal = 16.dp, vertical = 8.dp)
+                            .padding(horizontal = 16.dp, vertical = 8.dp),
+                        contentAlignment = Alignment.Center,
                     ) {
                         SearchBox(
                             keyword = inputKeyword,
                             onKeywordChange = { inputKeyword = it },
-                            modifier = Modifier.fillMaxSize(),
+                            modifier = Modifier
+                                .widthIn(max = 760.dp)
+                                .fillMaxSize(),
                             onKeywordSubmit = {
                                 focusRequester.freeFocus()
                                 keyboardController?.hide()
@@ -420,10 +538,12 @@ fun ForumSearchPostPage(
                                 },
                                 loadEnd = !hasMore,
                                 lazyListState = lazyListState,
+                                staggeredGridState = staggeredGridState,
                             ) {
                                 SearchThreadList(
                                     data = data,
                                     lazyListState = lazyListState,
+                                    staggeredGridState = staggeredGridState,
                                     onItemClick = {
                                         if (it.postInfo != null) {
                                             navigator.navigate(
@@ -482,119 +602,10 @@ fun ForumSearchPostPage(
                                         item.tid.toLongOrNull()?.let { navigator.navigate(ThreadPageDestination(it, scrollToReply = true)) }
                                     },
                                     searchKeyword = currentKeyword,
+                                    gridHeader = { sortFilterHeader(4.dp) },
                                 ) {
                                     stickyHeader(key = "Sort&Filter") {
-                                        Row(
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            modifier = Modifier
-                                                .background(ExtendedTheme.colors.background)
-                                                .padding(horizontal = 16.dp, vertical = 8.dp)
-                                                .clickable(
-                                                    interactionSource = remember { MutableInteractionSource() },
-                                                    indication = LocalIndication.current,
-                                                    onClick = {}
-                                                )
-                                        ) {
-                                            val menuState = rememberMenuState()
-
-                                            val rotate by animateFloatAsState(
-                                                targetValue = if (menuState.expanded) 180f else 0f,
-                                                label = "ArrowIndicatorRotate"
-                                            )
-
-                                            ClickMenu(
-                                                menuContent = {
-                                                    ListSinglePicker(
-                                                        itemTitles = sortTypeMapping.values.toImmutableList(),
-                                                        itemValues = sortTypeMapping.keys.toImmutableList(),
-                                                        selectedPosition = sortTypeMapping.keys.indexOf(
-                                                            currentSortType
-                                                        ),
-                                                        onItemSelected = { _, _, newSortType, changed ->
-                                                            if (changed) {
-                                                                viewModel.send(
-                                                                    ForumSearchPostUiIntent.Refresh(
-                                                                        currentKeyword,
-                                                                        forumName,
-                                                                        forumId,
-                                                                        newSortType,
-                                                                        currentFilterType
-                                                                    )
-                                                                )
-                                                            }
-                                                            dismiss()
-                                                        }
-                                                    )
-                                                },
-                                                menuState = menuState,
-                                                indication = LocalIndication.current
-                                            ) {
-                                                Row(
-                                                    verticalAlignment = Alignment.CenterVertically,
-//                                                horizontalArrangement = Arrangement.spacedBy(4.dp)
-                                                ) {
-                                                    Text(
-                                                        text = sortTypeMapping[currentSortType]
-                                                            ?: "",
-                                                        fontSize = 13.sp,
-                                                        fontWeight = FontWeight.Bold
-                                                    )
-                                                    Icon(
-                                                        imageVector = Icons.Rounded.ArrowDropDown,
-                                                        contentDescription = null,
-                                                        modifier = Modifier
-                                                            .size(16.dp)
-                                                            .rotate(rotate)
-                                                    )
-                                                }
-                                            }
-                                            Spacer(modifier = Modifier.weight(1f))
-                                            Row(
-                                                verticalAlignment = Alignment.CenterVertically,
-                                                modifier = Modifier.height(IntrinsicSize.Min)
-                                            ) {
-                                                filterTypeMapping.keys.map<Int, @Composable () -> Unit> { type ->
-                                                    {
-                                                        Text(
-                                                            text = filterTypeMapping[type] ?: "",
-                                                            fontSize = 13.sp,
-                                                            fontWeight = if (type == currentFilterType) {
-                                                                FontWeight.Bold
-                                                            } else {
-                                                                FontWeight.Normal
-                                                            },
-                                                            modifier = Modifier.clickable(
-                                                                interactionSource = remember { MutableInteractionSource() },
-                                                                indication = LocalIndication.current,
-                                                                role = Role.RadioButton,
-                                                                onClick = {
-                                                                    if (type != currentFilterType) {
-                                                                        viewModel.send(
-                                                                            ForumSearchPostUiIntent.Refresh(
-                                                                                currentKeyword,
-                                                                                forumName,
-                                                                                forumId,
-                                                                                currentSortType,
-                                                                                type
-                                                                            )
-                                                                        )
-                                                                    }
-                                                                }
-                                                            )
-                                                        )
-                                                    }
-                                                }.forEachIndexed { index, composable ->
-                                                    composable()
-                                                    if (index < filterTypeMapping.size - 1) {
-                                                        HorizontalDivider(
-                                                            modifier = Modifier.padding(
-                                                                horizontal = 8.dp
-                                                            )
-                                                        )
-                                                    }
-                                                }
-                                            }
-                                        }
+                                        sortFilterHeader(16.dp)
                                     }
                                 }
                             }
@@ -609,28 +620,35 @@ fun ForumSearchPostPage(
                         }
                     }
                 } else {
-                    SearchHistoryList(
-                        searchHistories = searchHistories,
-                        onSearchHistoryClick = {
-                            viewModel.send(
-                                ForumSearchPostUiIntent.Refresh(
-                                    it.content,
-                                    forumName,
-                                    forumId,
-                                    currentSortType,
-                                    currentFilterType
-                                )
+                    Box(
+                        modifier = Modifier.fillMaxSize(),
+                        contentAlignment = Alignment.TopCenter,
+                    ) {
+                        com.huanchengfly.tieba.post.ui.widgets.compose.Container {
+                            SearchHistoryList(
+                                searchHistories = searchHistories,
+                                onSearchHistoryClick = {
+                                    viewModel.send(
+                                        ForumSearchPostUiIntent.Refresh(
+                                            it.content,
+                                            forumName,
+                                            forumId,
+                                            currentSortType,
+                                            currentFilterType
+                                        )
+                                    )
+                                },
+                                expanded = expanded,
+                                onToggleExpand = { expanded = !expanded },
+                                onDelete = {
+                                    viewModel.send(ForumSearchPostUiIntent.DeleteHistory(it.id))
+                                },
+                                onClear = {
+                                    viewModel.send(ForumSearchPostUiIntent.ClearHistory)
+                                }
                             )
-                        },
-                        expanded = expanded,
-                        onToggleExpand = { expanded = !expanded },
-                        onDelete = {
-                            viewModel.send(ForumSearchPostUiIntent.DeleteHistory(it.id))
-                        },
-                        onClear = {
-                            viewModel.send(ForumSearchPostUiIntent.ClearHistory)
                         }
-                    )
+                    }
                 }
             }
         }

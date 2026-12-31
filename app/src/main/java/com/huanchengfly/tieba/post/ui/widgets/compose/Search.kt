@@ -10,9 +10,12 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyListState
@@ -67,6 +70,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.widthIn
 import com.huanchengfly.tieba.post.ui.page.main.adaptive.AdaptiveFeedLayout
 import com.huanchengfly.tieba.post.ui.page.main.adaptive.ContentWidth
+import com.huanchengfly.tieba.post.ui.page.main.adaptive.LocalFeedCardGridMode
 import com.huanchengfly.tieba.post.ui.common.theme.compose.ExtendedTheme
 import com.huanchengfly.tieba.post.ui.common.windowsizeclass.WindowWidthSizeClass
 import com.huanchengfly.tieba.post.utils.BlockManager
@@ -174,6 +178,7 @@ fun SearchThreadList(
     onQuotePostClick: (SearchThreadBean.PostInfo) -> Unit = {},
     onMainPostClick: (SearchThreadBean.MainPost) -> Unit = {},
     searchKeyword: String? = null,
+    gridHeader: (@Composable () -> Unit)? = null,
     header: LazyListScope.() -> Unit = {},
 ) {
     val rules by BlockManager.rules.collectAsStateWithLifecycle()
@@ -182,6 +187,7 @@ fun SearchThreadList(
         if (snapshot == null) emptyList() else data.filterNot { snapshot.forumMatch(it.forumName) != null }
     }
     val spacing = feedCardListSpacing()
+    val navBarBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     AdaptiveFeedLayout(
         lazyListState = lazyListState,
         staggeredGridState = staggeredGridState,
@@ -194,7 +200,7 @@ fun SearchThreadList(
                 MyLazyColumn(
                     state = listState,
                     verticalArrangement = Arrangement.spacedBy(spacing),
-                    contentPadding = PaddingValues(vertical = 8.dp),
+                    contentPadding = PaddingValues(top = 8.dp, bottom = 14.dp + navBarBottom),
                     modifier = Modifier
                         .widthIn(max = ContentWidth.FeedSingle)
                         .fillMaxSize(),
@@ -230,9 +236,14 @@ fun SearchThreadList(
                 state = gridState,
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
                 verticalItemSpacing = spacing,
-                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
+                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 10.dp, bottom = 16.dp + navBarBottom),
                 modifier = Modifier.fillMaxSize(),
             ) {
+                if (gridHeader != null) {
+                    item(key = "SearchGridHeader", span = StaggeredGridItemSpan.FullLine) {
+                        gridHeader()
+                    }
+                }
                 if (rules != null && items.isEmpty() && data.isNotEmpty()) {
                     item(span = StaggeredGridItemSpan.FullLine) { ForumFilteredEmpty() }
                 }
@@ -400,8 +411,9 @@ fun SearchMedia(
     val hideMedia = context.appPreferences.hideMedia
 
     val windowWidthSizeClass = BaseComposeActivity.LocalWindowSizeClass.current.widthSizeClass
-    val singleMediaFraction = remember(windowWidthSizeClass) {
-        if (windowWidthSizeClass == WindowWidthSizeClass.Compact)
+    val inGridCard = LocalFeedCardGridMode.current
+    val singleMediaFraction = remember(windowWidthSizeClass, inGridCard) {
+        if (inGridCard || windowWidthSizeClass == WindowWidthSizeClass.Compact)
             1f
         else 0.5f
     }

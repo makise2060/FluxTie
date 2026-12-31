@@ -119,6 +119,7 @@ private fun CopyTextPageContent(
         )
         Column(
             modifier = Modifier
+                .weight(1f)
                 .widthIn(max = ContentWidth.Reading)
                 .fillMaxWidth()
                 .padding(horizontal = 16.dp),

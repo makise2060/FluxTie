@@ -23,8 +23,12 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.runtime.saveable.rememberSaveable
+import com.huanchengfly.tieba.post.ui.page.main.adaptive.ContentWidth
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -332,12 +336,13 @@ fun PageEditProfile(
     )
     if (!isLoading) {
         val uiState by viewModel.uiState.collectAsState()
-        var sex by remember { mutableIntStateOf(uiState.sex) }
-        val birthdayTime by remember { mutableLongStateOf(uiState.birthdayTime) }
-        val birthdayShowStatus by remember { mutableStateOf(uiState.birthdayShowStatus) }
-        var intro by remember { mutableStateOf(uiState.intro) }
-        var nickName by remember { mutableStateOf(uiState.nickName) }
+        var sex by rememberSaveable(uiState.sex) { mutableIntStateOf(uiState.sex) }
+        val birthdayTime by rememberSaveable(uiState.birthdayTime) { mutableLongStateOf(uiState.birthdayTime) }
+        val birthdayShowStatus by rememberSaveable(uiState.birthdayShowStatus) { mutableStateOf(uiState.birthdayShowStatus) }
+        var intro by rememberSaveable(uiState.intro) { mutableStateOf(uiState.intro) }
+        var nickName by rememberSaveable(uiState.nickName) { mutableStateOf(uiState.nickName) }
         Scaffold(
+            backgroundColor = ExtendedTheme.colors.background,
             topBar = {
                 Toolbar(
                     title = stringResource(id = R.string.title_activity_edit_profile),
@@ -345,6 +350,7 @@ fun PageEditProfile(
                     actions = {
                         com.huanchengfly.tieba.post.ui.widgets.compose.Button(
                             enabled = !uiState.isSubmitting && nickName.isNotBlank(),
+                            modifier = Modifier.padding(end = 12.dp),
                             onClick = {
                             if (sex != uiState.sex ||
                                 birthdayTime != uiState.birthdayTime ||
@@ -372,53 +378,62 @@ fun PageEditProfile(
                 )
             },
         ) { contentPadding ->
-            Column(
+            Box(
                 modifier = Modifier
                     .padding(contentPadding)
-                    .padding(horizontal = dimensionResource(id = R.dimen.card_margin))
-                    .imePadding()
                     .fillMaxSize()
-                    .verticalScroll(rememberScrollState())
+                    .imePadding(),
+                contentAlignment = Alignment.TopCenter,
             ) {
-                val dialogState = rememberDialogState()
-                Dialog(
-                    dialogState = dialogState,
-                    title = { Text(text = stringResource(id = R.string.title_modify_sex)) },
-                    buttons = {
-                        DialogNegativeButton(text = stringResource(id = R.string.button_cancel))
-                    }
+                Column(
+                    modifier = Modifier
+                        .widthIn(max = ContentWidth.Form)
+                        .fillMaxSize()
+                        .verticalScroll(rememberScrollState())
+                        .navigationBarsPadding()
+                        .padding(horizontal = dimensionResource(id = R.dimen.card_margin))
                 ) {
-                    ListSinglePicker(
-                        itemTitles = persistentListOf(
-                            stringResource(id = R.string.profile_sex_male),
-                            stringResource(id = R.string.profile_sex_female)
-                        ),
-                        itemValues = persistentListOf(1, 2),
-                        selectedPosition = if (sex == 1) 0 else if (sex == 2) 1 else -1,
-                        onItemSelected = { _, _, value, _ ->
-                            sex = value
-                            dismiss()
+                    val dialogState = rememberDialogState()
+                    Dialog(
+                        dialogState = dialogState,
+                        title = { Text(text = stringResource(id = R.string.title_modify_sex)) },
+                        buttons = {
+                            DialogNegativeButton(text = stringResource(id = R.string.button_cancel))
                         }
+                    ) {
+                        ListSinglePicker(
+                            itemTitles = persistentListOf(
+                                stringResource(id = R.string.profile_sex_male),
+                                stringResource(id = R.string.profile_sex_female)
+                            ),
+                            itemValues = persistentListOf(1, 2),
+                            selectedPosition = if (sex == 1) 0 else if (sex == 2) 1 else -1,
+                            onItemSelected = { _, _, value, _ ->
+                                sex = value
+                                dismiss()
+                            }
+                        )
+                    }
+                    Spacer(modifier = Modifier.height(dimensionResource(id = R.dimen.card_margin)))
+                    EditProfileCard(
+                        portrait = uiState.portrait,
+                        name = uiState.name,
+                        nickName = nickName,
+                        sex = sex,
+                        intro = intro ?: "",
+                        loading = uiState.isLoading,
+                        onNickNameChange = { nickName = it },
+                        onIntroChange = { intro = it },
+                        onUploadPortrait = { viewModel.send(EditProfileIntent.UploadPortraitStart) },
+                        onModifySex = { dialogState.show = true }
                     )
+                    Spacer(modifier = Modifier.height(dimensionResource(id = R.dimen.card_margin)))
                 }
-                Spacer(modifier = Modifier.height(dimensionResource(id = R.dimen.card_margin)))
-                EditProfileCard(
-                    portrait = uiState.portrait,
-                    name = uiState.name,
-                    nickName = nickName,
-                    sex = sex,
-                    intro = intro ?: "",
-                    loading = uiState.isLoading,
-                    onNickNameChange = { nickName = it },
-                    onIntroChange = { intro = it },
-                    onUploadPortrait = { viewModel.send(EditProfileIntent.UploadPortraitStart) },
-                    onModifySex = { dialogState.show = true }
-                )
-                Spacer(modifier = Modifier.height(dimensionResource(id = R.dimen.card_margin)))
             }
         }
     } else {
         Scaffold(
+            backgroundColor = ExtendedTheme.colors.background,
             topBar = {
                 Toolbar(
                     title = stringResource(id = R.string.title_activity_edit_profile),
@@ -426,23 +441,31 @@ fun PageEditProfile(
                 )
             },
         ) { contentPadding ->
-            Column(
+            Box(
                 modifier = Modifier
                     .padding(contentPadding)
-                    .padding(horizontal = dimensionResource(id = R.dimen.card_margin))
-                    .fillMaxSize()
-                    .verticalScroll(rememberScrollState())
+                    .fillMaxSize(),
+                contentAlignment = Alignment.TopCenter,
             ) {
-                Spacer(modifier = Modifier.height(dimensionResource(id = R.dimen.card_margin)))
-                EditProfileCard(
-                    portrait = "",
-                    name = "",
-                    nickName = "",
-                    sex = 0,
-                    intro = "",
-                    loading = true
-                )
-                Spacer(modifier = Modifier.height(dimensionResource(id = R.dimen.card_margin)))
+                Column(
+                    modifier = Modifier
+                        .widthIn(max = ContentWidth.Form)
+                        .fillMaxSize()
+                        .verticalScroll(rememberScrollState())
+                        .navigationBarsPadding()
+                        .padding(horizontal = dimensionResource(id = R.dimen.card_margin))
+                ) {
+                    Spacer(modifier = Modifier.height(dimensionResource(id = R.dimen.card_margin)))
+                    EditProfileCard(
+                        portrait = "",
+                        name = "",
+                        nickName = "",
+                        sex = 0,
+                        intro = "",
+                        loading = true
+                    )
+                    Spacer(modifier = Modifier.height(dimensionResource(id = R.dimen.card_margin)))
+                }
             }
         }
     }

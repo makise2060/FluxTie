@@ -1,18 +1,27 @@
 package com.huanchengfly.tieba.post.ui.page.user.followlist
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items as gridItems
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.pager.HorizontalPager
@@ -157,15 +166,16 @@ fun FollowListPage(
             )
         }
     ) { contentPaddings ->
-        Box(
+        BoxWithConstraints(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(contentPaddings),
             contentAlignment = Alignment.TopCenter,
         ) {
+            val gridColumns = if (maxWidth >= 760.dp) 2 else 1
             Column(
                 modifier = Modifier
-                    .widthIn(max = ContentWidth.FeedSingle)
+                    .widthIn(max = if (gridColumns > 1) 960.dp else ContentWidth.FeedSingle)
                     .fillMaxSize()
             ) {
             FollowListHeader(
@@ -178,6 +188,7 @@ fun FollowListPage(
                 totalFollowNum = totalFollowNum,
                 tipsText = tipsText,
                 showFilter = showActions,
+                isWide = gridColumns > 1,
             )
             HorizontalPager(
                 state = pagerState,
@@ -239,6 +250,7 @@ fun FollowListPage(
                                 data = pageUsers,
                                 unfollowedIds = unfollowedIds,
                                 showButton = showActions,
+                                columns = gridColumns,
                                 onUnfollow = { item ->
                                     val portrait = item.portrait
                                     val tbs = AccountUtil.getAccountInfo { this.tbs }
@@ -295,6 +307,7 @@ private fun FollowListHeader(
     totalFollowNum: Int,
     tipsText: String?,
     showFilter: Boolean = true,
+    isWide: Boolean = false,
 ) {
     Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Text(stringResource(R.string.text_follow_list_count, totalFollowNum), color = ExtendedTheme.colors.textSecondary, style = MaterialTheme.typography.body2)
@@ -303,6 +316,7 @@ private fun FollowListHeader(
             selectedIndex = if (filter == FollowListFilter.All) 0 else 1,
             onSelect = { onFilterChange(if (it == 0) FollowListFilter.All else FollowListFilter.Mutual) },
             pagerState = pagerState,
+            modifier = if (isWide) Modifier.widthIn(max = 360.dp).fillMaxWidth() else Modifier.fillMaxWidth(),
         )
         tipsText?.takeIf(String::isNotBlank)?.let { Text(it, color = ExtendedTheme.colors.textSecondary, style = MaterialTheme.typography.caption) }
     }
@@ -313,30 +327,62 @@ private fun FollowList(
     data: List<FollowListBean.FollowUserBean>,
     unfollowedIds: Set<Long>,
     showButton: Boolean = true,
+    columns: Int = 1,
     onUnfollow: (FollowListBean.FollowUserBean) -> Unit,
     onFollow: (FollowListBean.FollowUserBean) -> Unit,
     onClick: (FollowListBean.FollowUserBean) -> Unit,
     lazyListState: LazyListState = rememberLazyListState(),
 ) {
-    MyLazyColumn(state = lazyListState, contentPadding = androidx.compose.foundation.layout.PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        items(
-            items = data,
-            key = { it.id }
+    val navBarBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+    if (columns > 1) {
+        LazyVerticalGrid(
+            columns = GridCells.Fixed(columns),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 16.dp + navBarBottom),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+            modifier = Modifier.fillMaxSize(),
         ) {
-            val unfollowed = it.id in unfollowedIds
-            FollowListItem(
-                item = it,
-                unfollowed = unfollowed,
-                showButton = showButton,
-                onButtonClick = {
-                    if (unfollowed) {
-                        onFollow(it)
-                    } else {
-                        onUnfollow(it)
-                    }
-                },
-                onClick = { onClick(it) }
-            )
+            gridItems(
+                items = data,
+                key = { it.id }
+            ) {
+                val unfollowed = it.id in unfollowedIds
+                FollowListItem(
+                    item = it,
+                    unfollowed = unfollowed,
+                    showButton = showButton,
+                    onButtonClick = {
+                        if (unfollowed) onFollow(it) else onUnfollow(it)
+                    },
+                    onClick = { onClick(it) }
+                )
+            }
+        }
+    } else {
+        MyLazyColumn(
+            state = lazyListState,
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 16.dp + navBarBottom),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            items(
+                items = data,
+                key = { it.id }
+            ) {
+                val unfollowed = it.id in unfollowedIds
+                FollowListItem(
+                    item = it,
+                    unfollowed = unfollowed,
+                    showButton = showButton,
+                    onButtonClick = {
+                        if (unfollowed) {
+                            onFollow(it)
+                        } else {
+                            onUnfollow(it)
+                        }
+                    },
+                    onClick = { onClick(it) }
+                )
+            }
         }
     }
 }
@@ -349,11 +395,14 @@ private fun FollowListItem(
     onButtonClick: () -> Unit,
     onClick: () -> Unit,
 ) {
+    val colors = ExtendedTheme.colors
+    val borderColor = colors.divider.copy(alpha = if (colors.isNightMode) 0.35f else 0.42f)
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(24.dp))
-            .background(ExtendedTheme.colors.card)
+            .clip(RoundedCornerShape(18.dp))
+            .background(colors.card)
+            .border(0.5.dp, borderColor, RoundedCornerShape(18.dp))
             .clickable(onClick = onClick)
             .padding(horizontal = 16.dp, vertical = 14.dp),
         verticalAlignment = Alignment.CenterVertically,

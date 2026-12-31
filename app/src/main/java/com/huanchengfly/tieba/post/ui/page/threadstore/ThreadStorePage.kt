@@ -65,7 +65,10 @@ import com.huanchengfly.tieba.post.ui.page.thread.ThreadSortType
 import com.huanchengfly.tieba.post.ui.widgets.compose.Avatar
 import androidx.compose.foundation.layout.widthIn
 import com.huanchengfly.tieba.post.ui.page.destinations.ThreadStorePageDestination
-import com.huanchengfly.tieba.post.ui.page.main.adaptive.AdaptiveThreadSplitHost
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.navigationBars
 import com.huanchengfly.tieba.post.ui.page.main.adaptive.ContentWidth
 import com.huanchengfly.tieba.post.ui.page.main.adaptive.SplitThreadRequest
 import com.huanchengfly.tieba.post.ui.page.main.adaptive.rememberOpenSplitThreadRequest
@@ -353,12 +356,13 @@ fun ThreadStorePage(
                                             modifier = Modifier.fillMaxSize(),
                                             contentAlignment = Alignment.TopCenter,
                                         ) {
+                                            val navBarBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
                                             MyLazyColumn(
                                                 state = activeListState,
                                                 modifier = Modifier
                                                     .widthIn(max = ContentWidth.FeedSingle)
                                                     .fillMaxSize(),
-                                                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+                                                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 14.dp + navBarBottom),
                                                 verticalArrangement = Arrangement.spacedBy(12.dp),
                                             ) {
                                                 if (filteredEmpty) {
@@ -459,12 +463,13 @@ fun ThreadStorePage(
                                                 },
                                             )
                                         } else {
+                                            val navBarBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
                                             androidx.compose.foundation.lazy.staggeredgrid.LazyVerticalStaggeredGrid(
                                                 columns = androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridCells.Fixed(columns),
                                                 state = gridState,
                                                 horizontalArrangement = Arrangement.spacedBy(12.dp),
                                                 verticalItemSpacing = 12.dp,
-                                                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
+                                                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 10.dp, bottom = 16.dp + navBarBottom),
                                                 modifier = Modifier.fillMaxSize(),
                                             ) {
                                                 items(
@@ -610,9 +615,14 @@ private fun StoreItem(
     val hasUpdate = info.count != "0" && info.postNo != "0"
     val deleted = info.isDeleted == "1"
     val colors = ExtendedTheme.colors
+    val borderColor = colors.divider.copy(alpha = if (colors.isNightMode) 0.35f else 0.42f)
     val menu = rememberMenuState()
     LongClickMenu(
-        modifier = modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(colors.card),
+        modifier = modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(18.dp))
+            .background(colors.card)
+            .border(0.5.dp, borderColor, RoundedCornerShape(18.dp)),
         menuState = menu, onClick = onClick,
         menuContent = {
             PageMenuItem(Icons.Rounded.CreateNewFolder, stringResource(R.string.favorite_folders_assign), { menu.dismiss(); onAssignFolder() })

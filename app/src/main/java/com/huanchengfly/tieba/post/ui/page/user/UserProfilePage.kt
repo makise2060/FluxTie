@@ -368,32 +368,31 @@ private fun UserProfileContent(
     onUnfollow: () -> Unit,
     onSetUserBlack: () -> Unit,
 ) {
-    when (LocalWindowSizeClass.current.widthSizeClass) {
-        WindowWidthSizeClass.Expanded -> {
-            UserProfileContentExpanded(
-                user = user,
-                showActionBtn = showActionBtn,
-                disableButton = disableButton,
-                isSelf = isSelf,
-                onBack = onBack,
-                onFollow = onFollow,
-                onUnfollow = onUnfollow,
-                onSetUserBlack = onSetUserBlack,
-            )
-        }
-
-        else -> {
-            UserProfileContentNormal(
-                user = user,
-                showActionBtn = showActionBtn,
-                disableButton = disableButton,
-                isSelf = isSelf,
-                onBack = onBack,
-                onFollow = onFollow,
-                onUnfollow = onUnfollow,
-                onSetUserBlack = onSetUserBlack,
-            )
-        }
+    val sizeClass = LocalWindowSizeClass.current
+    val useTwoPane = sizeClass.widthSizeClass == WindowWidthSizeClass.Expanded &&
+        sizeClass.heightSizeClass != com.huanchengfly.tieba.post.ui.common.windowsizeclass.WindowHeightSizeClass.Compact
+    if (useTwoPane) {
+        UserProfileContentExpanded(
+            user = user,
+            showActionBtn = showActionBtn,
+            disableButton = disableButton,
+            isSelf = isSelf,
+            onBack = onBack,
+            onFollow = onFollow,
+            onUnfollow = onUnfollow,
+            onSetUserBlack = onSetUserBlack,
+        )
+    } else {
+        UserProfileContentNormal(
+            user = user,
+            showActionBtn = showActionBtn,
+            disableButton = disableButton,
+            isSelf = isSelf,
+            onBack = onBack,
+            onFollow = onFollow,
+            onUnfollow = onUnfollow,
+            onSetUserBlack = onSetUserBlack,
+        )
     }
 }
 
@@ -510,7 +509,15 @@ private fun UserProfileToolbar(
             }
         },
         navigationIcon = {
-            BackNavigationIcon(onBackPressed = onBack)
+            Box(modifier = Modifier.padding(start = 12.dp)) {
+                TopActionIsland {
+                    TopActionIslandButton(
+                        icon = Icons.AutoMirrored.Rounded.ArrowBack,
+                        description = stringResource(id = R.string.button_back),
+                        onClick = onBack,
+                    )
+                }
+            }
         },
         actions = {
             if (!isSelf) {
@@ -689,11 +696,15 @@ private fun UserProfileContentNormal(
 
                     Box(
                         modifier = Modifier
+                            .fillMaxWidth()
                             .height(containerHeight)
-                            .clipToBounds()
+                            .clipToBounds(),
+                        contentAlignment = Alignment.BottomCenter,
                     ) {
                         Box(
                             modifier = Modifier
+                                .widthIn(max = com.huanchengfly.tieba.post.ui.page.main.adaptive.ContentWidth.FeedSingle)
+                                .fillMaxWidth()
                                 .wrapContentHeight(
                                     align = Alignment.Bottom,
                                     unbounded = true
@@ -733,12 +744,19 @@ private fun UserProfileContentNormal(
                         }
                     }
 
-                    UserProfileTabRow(
-                        user = user,
-                        pages = pages,
-                        pagerState = pagerState,
-//                                    modifier = Modifier.padding(horizontal = 16.dp)
-                    )
+                    Box(
+                        modifier = Modifier.fillMaxWidth(),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        UserProfileTabRow(
+                            user = user,
+                            pages = pages,
+                            pagerState = pagerState,
+                            modifier = Modifier
+                                .widthIn(max = com.huanchengfly.tieba.post.ui.page.main.adaptive.ContentWidth.FeedSingle)
+                                .fillMaxWidth(),
+                        )
+                    }
 
                     LazyLoadHorizontalPager(
                         state = pagerState,

@@ -187,7 +187,7 @@ fun AboutPage(navigator: DestinationsNavigator) {
                 .padding(paddingValues),
             contentAlignment = Alignment.TopCenter,
         ) {
-            val isTwoColumn = maxWidth >= 720.dp
+            val isTwoColumn = maxWidth >= 720.dp && maxHeight >= 480.dp
             if (isTwoColumn) {
                 Column(
                     modifier = Modifier

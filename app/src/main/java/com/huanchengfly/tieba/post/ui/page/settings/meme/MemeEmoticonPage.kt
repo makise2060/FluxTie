@@ -219,13 +219,18 @@ fun MemeEmoticonPage(
                         memeActionsIsland(Modifier)
                     }
                 } else {
-                    PageSegments(
-                        labels = persistentListOf(stringResource(R.string.title_meme_collect), stringResource(R.string.title_meme_diy)),
-                        selectedIndex = pagerState.currentPage,
-                        onSelect = { index -> coroutineScope.launch { pagerState.selectPage(index, reducedMotion) } },
-                        pagerState = pagerState,
-                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-                    )
+                    Box(
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        PageSegments(
+                            labels = persistentListOf(stringResource(R.string.title_meme_collect), stringResource(R.string.title_meme_diy)),
+                            selectedIndex = pagerState.currentPage,
+                            onSelect = { index -> coroutineScope.launch { pagerState.selectPage(index, reducedMotion) } },
+                            pagerState = pagerState,
+                            modifier = Modifier.widthIn(max = 360.dp).fillMaxWidth(),
+                        )
+                    }
                 }
                 HorizontalPager(
                     state = pagerState,

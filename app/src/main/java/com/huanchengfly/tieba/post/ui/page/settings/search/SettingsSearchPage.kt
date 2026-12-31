@@ -87,12 +87,17 @@ fun SettingsSearchPage(
             Toolbar(
                 navigationIcon = { BackNavigationIcon(onBackPressed = { navigator.navigateUp() }) },
                 title = {
-                    SettingsSearchField(
-                        value = query,
-                        onValueChange = { query = it },
-                        focusRequester = focusRequester,
-                        modifier = Modifier.fillMaxWidth()
-                    )
+                    Box(
+                        modifier = Modifier.fillMaxWidth(),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        SettingsSearchField(
+                            value = query,
+                            onValueChange = { query = it },
+                            focusRequester = focusRequester,
+                            modifier = Modifier.widthIn(max = ContentWidth.Form).fillMaxWidth()
+                        )
+                    }
                 },
                 actions = {
                     if (query.text.isNotEmpty()) {

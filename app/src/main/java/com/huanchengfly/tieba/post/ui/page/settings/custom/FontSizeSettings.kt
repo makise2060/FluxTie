@@ -3,6 +3,7 @@ package com.huanchengfly.tieba.post.ui.page.settings.custom
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -69,10 +70,18 @@ internal fun FontSizeSettings(initialScale: Float, saving: Boolean = false, onAp
         topBar = { TitleCentredToolbar(title = { Text(stringResource(R.string.title_custom_font_size)) }, navigationIcon = { BackNavigationIcon(onBack) }) },
         bottomBar = {
             Surface(color = colors.card) {
-                Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(stringResource(R.string.font_size_apply_summary), color = colors.textSecondary, style = MaterialTheme.typography.body2)
-                    Button(onClick = { onApply(scale) }, enabled = !saving && position != originalPosition, modifier = Modifier.fillMaxWidth()) {
-                        Text(stringResource(if (saving) R.string.font_size_saving else R.string.font_size_apply))
+                Box(
+                    modifier = Modifier.fillMaxWidth().navigationBarsPadding(),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Column(
+                        Modifier.widthIn(max = 600.dp).fillMaxWidth().padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Text(stringResource(R.string.font_size_apply_summary), color = colors.textSecondary, style = MaterialTheme.typography.body2)
+                        Button(onClick = { onApply(scale) }, enabled = !saving && position != originalPosition, modifier = Modifier.fillMaxWidth()) {
+                            Text(stringResource(if (saving) R.string.font_size_saving else R.string.font_size_apply))
+                        }
                     }
                 }
             }

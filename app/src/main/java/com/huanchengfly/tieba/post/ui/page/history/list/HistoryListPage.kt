@@ -2,11 +2,15 @@ package com.huanchengfly.tieba.post.ui.page.history.list
 
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -127,6 +131,9 @@ fun HistoryListPage(
             lazyListState = listState,
             staggeredGridState = staggeredGridState,
         ) {
+            val navBarBottom = androidx.compose.foundation.layout.WindowInsets.navigationBars
+                .asPaddingValues()
+                .calculateBottomPadding()
             com.huanchengfly.tieba.post.ui.page.main.adaptive.AdaptiveFeedLayout(
                 lazyListState = listState,
                 staggeredGridState = staggeredGridState,
@@ -140,7 +147,7 @@ fun HistoryListPage(
                             modifier = Modifier
                                 .widthIn(max = ContentWidth.FeedSingle)
                                 .fillMaxSize(),
-                            contentPadding = PaddingValues(16.dp),
+                            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 16.dp + navBarBottom),
                             verticalArrangement = Arrangement.spacedBy(12.dp),
                         ) {
                             if (today.isNotEmpty()) {
@@ -160,7 +167,7 @@ fun HistoryListPage(
                         state = gridState,
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                         verticalItemSpacing = 12.dp,
-                        contentPadding = PaddingValues(16.dp),
+                        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 16.dp + navBarBottom),
                         modifier = Modifier.fillMaxSize(),
                     ) {
                         if (today.isNotEmpty()) {
@@ -213,9 +220,14 @@ private fun HistoryItem(info: History, onClick: () -> Unit, onDelete: () -> Unit
     val navigator = LocalNavigator.current
     val context = LocalContext.current
     val colors = ExtendedTheme.colors
+    val borderColor = colors.divider.copy(alpha = if (colors.isNightMode) 0.35f else 0.42f)
     val menu = rememberMenuState()
     LongClickMenu(
-        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(colors.card),
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(18.dp))
+            .background(colors.card)
+            .border(0.5.dp, borderColor, RoundedCornerShape(18.dp)),
         menuState = menu,
         onClick = onClick,
         menuContent = { PageMenuItem(Icons.Rounded.DeleteOutline, stringResource(R.string.title_delete), onClick = { menu.dismiss(); onDelete() }, destructive = true) },

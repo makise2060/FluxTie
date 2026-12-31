@@ -1,14 +1,18 @@
 package com.huanchengfly.tieba.post.ui.page.thread
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -222,12 +226,13 @@ fun OfflineThreadListPage(
                                 modifier = Modifier.fillMaxSize(),
                                 contentAlignment = Alignment.TopCenter,
                             ) {
+                                val navBarBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
                                 LazyColumn(
                                     state = activeListState,
                                     modifier = Modifier
                                         .widthIn(max = ContentWidth.FeedSingle)
                                         .fillMaxSize(),
-                                    contentPadding = PaddingValues(16.dp),
+                                    contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 16.dp + navBarBottom),
                                     verticalArrangement = Arrangement.spacedBy(12.dp),
                                 ) {
                                     items(
@@ -251,12 +256,13 @@ fun OfflineThreadListPage(
                             }
                         },
                         staggeredGridContent = { columns, gridState ->
+                            val navBarBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
                             LazyVerticalStaggeredGrid(
                                 columns = StaggeredGridCells.Fixed(columns),
                                 state = gridState,
                                 horizontalArrangement = Arrangement.spacedBy(12.dp),
                                 verticalItemSpacing = 12.dp,
-                                contentPadding = PaddingValues(16.dp),
+                                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 16.dp + navBarBottom),
                                 modifier = Modifier.fillMaxSize(),
                             ) {
                                 staggeredItems(
@@ -302,11 +308,14 @@ private fun OfflineThreadListItem(
     val subtitle = listOf(snapshot.forumName, snapshot.authorName)
         .filter { it.isNotBlank() }
         .joinToString(" · ")
+    val colors = ExtendedTheme.colors
+    val borderColor = colors.divider.copy(alpha = if (colors.isNightMode) 0.35f else 0.42f)
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(24.dp))
-            .background(ExtendedTheme.colors.card)
+            .clip(RoundedCornerShape(18.dp))
+            .background(colors.card)
+            .border(0.5.dp, borderColor, RoundedCornerShape(18.dp))
             .clickable(onClick = onClick)
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp),
